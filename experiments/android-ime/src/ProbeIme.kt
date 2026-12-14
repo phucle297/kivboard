@@ -10,9 +10,9 @@ import android.widget.Button
 import android.widget.LinearLayout
 
 class ProbeIme : InputMethodService() {
-    private var stage: Int? = null
+    private var composition: Pair<Int, String>? = null
     private var controls: LinearLayout? = null
-    private external fun sample(stage: Int): String?
+    private external fun edit(composing: String, insert: String?): String?
 
     override fun onCreate() {
         super.onCreate()
@@ -21,18 +21,18 @@ class ProbeIme : InputMethodService() {
 
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
         super.onStartInput(attribute, restarting)
-        stage = null
+        composition = null
         refreshControls()
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
         super.onFinishInputView(finishingInput)
-        stage = null
+        composition = null
         refreshControls()
     }
 
     override fun onFinishInput() {
-        stage = null
+        composition = null
         controls?.let { for (i in 0 until it.childCount) it.getChildAt(i).isEnabled = false }
         super.onFinishInput()
     }
@@ -58,26 +58,26 @@ class ProbeIme : InputMethodService() {
     private fun refreshControls() {
         val allowed = allowsComposition(currentInputEditorInfo)
         controls?.let { row ->
-            row.getChildAt(0).isEnabled = allowed && stage == null
-            row.getChildAt(1).isEnabled = allowed && stage == 0
-            row.getChildAt(2).isEnabled = allowed && stage != null
+            row.getChildAt(0).isEnabled = allowed && composition == null
+            row.getChildAt(1).isEnabled = allowed && composition?.first == 0
+            row.getChildAt(2).isEnabled = allowed && composition != null
         }
     }
 
     private fun send(action: Int) {
         if (!allowsComposition(currentInputEditorInfo)) return
         val connection = currentInputConnection ?: return
-        stage = when (action) {
-            0, 1 -> {
-                if (action == 0 && stage != null || action == 1 && stage != 0) return
-                val text = sample(action) ?: return
-                action.takeIf { connection.setComposingText(text, 1) }
-            }
-            else -> {
-                val text = sample(stage ?: return) ?: return
-                connection.commitText(text, 1)
-                null
-            }
+        val insert = when (action) {
+            0 -> if (composition == null) "Tie\u0302\u0301ng" else return
+            1 -> if (composition?.first == 0) " Việt 🚀" else return
+            2 -> if (composition != null) null else return
+            else -> return
+        }
+        val result = edit(composition?.second.orEmpty(), insert) ?: return
+        val text = result.substring(1)
+        when (result[0]) {
+            'S' -> if (connection.setComposingText(text, 1)) composition = action to text
+            'C' -> if (connection.commitText(text, 1)) composition = null
         }
         refreshControls()
     }

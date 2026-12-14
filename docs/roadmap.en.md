@@ -4,7 +4,7 @@
 
 KivBoard prioritizes Vietnamese input and focuses on shipping Android first. The Rust core owns input logic; Android manages OS integration, keyboard lifecycle, and rendering. M00 validates choices that would be costly to change later.
 
-**Next: M02.** Define the key event, composing text, and edit action contract between Kotlin and Rust, and check it with synthetic fixtures.
+**Next: M03.** Compute key positions from the keyboard area's dimensions and test which key owns a point on a boundary.
 
 Milestone IDs stay stable for reference. M01 can run alongside M00 because it only sets up build entry points. Milestones within a phase do not have to run in numerical order. Mark a milestone complete only when its checks have run.
 
@@ -14,7 +14,7 @@ This phase ends when users can enable the Android keyboard and enter, edit, dele
 
 - [x] M00 — Research: the [Rust bridge and IME](m00-android-ime.en.md) passed the Unicode and password-field probe on an Android 15 emulator. The [research findings](m00-android-research.en.md) record candidate data sources, distribution conditions, Telex, sensitive-input boundaries, and what to measure. This milestone did not require a physical device.
 - [x] M01 — Repository Foundation: built and verified the debug APK signature, ran Android Lint via the Gradle Wrapper, and ran `cargo test --workspace --locked` on a dev machine. GitLab CI has both jobs. There were no behavior tests or keyboard to enable at this stage.
-- [ ] M02 — Shared Core: agree on the contract for key events, composing text, and edit actions. Test it with fixtures and make a round trip across the Android/Rust boundary; iOS packaging can wait.
+- [x] M02 — Shared Core: the [input contract](m02-shared-core.en.md) passed Rust tests and a Kotlin → Rust → editor round trip on the Android 15 emulator. The default APK excludes the probe.
 - [ ] M03 — Layout Engine: return consistent key positions across screen sizes, including at key boundaries.
 - [ ] M04 — Android IME: users can enable, select, and type with the system IME; end composition when the field changes or the input connection closes.
 - [ ] M05 — Renderer: display the layout and key states from the layout engine.

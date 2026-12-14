@@ -75,10 +75,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "kivboard-core"
+version = "0.1.0"
+
+[[package]]
 name = "kivboard-m00"
 version = "0.1.0"
 dependencies = [
  "jni",
+ "kivboard-core",
 ]
 
 [[package]]

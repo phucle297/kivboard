@@ -2,6 +2,8 @@
 
 [Tiếng Việt](m00-android-ime.md) · [Roadmap](roadmap.en.md)
 
+The M00 checks and results below apply to revision `0a15885`. The probe on the current branch uses the [M02 contract](m02-shared-core.en.md); the build and install commands still apply.
+
 The experiment checks the path `Rust → JNI → Kotlin → InputConnection → EditText`. Rust takes only a sample index and returns a fixture; it receives no editor content or field metadata. The IME calls `setComposingText` and `commitText` from Kotlin. The probe APK uses `com.kivboard.android.m00`, requires an opt-in debug build, and is absent from the default and release APKs.
 
 ## Build and install

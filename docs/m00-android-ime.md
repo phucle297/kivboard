@@ -2,6 +2,8 @@
 
 [English](m00-android-ime.en.md) · [Lộ trình](roadmap.md)
 
+Các bước kiểm tra và kết quả M00 dưới đây áp dụng cho revision `0a15885`. Probe trên nhánh hiện tại dùng [hợp đồng M02](m02-shared-core.md); lệnh build và cài vẫn giữ nguyên.
+
 Thử nghiệm kiểm tra đường đi `Rust → JNI → Kotlin → InputConnection → EditText`. Rust chỉ nhận số thứ tự và trả chuỗi mẫu; không nhận nội dung hay metadata của trường nhập. IME gọi `setComposingText` và `commitText` từ Kotlin. APK thử có ID `com.kivboard.android.m00`, chỉ bật với cấu hình debug riêng và không có trong APK mặc định hay bản release.
 
 ## Build và cài
