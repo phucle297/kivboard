@@ -5,6 +5,7 @@
 #![forbid(unsafe_code)]
 
 pub mod layout;
+pub mod telex;
 
 /// The meaning of a key after the platform maps it from a layout.
 #[derive(Debug, PartialEq, Eq)]

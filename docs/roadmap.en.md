@@ -4,7 +4,7 @@
 
 KivBoard prioritizes Vietnamese input and focuses on shipping Android first. The Rust core owns input logic; Android manages OS integration, keyboard lifecycle, and rendering. M00 validates choices that would be costly to change later.
 
-**Next: M07.** Type Vietnamese with Telex and check entry, editing, and commits on the emulator.
+**Next: M08.** Add an English mode that types literal keys without applying Telex rules.
 
 Milestone IDs stay stable for reference. M01 can run alongside M00 because it only sets up build entry points. Milestones within a phase do not have to run in numerical order. Mark a milestone complete only when its checks have run.
 
@@ -19,7 +19,7 @@ This phase ends when users can enable the Android keyboard and enter, edit, dele
 - [x] M04 — Android IME: enabled and selected KivBoard on the Android 15 emulator, typed and deleted in a separate editor, committed with Space, and ended composition on field change or keyboard dismissal.
 - [x] M05 — Renderer: native buttons use the same Rust-computed bounds for rendering and touch, with pressed feedback. Checked on the Android 15 emulator.
 - [x] M06 — Responsive Modes: the editor stays visible in landscape without fullscreen extraction. Checked rendering and taps at key boundaries at 320×640, 640×320, and 420×520 on the emulator.
-- [ ] M07 — Vietnamese: start with Telex and verify Vietnamese entry, editing, and commits using tone-mark and Unicode fixtures.
+- [x] M07 — Vietnamese: [Telex](m07-telex.en.md) passed tone, letter-shape, and decomposed Unicode tests. The Android 15 emulator typed, deleted, and committed `tiếng việt`; the password field received literal keys.
 
 ## Typing quality
 

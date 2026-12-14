@@ -2,7 +2,8 @@ use jni::JNIEnv;
 use jni::objects::{JIntArray, JObject, JString};
 use jni::sys::{jint, jintArray, jstring};
 use kivboard_core::layout::Layout;
-use kivboard_core::{EditAction, KeyEvent, handle_key};
+use kivboard_core::telex::handle_telex;
+use kivboard_core::{EditAction, KeyEvent};
 
 // SAFETY: This symbol matches the native method on KivBoardIme.
 #[unsafe(no_mangle)]
@@ -24,7 +25,7 @@ pub extern "system" fn Java_com_kivboard_android_KivBoardIme_edit(
             None => return std::ptr::null_mut(),
         },
     };
-    let result = match handle_key(&composing, event) {
+    let result = match handle_telex(&composing, event) {
         Some(EditAction::SetComposition(text) | EditAction::CommitComposition(text)) => text,
         None => return std::ptr::null_mut(),
     };

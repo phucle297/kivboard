@@ -1,0 +1,200 @@
+//! Telex for one keyboard-owned Vietnamese word, with NFC output.
+
+use crate::{EditAction, KeyEvent, handle_key};
+use unicode_normalization::UnicodeNormalization;
+
+// Unmarked, sắc, huyền, hỏi, ngã, nặng.
+const VOWELS: [[char; 6]; 12] = [
+    ['a', 'á', 'à', 'ả', 'ã', 'ạ'],
+    ['ă', 'ắ', 'ằ', 'ẳ', 'ẵ', 'ặ'],
+    ['â', 'ấ', 'ầ', 'ẩ', 'ẫ', 'ậ'],
+    ['e', 'é', 'è', 'ẻ', 'ẽ', 'ẹ'],
+    ['ê', 'ế', 'ề', 'ể', 'ễ', 'ệ'],
+    ['i', 'í', 'ì', 'ỉ', 'ĩ', 'ị'],
+    ['o', 'ó', 'ò', 'ỏ', 'õ', 'ọ'],
+    ['ô', 'ố', 'ồ', 'ổ', 'ỗ', 'ộ'],
+    ['ơ', 'ớ', 'ờ', 'ở', 'ỡ', 'ợ'],
+    ['u', 'ú', 'ù', 'ủ', 'ũ', 'ụ'],
+    ['ư', 'ứ', 'ừ', 'ử', 'ữ', 'ự'],
+    ['y', 'ý', 'ỳ', 'ỷ', 'ỹ', 'ỵ'],
+];
+
+/// Applies lowercase Telex keys. Kotlin commits at word boundaries and only
+/// calls this function for fields where composing is allowed.
+#[must_use]
+pub fn handle_telex(composing: &str, event: KeyEvent<'_>) -> Option<EditAction> {
+    let normalized: String = composing.nfc().collect();
+    if let KeyEvent::InsertText(text) = event {
+        if text.len() == 1 && text.as_bytes()[0].is_ascii_lowercase() {
+            let mut word: Vec<char> = normalized.chars().collect();
+            append(&mut word, char::from(text.as_bytes()[0]));
+            return Some(EditAction::SetComposition(word.into_iter().collect()));
+        }
+    }
+    handle_key(&normalized, event)
+}
+
+fn vowel(c: char) -> Option<(char, usize)> {
+    VOWELS
+        .iter()
+        .find_map(|row| row.iter().position(|&v| v == c).map(|tone| (row[0], tone)))
+}
+
+fn accented(base: char, tone: usize) -> char {
+    VOWELS.iter().find(|row| row[0] == base).unwrap()[tone]
+}
+
+fn plain(base: char) -> char {
+    match base {
+        'ă' | 'â' => 'a',
+        'ê' => 'e',
+        'ô' | 'ơ' => 'o',
+        'ư' => 'u',
+        'đ' => 'd',
+        _ => base,
+    }
+}
+
+fn nucleus(word: &[char]) -> std::ops::Range<usize> {
+    let end = word
+        .iter()
+        .rposition(|&c| vowel(c).is_some())
+        .map_or(0, |i| i + 1);
+    let mut start = word[..end]
+        .iter()
+        .rposition(|&c| vowel(c).is_none())
+        .map_or(0, |i| i + 1);
+    if start == 1 && end > 2 && matches!((word[0], word[1]), ('q', 'u') | ('g', 'i')) {
+        start += 1;
+    }
+    start..end
+}
+
+fn place_tone(word: &mut [char], tone: usize) {
+    let range = nucleus(word);
+    if range.is_empty() || tone == 0 {
+        return;
+    }
+    let first = range.start;
+    let last = range.end - 1;
+    let preferred = range
+        .clone()
+        .rev()
+        .find(|&i| matches!(word[i], 'ê' | 'ô' | 'ơ'));
+    let target = preferred.unwrap_or(match range.len() {
+        1 => first,
+        2 if range.end < word.len()
+            || matches!((word[first], word[last]), ('o', 'a' | 'e') | ('u', 'y')) =>
+        {
+            last
+        }
+        2 => first,
+        _ => first + 1,
+    });
+    word[target] = accented(word[target], tone);
+}
+
+fn append(word: &mut Vec<char>, key: char) {
+    // Once a repeated modifier escapes to a literal, repetition stays literal.
+    if matches!(key, 's' | 'f' | 'r' | 'x' | 'j' | 'w') && word.last() == Some(&key) {
+        word.push(key);
+        return;
+    }
+    if key == 'd' {
+        match word.as_slice() {
+            ['d'] => {
+                word[0] = 'đ';
+                return;
+            }
+            ['đ'] => {
+                word[0] = 'd';
+                word.push('d');
+                return;
+            }
+            _ => {}
+        }
+    }
+    if key == 'z' {
+        let mut removed = false;
+        for c in word.iter_mut() {
+            let next = plain(vowel(*c).map_or(*c, |(base, _)| base));
+            removed |= *c != next;
+            *c = next;
+        }
+        if !removed {
+            word.push('z');
+        }
+        return;
+    }
+
+    let range = nucleus(word);
+    let mut tone = 0;
+    let mut marked_at = None;
+    for i in range.clone() {
+        let (base, mark) = vowel(word[i]).unwrap();
+        if mark != 0 {
+            tone = mark;
+            marked_at = Some(i);
+            word[i] = base;
+        }
+    }
+    if let Some(mark) = "sfrxj"
+        .find(key)
+        .filter(|_| !range.is_empty())
+        .map(|i| i + 1)
+    {
+        if mark == tone {
+            word.push(key);
+        } else {
+            place_tone(word, mark);
+        }
+        return;
+    }
+
+    if key == 'w' && range.len() >= 2 {
+        let i = range.end - 2;
+        match (word[i], word[i + 1]) {
+            ('u', 'o') | ('ư', 'o') | ('u', 'ơ') => {
+                word[i] = 'ư';
+                word[i + 1] = 'ơ';
+                place_tone(word, tone);
+                return;
+            }
+            ('ư', 'ơ') => {
+                word[i] = 'u';
+                word[i + 1] = 'o';
+                place_tone(word, tone);
+                word.push(key);
+                return;
+            }
+            _ => {}
+        }
+    }
+    for i in range.clone().rev() {
+        let (base, shaped) = match (key, word[i]) {
+            ('a', 'a' | 'â') => ('a', 'â'),
+            ('e', 'e' | 'ê') => ('e', 'ê'),
+            ('o', 'o' | 'ô') => ('o', 'ô'),
+            ('w', 'a' | 'ă') => ('a', 'ă'),
+            ('w', 'o' | 'ơ') => ('o', 'ơ'),
+            ('w', 'u' | 'ư') => ('u', 'ư'),
+            _ => continue,
+        };
+        let repeated = word[i] == shaped;
+        word[i] = if repeated { base } else { shaped };
+        place_tone(word, tone);
+        if repeated {
+            word.push(key);
+        }
+        return;
+    }
+
+    word.push(key);
+    if nucleus(word).start == range.start
+        || range.start == 1 && nucleus(word).start == 2 && range.end == 2
+    {
+        place_tone(word, tone);
+    } else if let Some(i) = marked_at {
+        word[i] = accented(word[i], tone);
+    }
+}
