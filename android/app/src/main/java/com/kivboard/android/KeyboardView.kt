@@ -2,7 +2,6 @@ package com.kivboard.android
 
 import android.content.Context
 import android.content.res.ColorStateList
-import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.RippleDrawable
@@ -16,6 +15,7 @@ import kotlin.math.roundToInt
 
 internal class KeyboardView(
     context: Context,
+    val palette: KeyboardTheme,
     val letterRows: List<String>,
     onKey: (Int) -> Unit,
     private val glideEnabled: () -> Boolean,
@@ -44,7 +44,7 @@ internal class KeyboardView(
     private external fun adaptTap(bounds: IntArray, letters: Int, index: Int, x: Float, y: Float, bias: Float): FloatArray?
 
     init {
-        setBackgroundColor(0xFF1C232A.toInt())
+        setBackgroundColor(palette.surface)
         setPadding(dp(4), dp(4), dp(4), dp(4))
         if (Build.VERSION.SDK_INT >= 30) {
             setOnApplyWindowInsetsListener { view, insets ->
@@ -60,20 +60,20 @@ internal class KeyboardView(
                 contentDescription = key.description
                 isAllCaps = false
                 textSize = if (key.code == PASTE) 11f else if (key.code == ' '.code || key.code == VOICE) 14f else 18f
-                setTextColor(Color.WHITE)
+                setTextColor(palette.ink)
                 minWidth = 0
                 minimumWidth = 0
                 setPadding(0, 0, 0, 0)
                 val cap = GradientDrawable().apply {
                     cornerRadius = dp(6).toFloat()
                     setColor(when (key.code) {
-                        ENTER -> 0xFF355C4C.toInt()
-                        BACKSPACE, ' '.code -> 0xFF3C4754.toInt()
-                        else -> 0xFF2B343F.toInt()
+                        ENTER -> palette.enter
+                        BACKSPACE, ' '.code -> palette.action
+                        else -> palette.letter
                     })
                 }
                 backgroundTintList = null
-                background = InsetDrawable(RippleDrawable(ColorStateList.valueOf(0x66FFFFFF), cap, null), dp(2))
+                background = InsetDrawable(RippleDrawable(ColorStateList.valueOf(palette.ripple), cap, null), dp(2))
                 var touchX = Float.NaN
                 var touchY = Float.NaN
                 if (index < letterCount) setOnTouchListener { _, event ->

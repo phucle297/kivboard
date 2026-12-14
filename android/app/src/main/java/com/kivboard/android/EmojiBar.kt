@@ -11,6 +11,7 @@ import android.widget.TextView
 internal class EmojiBar(
     context: Context,
     private val prefs: SharedPreferences,
+    private val palette: KeyboardTheme,
     private val insert: (String) -> Boolean,
 ) : LinearLayout(context) {
     private val groups = catalog.map { it.group }.distinct() + "Recent"
@@ -18,7 +19,13 @@ internal class EmojiBar(
     private var query = ""
     private val items = LinearLayout(context)
     private val scroll = HorizontalScrollView(context).apply { addView(items) }
-    private val category = Button(context).apply {
+    private fun button() = Button(context).apply {
+        setTextColor(palette.ink)
+        backgroundTintList = android.content.res.ColorStateList.valueOf(palette.action)
+        setPadding(0, 0, 0, 0)
+    }
+
+    private val category = button().apply {
         isAllCaps = false
         textSize = 12f
         setOnClickListener {
@@ -29,10 +36,11 @@ internal class EmojiBar(
     }
 
     init {
+        setBackgroundColor(palette.surface)
         visibility = View.GONE
         addView(category)
         addView(scroll, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
-        addView(Button(context).apply {
+        addView(button().apply {
             text = "×"
             contentDescription = "Close emoji search"
             setOnClickListener { close() }
@@ -72,8 +80,8 @@ internal class EmojiBar(
         items.removeAllViews()
         scroll.scrollTo(0, 0)
         val matches = searchEmoji(query, groups[group], recent)
-        if (matches.isEmpty()) items.addView(TextView(context).apply { text = "No matches" })
-        for (emoji in matches) items.addView(Button(context).apply {
+        if (matches.isEmpty()) items.addView(TextView(context).apply { setTextColor(palette.ink); text = "No matches" })
+        for (emoji in matches) items.addView(button().apply {
             text = emoji.glyph
             textSize = 21f
             contentDescription = emoji.words

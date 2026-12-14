@@ -28,4 +28,13 @@ class FeaturesTest {
         assertEquals(1, recent.count { it == "🔥" })
         assertEquals("🔥", searchEmoji("", "Recent", recent).first().glyph)
     }
+
+    @Test fun themesFollowSystemOnlyWhenRequested() {
+        assertEquals(KeyboardTheme.DARK, resolveTheme(null, false))
+        assertEquals(KeyboardTheme.DARK, resolveTheme("invalid", false))
+        assertEquals(KeyboardTheme.DARK, resolveTheme("dark", false))
+        assertEquals(KeyboardTheme.LIGHT, resolveTheme("light", true))
+        assertEquals(KeyboardTheme.DARK, resolveTheme("system", true))
+        assertEquals(KeyboardTheme.LIGHT, resolveTheme("system", false))
+    }
 }

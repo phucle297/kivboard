@@ -77,6 +77,19 @@ class TypingSettings : Activity() {
                     android.widget.Toast.makeText(context, "Recent emoji cleared", android.widget.Toast.LENGTH_SHORT).show()
                 }
             })
+            addView(TextView(context).apply { text = "Keyboard theme"; textSize = 20f })
+            addView(android.widget.RadioGroup(context).apply {
+                val choices = listOf("dark", "light", "system")
+                val selected = preferences.getString(THEME, null)?.takeIf { it in choices } ?: "dark"
+                for (choice in choices) {
+                    addView(android.widget.RadioButton(context).apply {
+                        id = View.generateViewId()
+                        text = choice.replaceFirstChar { it.uppercase() }
+                        isChecked = choice == selected
+                        setOnClickListener { preferences.edit().putString(THEME, choice).apply() }
+                    })
+                }
+            })
             addLayoutEditor(this)
         }
         setContentView(ScrollView(this).apply { addView(panel) })

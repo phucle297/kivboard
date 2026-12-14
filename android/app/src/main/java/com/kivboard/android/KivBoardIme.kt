@@ -89,21 +89,28 @@ class KivBoardIme : InputMethodService() {
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
         val rows = savedLetterRows()
-        if (keyboard?.letterRows != rows) setInputView(createKeyboard(rows))
+        if (keyboard?.letterRows != rows || keyboard?.palette != currentTheme()) setInputView(createKeyboard(rows))
     }
 
     override fun onCreateInputView(): View = createKeyboard(savedLetterRows())
+
+    private fun currentTheme(): KeyboardTheme {
+        val night = resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK
+        return resolveTheme(preferences.getString(THEME, null),
+            night == android.content.res.Configuration.UI_MODE_NIGHT_YES)
+    }
 
     private fun savedLetterRows() = parseLetterRows(preferences.getString(LETTER_LAYOUT, null)) ?: qwertyRows
 
     private fun createKeyboard(rows: List<String>): View {
         emojis?.close()
         voice.cancel()
-        val bar = EmojiBar(this, preferences) { text ->
+        val palette = currentTheme()
+        val bar = EmojiBar(this, preferences, palette) { text ->
             canLearn && isInputViewShown && insertText(text)
         }
         emojis = bar
-        val keys = KeyboardView(this, rows, ::type, ::glideEnabled, ::typeGlide)
+        val keys = KeyboardView(this, palette, rows, ::type, ::glideEnabled, ::typeGlide)
         keyboard = keys
         keys.showListening(false)
         keys.showLanguage(telex)
