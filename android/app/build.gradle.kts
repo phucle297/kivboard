@@ -74,3 +74,7 @@ val nativeBuilds = mapOf("x86_64" to "x86_64-linux-android", "arm64-v8a" to "aar
 tasks.configureEach {
     if (name.startsWith("merge") && name.endsWith("JniLibFolders")) dependsOn(nativeBuilds)
 }
+
+dependencies {
+    testImplementation("junit:junit:4.13.2")
+}

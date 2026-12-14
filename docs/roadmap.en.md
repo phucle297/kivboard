@@ -41,7 +41,7 @@ Experiments outside the agreed scope do not block release. M23–M26 collect rel
 
 - [x] M15 — Layout Editor: **Letter layout** in settings lets users reorder the 26 letters across three rows, save on device, and restore QWERTY. Control keys stay fixed. The emulator verified duplicate rejection, typing on a moved key, persistence after reopening, and restoring defaults.
 - [ ] M16 — Voice: Mic uses Android 12+ on-device speech for vi-VN/en-US. Test permission grant/denial in settings, missing models, cancellation and switching editors. Reject late results and disable Mic in private fields.
-- [ ] M17 — Clipboard
+- [ ] M17 — Clipboard: Paste reads only on tap, taking the first item's text up to 32,768 UTF-16 units without storage. Verify paste during composition and rejection of sensitive clips, URI-only items and private fields.
 - [ ] M18 — Emoji & Media: offline Unicode emoji picker in the Android keyboard, with categories, Vietnamese/English keyword search, and a clearable on-device recents list. Verify on the emulator that single emoji and joined sequences such as 👩🏽‍💻 insert into another app without losing composing text, and that sensitive fields do not contribute to recents. GIFs and stickers are out of scope for this milestone.
 - [ ] M19 — Themes
 - [ ] M20 — Settings

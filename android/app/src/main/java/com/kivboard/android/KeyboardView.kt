@@ -26,7 +26,8 @@ internal class KeyboardView(
     private val rows = letterRows.map { letters ->
         letters.map { Key(it.toString(), it.code) }
     } + listOf(listOf(Key("VI", LANGUAGE), Key("⌫", BACKSPACE, description = "Backspace"),
-        Key("Mic", VOICE), Key("Space", ' '.code, weight = 4), Key("↵", ENTER, description = "Enter")))
+        Key("Mic", VOICE), Key("Paste", PASTE), Key("Space", ' '.code, weight = 3), Key("↵", ENTER, description = "Enter")))
+    private lateinit var paste: Button
     private lateinit var microphone: Button
     private lateinit var language: Button
     private val weights = rows.flatMapIndexed { index, row ->
@@ -57,7 +58,7 @@ internal class KeyboardView(
                 text = key.label
                 contentDescription = key.description
                 isAllCaps = false
-                textSize = if (key.code == ' '.code || key.code == VOICE) 14f else 18f
+                textSize = if (key.code == PASTE) 11f else if (key.code == ' '.code || key.code == VOICE) 14f else 18f
                 setTextColor(Color.WHITE)
                 minWidth = 0
                 minimumWidth = 0
@@ -89,6 +90,7 @@ internal class KeyboardView(
                     if (result != null) bias = result[1]
                     onKey(if (result == null) key.code else keys[result[0].toInt()].code)
                 }
+                if (key.code == PASTE) paste = this
                 if (key.code == VOICE) microphone = this
                 if (key.code == LANGUAGE) language = this
             })
@@ -96,6 +98,8 @@ internal class KeyboardView(
     }
 
     fun resetTouch(adapt: Boolean) {
+        paste.isEnabled = adapt
+        paste.alpha = if (adapt) 1f else 0.4f
         microphone.isEnabled = adapt
         microphone.alpha = if (adapt) 1f else 0.4f
         this.adapt = adapt

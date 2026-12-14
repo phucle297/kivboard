@@ -118,6 +118,13 @@ class KivBoardIme : InputMethodService() {
             return
         }
         voice.cancel()
+        if (key == PASTE) {
+            if (!canLearn) return
+            val text = readPaste()
+            if (text == null) notifyUser("No eligible clipboard text")
+            else if (!insertText(text)) notifyUser("Cannot paste here")
+            return
+        }
         if (key == LANGUAGE) {
             if (!commitComposition(connection)) return
             telex = !telex

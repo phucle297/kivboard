@@ -41,7 +41,7 @@ Tính năng thử nghiệm không chặn bản phát hành nếu nằm ngoài ph
 
 - [x] M15 — Layout Editor: mục **Letter layout** trong cài đặt cho phép sắp xếp 26 chữ cái trên ba hàng, lưu trên máy và khôi phục QWERTY. Các phím chức năng giữ nguyên. Giả lập đã kiểm tra từ chối chữ trùng, gõ bằng phím đổi vị trí, giữ bố cục sau khi mở lại và khôi phục mặc định.
 - [ ] M16 — Voice: Mic dùng dịch vụ trên thiết bị từ Android 12 cho vi-VN/en-US. Thử cấp/từ chối quyền trong cài đặt, thiếu model, hủy và chuyển trường khi đang nghe. Không chèn kết quả trễ hoặc bật Mic trong trường riêng tư.
-- [ ] M17 — Clipboard
+- [ ] M17 — Clipboard: Paste chỉ đọc khi chạm, lấy văn bản đầu tiên tối đa 32.768 đơn vị UTF-16, không lưu. Kiểm tra dán khi đang soạn và từ chối dữ liệu nhạy cảm, URI, trường riêng tư.
 - [ ] M18 — Emoji & Media: bảng chọn emoji Unicode offline từ bàn phím Android, có danh mục, tìm theo từ khóa Việt/Anh và mục dùng gần đây lưu trên máy, có thể xóa. Kiểm tra trên giả lập: chèn emoji đơn và chuỗi ghép như 👩🏽‍💻 vào ứng dụng khác mà không làm mất chữ đang soạn; không lưu lịch sử từ trường nhạy cảm. GIF/sticker chưa nằm trong phạm vi mốc này.
 - [ ] M19 — Themes
 - [ ] M20 — Settings
