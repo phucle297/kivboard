@@ -42,7 +42,7 @@ Tính năng thử nghiệm không chặn bản phát hành nếu nằm ngoài ph
 - [ ] M15 — Layout Editor
 - [ ] M16 — Voice
 - [ ] M17 — Clipboard
-- [ ] M18 — Emoji & Media
+- [ ] M18 — Emoji & Media: bảng chọn emoji Unicode offline từ bàn phím Android, có danh mục, tìm theo từ khóa Việt/Anh và mục dùng gần đây lưu trên máy, có thể xóa. Kiểm tra trên giả lập: chèn emoji đơn và chuỗi ghép như 👩🏽‍💻 vào ứng dụng khác mà không làm mất chữ đang soạn; không lưu lịch sử từ trường nhạy cảm. GIF/sticker chưa nằm trong phạm vi mốc này.
 - [ ] M19 — Themes
 - [ ] M20 — Settings
 - [ ] M21 — Neural LM

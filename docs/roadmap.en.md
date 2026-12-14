@@ -42,7 +42,7 @@ Experiments outside the agreed scope do not block release. M23–M26 collect rel
 - [ ] M15 — Layout Editor
 - [ ] M16 — Voice
 - [ ] M17 — Clipboard
-- [ ] M18 — Emoji & Media
+- [ ] M18 — Emoji & Media: offline Unicode emoji picker in the Android keyboard, with categories, Vietnamese/English keyword search, and a clearable on-device recents list. Verify on the emulator that single emoji and joined sequences such as 👩🏽‍💻 insert into another app without losing composing text, and that sensitive fields do not contribute to recents. GIFs and stickers are out of scope for this milestone.
 - [ ] M19 — Themes
 - [ ] M20 — Settings
 - [ ] M21 — Neural LM
