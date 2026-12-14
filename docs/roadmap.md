@@ -46,7 +46,7 @@ Tính năng thử nghiệm không chặn bản phát hành nếu nằm ngoài ph
 - [ ] M19 — Themes
 - [ ] M20 — Settings
 - [ ] M21 — Neural LM
-- [ ] M22 — Additional Features
+- [ ] M22 — Additional Features: giữ phím Space rồi kéo ngang để di chuyển con trỏ trái/phải mà không chèn dấu cách. Kiểm tra trên giả lập rằng chạm Space vẫn chèn một dấu cách, thả tay sau khi kéo không chèn thêm ký tự, và di chuyển qua chữ tiếng Việt hoặc emoji ghép không dừng giữa cụm ký tự. Không đọc nội dung trường mật khẩu để tính bước di chuyển.
 - [ ] M23 — Accessibility
 - [ ] M24 — Security
 - [ ] M25 — Performance
@@ -55,7 +55,7 @@ Tính năng thử nghiệm không chặn bản phát hành nếu nằm ngoài ph
 - [ ] M28 — Android Beta
 - [ ] M29 — Android Release
 
-Kiểm tra khả năng truy cập từ renderer, quyền/luồng dữ liệu trước Voice và Clipboard, ngân sách bộ nhớ/độ trễ trước Neural LM. Alpha yêu cầu luồng nhập chính trên thiết bị thật. Beta kiểm tra trên nhiều thiết bị, rà lỗi và chất lượng gõ. Release yêu cầu các cổng M23–M26 đạt tiêu chí đã chốt và gói phát hành được kiểm tra. Chỉ làm M22 sau khi xác định rõ phạm vi và tiêu chí.
+Kiểm tra khả năng truy cập từ renderer, quyền/luồng dữ liệu trước Voice và Clipboard, ngân sách bộ nhớ/độ trễ trước Neural LM. Alpha yêu cầu luồng nhập chính trên thiết bị thật. Beta kiểm tra trên nhiều thiết bị, rà lỗi và chất lượng gõ. Release yêu cầu các cổng M23–M26 đạt tiêu chí đã chốt và gói phát hành được kiểm tra. Các tính năng bổ sung khác ở M22 chỉ triển khai sau khi có phạm vi và tiêu chí riêng.
 
 Kiểm tra nội bộ trên thiết bị thật thuộc giai đoạn phát hành. Chỉ mời người dùng cài thử khi bản cài đã chạy ổn định.
 

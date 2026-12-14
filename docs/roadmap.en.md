@@ -46,7 +46,7 @@ Experiments outside the agreed scope do not block release. M23–M26 collect rel
 - [ ] M19 — Themes
 - [ ] M20 — Settings
 - [ ] M21 — Neural LM
-- [ ] M22 — Additional Features
+- [ ] M22 — Additional Features: hold Space and drag horizontally to move the cursor left or right without inserting a space. Verify on the emulator that tapping Space still inserts one space, releasing after a drag adds no character, and movement across Vietnamese text or joined emoji does not split grapheme clusters. Do not read password field contents to calculate movement.
 - [ ] M23 — Accessibility
 - [ ] M24 — Security
 - [ ] M25 — Performance
@@ -55,7 +55,7 @@ Experiments outside the agreed scope do not block release. M23–M26 collect rel
 - [ ] M28 — Android Beta
 - [ ] M29 — Android Release
 
-Check accessibility from the renderer onward, permissions and data flows before Voice and Clipboard, and memory and latency budgets before Neural LM. Alpha requires the main typing flow on a physical device. Beta covers more devices, bugs, and typing quality. Release requires the agreed M23–M26 criteria and a verified release package. Start M22 only after defining its scope and criteria.
+Check accessibility from the renderer onward, permissions and data flows before Voice and Clipboard, and memory and latency budgets before Neural LM. Alpha requires the main typing flow on a physical device. Beta covers more devices, bugs, and typing quality. Release requires the agreed M23–M26 criteria and a verified release package. Define scope and acceptance criteria for any other M22 feature before starting it.
 
 Internal physical-device checks belong to the release phase. Invite users to install a test build only once it runs reliably.
 
