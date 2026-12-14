@@ -7,6 +7,7 @@
 pub mod language;
 pub mod layout;
 pub mod telex;
+pub mod touch;
 
 /// The meaning of a key after the platform maps it from a layout.
 #[derive(Debug, PartialEq, Eq)]
