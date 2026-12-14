@@ -1,0 +1,69 @@
+# KivBoard roadmap
+
+[Tiếng Việt](roadmap.md)
+
+KivBoard starts with Android and prioritizes Vietnamese input. The shared Rust core owns input logic; Android and iOS manage OS integration, keyboard lifecycle, and rendering. M00 validates choices that would be costly to change later.
+
+**Next: M00.** Run the [JNI and Android IME experiment](m00-android-ime.en.md) on a physical Android device. The iOS bridge and distributable Vietnamese/English data sources remain open in M00.
+
+Milestone IDs stay stable for reference. M01 can run alongside M00 because it only sets up build entry points. Milestones within a phase do not have to run in numerical order. Mark a milestone complete only when its checks have run.
+
+## Foundation and Vietnamese input
+
+This phase ends when users can enable the Android keyboard and enter, edit, delete, and commit Vietnamese text in another app, with layout and composing-text cases verified.
+
+- [ ] M00 — Research: validate the Rust bridge, IME behavior, data sources, and licenses. Decide how sensitive input and OS permissions are handled and what to measure on real devices before building features.
+- [x] M01 — Repository Foundation: built and verified the debug APK signature, ran Android Lint via the Gradle Wrapper, and ran `cargo test --workspace --locked` on a dev machine. GitLab CI has both jobs. There were no behavior tests or keyboard to enable at this stage.
+- [ ] M02 — Shared Core: agree on the contract for key events, composing text, and edit actions. Test it with fixtures and make a round trip across the Android/Rust boundary; iOS packaging can wait.
+- [ ] M03 — Layout Engine: return consistent key positions across screen sizes, including at key boundaries.
+- [ ] M04 — Android IME: users can enable, select, and type with the system IME; end composition when the field changes or the input connection closes.
+- [ ] M05 — Renderer: display the layout and key states from the layout engine.
+- [ ] M06 — Responsive Modes: verify layouts across orientations and window sizes.
+- [ ] M07 — Vietnamese: verify Vietnamese entry, editing, and commits using tone-mark and Unicode fixtures. M00 selects the initial input method.
+
+## Typing quality
+
+This phase ends when a fixed evaluation set shows improvement over the baseline and users can turn off correction or learning from typed text.
+
+- [ ] M08 — English & Multilingual
+- [ ] M09 — Dictionary & LM
+- [ ] M10 — Spatial Touch
+- [ ] M11 — Adaptive Hitbox
+- [ ] M12 — Autocorrection
+- [ ] M13 — Personalization
+- [ ] M14 — Glide Typing
+
+Start measuring at M07. M09 uses data with reviewed licenses; M11 uses signals from M10; M12 uses the dictionary and evaluation set. M13 needs privacy-preserving defaults and must not learn from sensitive fields. M14 depends on the layout engine and language model.
+
+## Android features and release gates
+
+Experiments outside the agreed scope do not block release. M23–M26 collect release evidence, but work on these areas begins alongside feature milestones.
+
+- [ ] M15 — Layout Editor
+- [ ] M16 — Voice
+- [ ] M17 — Clipboard
+- [ ] M18 — Emoji & Media
+- [ ] M19 — Themes
+- [ ] M20 — Settings
+- [ ] M21 — Neural LM
+- [ ] M22 — Additional Features
+- [ ] M23 — Accessibility
+- [ ] M24 — Security
+- [ ] M25 — Performance
+- [ ] M26 — Typing Quality
+- [ ] M27 — Android Alpha
+- [ ] M28 — Android Beta
+- [ ] M29 — Android Release
+
+Check accessibility from the renderer onward, permissions and data flows before Voice and Clipboard, and memory and latency budgets before Neural LM. Alpha requires the main typing flow on a physical device. Beta covers more devices, bugs, and typing quality. Release requires the agreed M23–M26 criteria and a verified release package. Start M22 only after defining its scope and criteria.
+
+## iOS and maintenance
+
+Validate core reuse in M00 and build the iOS extension once the core contract is stable. Test extension limits and fields reserved for the system keyboard on a physical device. iOS has its own release quality and privacy gates.
+
+- [ ] M30 — iOS Foundation
+- [ ] M31 — iOS Renderer
+- [ ] M32 — iOS Intelligence
+- [ ] M33 — iOS Features
+- [ ] M34 — iOS Release
+- [ ] M35 — Maintenance

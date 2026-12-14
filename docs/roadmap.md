@@ -1,8 +1,10 @@
 # Lộ trình KivBoard
 
+[English](roadmap.en.md)
+
 KivBoard làm bàn phím Android trước, ưu tiên nhập tiếng Việt. Rust core dùng chung cho logic nhập liệu; Android và iOS tự quản lý tích hợp hệ điều hành, vòng đời bàn phím và hiển thị. Các lựa chọn có chi phí thay đổi lớn vẫn cần được kiểm chứng ở M00.
 
-**Việc tiếp theo: M00.** Thử cách nối Android và iOS với Rust, kiểm tra composing text và Unicode, rồi xác định nguồn dữ liệu tiếng Việt/Anh được phép phân phối. Thử trên một trường nhập thông thường và một trường mật khẩu Android trước khi chốt hợp đồng cho M02.
+**Việc tiếp theo: M00.** Chạy lại [thử nghiệm JNI và Android IME](m00-android-ime.md) trên thiết bị Android thật. Cầu nối iOS và nguồn dữ liệu tiếng Việt/Anh được phép phân phối vẫn là phần mở của M00.
 
 ID giữ nguyên để tham chiếu. M01 có thể làm song song với M00 vì chỉ dựng các điểm vào build; các milestone trong từng giai đoạn không nhất thiết chạy theo số thứ tự. Chỉ đánh dấu hoàn thành khi có kết quả kiểm chứng phù hợp.
 
