@@ -2,9 +2,9 @@
 
 [English](roadmap.en.md)
 
-KivBoard làm bàn phím Android trước, ưu tiên nhập tiếng Việt. Rust core dùng chung cho logic nhập liệu; Android và iOS tự quản lý tích hợp hệ điều hành, vòng đời bàn phím và hiển thị. Các lựa chọn có chi phí thay đổi lớn vẫn cần được kiểm chứng ở M00.
+KivBoard ưu tiên nhập tiếng Việt và tập trung phát hành Android trước. Rust core xử lý logic nhập liệu; Android quản lý tích hợp hệ điều hành, vòng đời bàn phím và hiển thị. Các lựa chọn có chi phí thay đổi lớn vẫn cần được kiểm chứng ở M00.
 
-**Việc tiếp theo: M00.** Chạy lại [thử nghiệm JNI và Android IME](m00-android-ime.md) trên thiết bị Android thật. Cầu nối iOS và nguồn dữ liệu tiếng Việt/Anh được phép phân phối vẫn là phần mở của M00.
+**Việc tiếp theo: M02.** Định nghĩa hợp đồng sự kiện phím, văn bản đang soạn và hành động sửa giữa Kotlin và Rust; kiểm tra bằng dữ liệu mẫu tự viết.
 
 ID giữ nguyên để tham chiếu. M01 có thể làm song song với M00 vì chỉ dựng các điểm vào build; các milestone trong từng giai đoạn không nhất thiết chạy theo số thứ tự. Chỉ đánh dấu hoàn thành khi có kết quả kiểm chứng phù hợp.
 
@@ -12,14 +12,14 @@ ID giữ nguyên để tham chiếu. M01 có thể làm song song với M00 vì 
 
 Kết thúc giai đoạn khi có thể bật bàn phím trên Android, nhập/sửa/xóa và commit văn bản tiếng Việt trong ứng dụng khác, với các ca bố cục và composing text được kiểm tra.
 
-- [ ] M00 — Research: kiểm chứng cầu nối Rust, hành vi IME, nguồn dữ liệu và giấy phép. Chốt ranh giới dữ liệu nhạy cảm, quyền hệ điều hành và kịch bản đo trên thiết bị thật trước khi xây tính năng.
+- [x] M00 — Research: [cầu nối Rust và IME](m00-android-ime.md) đã qua phép thử Unicode và trường mật khẩu trên emulator Android 15. [Kết quả nghiên cứu](m00-android-research.md) ghi nguồn dữ liệu ứng viên, điều kiện phân phối, Telex, ranh giới dữ liệu nhạy cảm và cách đo. Không cần cài lên máy thật ở mốc này.
 - [x] M01 — Repository Foundation: đã build và kiểm tra chữ ký APK debug, chạy Android Lint từ Gradle Wrapper và chạy `cargo test --workspace --locked` tại máy dev. Repo có hai job GitLab CI tương ứng. Chưa có test hành vi hay bàn phím để bật ở mốc này.
 - [ ] M02 — Shared Core: thống nhất hợp đồng sự kiện phím, composing text và edit action. Kiểm tra hợp đồng bằng fixture và thử một vòng gọi qua ranh giới Android/Rust; chưa cần đóng gói iOS.
 - [ ] M03 — Layout Engine: bố cục trả về vị trí phím nhất quán theo kích thước màn hình, kể cả các điểm nằm trên biên phím.
 - [ ] M04 — Android IME: người dùng bật, chọn và nhập bàn phím qua IME hệ thống; ngắt composing khi đổi trường hoặc mất kết nối nhập liệu.
 - [ ] M05 — Renderer: hiển thị bố cục và trạng thái phím từ dữ liệu của layout engine.
 - [ ] M06 — Responsive Modes: kiểm tra các bố cục theo chiều màn hình và kích thước cửa sổ.
-- [ ] M07 — Vietnamese: kiểm tra nhập, sửa và commit tiếng Việt bằng bộ fixture dấu và tổ hợp Unicode; M00 chốt phương thức nhập ưu tiên.
+- [ ] M07 — Vietnamese: dùng Telex cho bản đầu; kiểm tra nhập, sửa và commit tiếng Việt bằng bộ fixture dấu và tổ hợp Unicode.
 
 ## Chất lượng gõ
 
@@ -57,9 +57,11 @@ Tính năng thử nghiệm không chặn bản phát hành nếu nằm ngoài ph
 
 Kiểm tra khả năng truy cập từ renderer, quyền/luồng dữ liệu trước Voice và Clipboard, ngân sách bộ nhớ/độ trễ trước Neural LM. Alpha yêu cầu luồng nhập chính trên thiết bị thật. Beta kiểm tra trên nhiều thiết bị, rà lỗi và chất lượng gõ. Release yêu cầu các cổng M23–M26 đạt tiêu chí đã chốt và gói phát hành được kiểm tra. Chỉ làm M22 sau khi xác định rõ phạm vi và tiêu chí.
 
+Kiểm tra nội bộ trên thiết bị thật thuộc giai đoạn phát hành. Chỉ mời người dùng cài thử khi bản cài đã chạy ổn định.
+
 ## iOS và bảo trì
 
-Giữ việc kiểm chứng khả năng tái dùng core trong M00; chỉ dựng extension iOS khi đã có hợp đồng core ổn định. Dùng thiết bị thật để kiểm tra giới hạn extension và hành vi với trường nhập dành riêng cho bàn phím hệ thống. Phát hành iOS có cổng chất lượng và quyền riêng tư riêng.
+Hoãn toàn bộ thử nghiệm và phát triển iOS đến sau M29 (Android Release). Khi bắt đầu M30, kiểm chứng khả năng tái dùng Rust core và giới hạn của keyboard extension. Phát hành iOS có cổng chất lượng và quyền riêng tư riêng.
 
 - [ ] M30 — iOS Foundation
 - [ ] M31 — iOS Renderer

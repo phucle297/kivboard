@@ -39,7 +39,7 @@ Use dummy text only. The test editor runs in a separate process from the IME. Af
 | Tap **Commit** | The text stays unchanged without duplication, and the range becomes `-1..-1`. |
 | Tap **Compose** again, then switch to **Password (dummy only)** | All three buttons are disabled and the password stays empty. Back in the ordinary field, only **Compose** is enabled and the old composing span is gone. |
 
-When done, uninstall with `adb uninstall com.kivboard.android.m00` and reselect your usual keyboard if needed. When recording physical-device results, include the revision, model, Android version, ABI, and result for each step. Also test an independent app to catch differences from the sample `EditText`.
+When done, uninstall with `adb uninstall com.kivboard.android.m00` and reselect your usual keyboard if needed. An independent app on the emulator can help catch differences from the sample `EditText`. The [roadmap](roadmap.en.md) does not require a physical device for M00. Record the revision, model, Android version, ABI, and result for each step when testing physical devices in the release phase.
 
 ## Android 15 results
 
@@ -47,4 +47,4 @@ The API 35 x86_64 emulator received both Unicode strings and reported ranges `0.
 
 ## Limits and next steps
 
-This one-way sample bridge does not define the input contract. For M02, keep `InputConnection` and sensitive-field checks in Kotlin; let Rust accept events and allowed context and return edit actions. Specify offset units at the boundary: Android uses UTF-16, while Rust stores strings as UTF-8. The iOS bridge, data licensing, and physical-device latency remain open.
+This one-way sample bridge does not define the input contract. See the [M00 research findings](m00-android-research.en.md) for the Kotlin–Rust boundary, data distribution conditions, and measurement plan. Physical-device latency has not been measured.

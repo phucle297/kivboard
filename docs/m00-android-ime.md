@@ -39,7 +39,7 @@ Chỉ dùng văn bản giả. Trình soạn thử chạy ở tiến trình riên
 | Bấm **Commit** | Văn bản giữ nguyên, phạm vi `-1..-1`, không nhân đôi. |
 | Bấm **Compose** lần nữa rồi chuyển sang **Password (dummy only)** | Ba nút bị khóa, trường mật khẩu vẫn trống. Khi quay lại trường thường, chỉ **Compose** hoạt động; đoạn soạn cũ không còn span. |
 
-Sau khi thử, gỡ bằng `adb uninstall com.kivboard.android.m00` và chọn lại bàn phím thường dùng nếu cần. Khi ghi kết quả thiết bị thật, lưu revision, model, phiên bản Android, ABI và kết quả từng bước. Thử thêm một ứng dụng độc lập để thấy những khác biệt so với `EditText` mẫu.
+Sau khi thử, gỡ bằng `adb uninstall com.kivboard.android.m00` và chọn lại bàn phím thường dùng nếu cần. Có thể thử thêm một ứng dụng độc lập trên emulator để thấy những khác biệt so với `EditText` mẫu. Theo [lộ trình](roadmap.md), M00 không cần cài lên thiết bị thật. Khi kiểm tra thiết bị thật ở giai đoạn phát hành, ghi revision, model, phiên bản Android, ABI và kết quả từng bước.
 
 ## Kết quả Android 15
 
@@ -47,4 +47,4 @@ Emulator API 35 (x86_64) nhận đúng hai chuỗi Unicode và các phạm vi `0
 
 ## Giới hạn và hướng tiếp theo
 
-Đây là cầu nối một chiều cho dữ liệu mẫu, chưa phải hợp đồng nhập liệu. M02 nên giữ `InputConnection` và kiểm tra trường nhạy cảm ở Kotlin, để Rust nhận sự kiện/phần ngữ cảnh được cho phép và trả hành động sửa. Cần quyết định rõ đơn vị offset tại ranh giới vì Android dùng UTF-16 và Rust lưu chuỗi dưới dạng UTF-8. Chưa chốt cầu nối iOS, giấy phép dữ liệu hay độ trễ trên thiết bị thật.
+Đây là cầu nối một chiều cho dữ liệu mẫu, chưa phải hợp đồng nhập liệu. Xem [kết quả nghiên cứu M00](m00-android-research.md) để biết ranh giới Kotlin–Rust, điều kiện phân phối dữ liệu và kịch bản đo. Chưa đo độ trễ trên thiết bị thật.

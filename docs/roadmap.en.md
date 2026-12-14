@@ -2,9 +2,9 @@
 
 [Tiếng Việt](roadmap.md)
 
-KivBoard starts with Android and prioritizes Vietnamese input. The shared Rust core owns input logic; Android and iOS manage OS integration, keyboard lifecycle, and rendering. M00 validates choices that would be costly to change later.
+KivBoard prioritizes Vietnamese input and focuses on shipping Android first. The Rust core owns input logic; Android manages OS integration, keyboard lifecycle, and rendering. M00 validates choices that would be costly to change later.
 
-**Next: M00.** Run the [JNI and Android IME experiment](m00-android-ime.en.md) on a physical Android device. The iOS bridge and distributable Vietnamese/English data sources remain open in M00.
+**Next: M02.** Define the key event, composing text, and edit action contract between Kotlin and Rust, and check it with synthetic fixtures.
 
 Milestone IDs stay stable for reference. M01 can run alongside M00 because it only sets up build entry points. Milestones within a phase do not have to run in numerical order. Mark a milestone complete only when its checks have run.
 
@@ -12,14 +12,14 @@ Milestone IDs stay stable for reference. M01 can run alongside M00 because it on
 
 This phase ends when users can enable the Android keyboard and enter, edit, delete, and commit Vietnamese text in another app, with layout and composing-text cases verified.
 
-- [ ] M00 — Research: validate the Rust bridge, IME behavior, data sources, and licenses. Decide how sensitive input and OS permissions are handled and what to measure on real devices before building features.
+- [x] M00 — Research: the [Rust bridge and IME](m00-android-ime.en.md) passed the Unicode and password-field probe on an Android 15 emulator. The [research findings](m00-android-research.en.md) record candidate data sources, distribution conditions, Telex, sensitive-input boundaries, and what to measure. This milestone did not require a physical device.
 - [x] M01 — Repository Foundation: built and verified the debug APK signature, ran Android Lint via the Gradle Wrapper, and ran `cargo test --workspace --locked` on a dev machine. GitLab CI has both jobs. There were no behavior tests or keyboard to enable at this stage.
 - [ ] M02 — Shared Core: agree on the contract for key events, composing text, and edit actions. Test it with fixtures and make a round trip across the Android/Rust boundary; iOS packaging can wait.
 - [ ] M03 — Layout Engine: return consistent key positions across screen sizes, including at key boundaries.
 - [ ] M04 — Android IME: users can enable, select, and type with the system IME; end composition when the field changes or the input connection closes.
 - [ ] M05 — Renderer: display the layout and key states from the layout engine.
 - [ ] M06 — Responsive Modes: verify layouts across orientations and window sizes.
-- [ ] M07 — Vietnamese: verify Vietnamese entry, editing, and commits using tone-mark and Unicode fixtures. M00 selects the initial input method.
+- [ ] M07 — Vietnamese: start with Telex and verify Vietnamese entry, editing, and commits using tone-mark and Unicode fixtures.
 
 ## Typing quality
 
@@ -57,9 +57,11 @@ Experiments outside the agreed scope do not block release. M23–M26 collect rel
 
 Check accessibility from the renderer onward, permissions and data flows before Voice and Clipboard, and memory and latency budgets before Neural LM. Alpha requires the main typing flow on a physical device. Beta covers more devices, bugs, and typing quality. Release requires the agreed M23–M26 criteria and a verified release package. Start M22 only after defining its scope and criteria.
 
+Internal physical-device checks belong to the release phase. Invite users to install a test build only once it runs reliably.
+
 ## iOS and maintenance
 
-Validate core reuse in M00 and build the iOS extension once the core contract is stable. Test extension limits and fields reserved for the system keyboard on a physical device. iOS has its own release quality and privacy gates.
+Defer all iOS experiments and development until after M29 (Android Release). When M30 begins, verify Rust core reuse and keyboard extension limits. iOS has its own release quality and privacy gates.
 
 - [ ] M30 — iOS Foundation
 - [ ] M31 — iOS Renderer
