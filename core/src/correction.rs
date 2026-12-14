@@ -2,11 +2,7 @@ use crate::language::LanguageModel;
 
 /// Replaces only a uniquely ranked one-edit candidate. Preserve known words, short
 /// tokens and anything outside the alphabet; do not guess on ties.
-pub fn correction<'a>(
-    model: &'a LanguageModel,
-    typed: &str,
-    previous: Option<&str>,
-) -> Option<&'a str> {
+pub fn correction<'a>(model: &'a LanguageModel, typed: &str, learned: &[&str]) -> Option<&'a str> {
     if model.frequency(typed) > 0 || !typed.chars().all(char::is_alphabetic) {
         return None;
     }
@@ -19,15 +15,16 @@ pub fn correction<'a>(
         one_edit(&input, &letters)
     });
     let first = candidates.next()?;
-    let mut best = (first, model.score(previous, first));
+    let score = |word| model.frequency(word) + u32::from(learned.contains(&word));
+    let mut best = (first, score(first));
     let mut tied = false;
     for candidate in candidates {
-        let score = model.score(previous, candidate);
-        if score == best.1 {
+        let rank = score(candidate);
+        if rank == best.1 {
             tied = true;
         }
-        if score > best.1 {
-            best = (candidate, score);
+        if rank > best.1 {
+            best = (candidate, rank);
             tied = false;
         }
     }

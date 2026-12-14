@@ -19,7 +19,7 @@ class KivBoardIme : InputMethodService() {
     private var telex = true
     private var keyboard: KeyboardView? = null
     private external fun edit(composing: String, key: Int, telex: Boolean): String?
-    private external fun correct(typed: String, telex: Boolean): String?
+    private external fun correct(typed: String, telex: Boolean, learned: String, replace: Boolean): String?
 
     override fun onCreate() {
         super.onCreate()
@@ -106,10 +106,16 @@ class KivBoardIme : InputMethodService() {
     private fun commitComposition(connection: InputConnection, applyCorrection: Boolean = false): Boolean {
         if (composing.isEmpty()) return true
         val typed = edit(composing, COMMIT, telex) ?: return false
-        val text = if (applyCorrection && canLearn && preferences.getBoolean("correction", false)) {
-            correct(typed, telex) ?: typed
-        } else typed
+        val replace = applyCorrection && canLearn && preferences.getBoolean("correction", false)
+        val learn = applyCorrection && canLearn && preferences.getBoolean("personalization", false)
+        val storage = if (telex) "learned_vi" else "learned_en"
+        val learned = if (learn) preferences.getStringSet(storage, emptySet()).orEmpty() else emptySet()
+        val candidate = if (replace || learn) correct(typed, telex, learned.joinToString(" "), replace) else null
         composing = ""
-        return connection.commitText(text, 1)
+        val committed = connection.commitText(candidate ?: typed, 1)
+        if (committed && learn && candidate == typed && typed !in learned && learned.size < 128) {
+            preferences.edit().putStringSet(storage, learned + typed).apply()
+        }
+        return committed
     }
 }

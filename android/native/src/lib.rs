@@ -88,6 +88,8 @@ pub extern "system" fn Java_com_kivboard_android_KivBoardIme_correct(
     _ime: JObject<'_>,
     typed: JString<'_>,
     telex: jboolean,
+    learned: JString<'_>,
+    replace: jboolean,
 ) -> jstring {
     (|| {
         let typed = env.get_string(&typed).ok().map(String::from)?;
@@ -96,7 +98,20 @@ pub extern "system" fn Java_com_kivboard_android_KivBoardIme_correct(
         } else {
             Language::English
         };
-        let word = correction(starter_model(language), &typed, None)?;
+        let model = starter_model(language);
+        let word = if model.frequency(&typed) > 0 {
+            &typed
+        } else if replace == JNI_TRUE {
+            let learned = env.get_string(&learned).ok().map(String::from)?;
+            let learned: Vec<_> = learned.split_whitespace().collect();
+            return Some(
+                env.new_string(correction(model, &typed, &learned)?)
+                    .ok()?
+                    .into_raw(),
+            );
+        } else {
+            return None;
+        };
         Some(env.new_string(word).ok()?.into_raw())
     })()
     .unwrap_or(std::ptr::null_mut())

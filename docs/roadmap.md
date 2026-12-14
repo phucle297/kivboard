@@ -4,7 +4,7 @@
 
 KivBoard ưu tiên nhập tiếng Việt và tập trung phát hành Android trước. Rust core xử lý logic nhập liệu; Android quản lý tích hợp hệ điều hành, vòng đời bàn phím và hiển thị. Các lựa chọn có chi phí thay đổi lớn vẫn cần được kiểm chứng ở M00.
 
-**Việc tiếp theo: M13.** Thử nghiệm cá nhân hóa cục bộ, có công tắc và nút xóa dữ liệu.
+**Việc tiếp theo: M14.** Thử gõ vuốt tiếng Anh trên bố cục QWERTY.
 
 ID giữ nguyên để tham chiếu. M01 có thể làm song song với M00 vì chỉ dựng các điểm vào build; các milestone trong từng giai đoạn không nhất thiết chạy theo số thứ tự. Chỉ đánh dấu hoàn thành khi có kết quả kiểm chứng phù hợp.
 
@@ -30,7 +30,7 @@ Kết thúc giai đoạn khi tập đo cố định cho thấy cải thiện so 
 - [x] M10 — Spatial Touch: Rust xếp hạng phím lân cận theo khoảng cách chuẩn hóa và giữ kết quả khi bố cục đổi tỷ lệ.
 - [x] M11 — Adaptive Hitbox: học độ lệch ngang trong phiên, chỉ dịch biên chung giữa phím chữ tối đa 12%. Giả lập xác nhận vùng sát biên đổi sau khi hiệu chỉnh; trường mật khẩu giữ vùng gốc.
 - [x] M12 — Autocorrection: mặc định tắt. Khi bật, Space hoặc Enter sửa lỗi cách một thao tác nếu có ứng viên đứng đầu duy nhất trong từ điển đang dùng. Giả lập đối chiếu `hlelo` khi bật và tắt; tập từ hiện chỉ đủ cho thử nghiệm.
-- [ ] M13 — Personalization
+- [x] M13 — Personalization: chủ động bật mới học, tối đa 128 từ đã có trong từ điển mỗi ngôn ngữ. Dữ liệu chỉ ở trên máy và bỏ qua trường nhạy cảm; người dùng có thể xóa hoặc tắt để xóa. Giả lập kiểm tra ưu tiên từ đã học và kết quả sau khi xóa.
 - [ ] M14 — Glide Typing
 
 Đo chất lượng từ M07; M09 dùng dữ liệu đã duyệt giấy phép, M11 dùng tín hiệu từ M10, M12 dùng từ điển và tập đo. M13 cần mặc định riêng tư và không học trong trường nhạy cảm; M14 dựa trên layout engine và mô hình ngôn ngữ.

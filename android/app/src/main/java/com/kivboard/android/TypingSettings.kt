@@ -4,6 +4,7 @@ import android.app.Activity
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowInsets
+import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.Switch
 import android.widget.TextView
@@ -26,6 +27,24 @@ class TypingSettings : Activity() {
             addView(TextView(context).apply { text = "Typing settings"; textSize = 24f })
             addView(preferenceSwitch("Autocorrect", "correction"))
             addView(TextView(context).apply { text = "Correct nearby dictionary words when you press Space or Enter. Off by default." })
+            val clear = Button(context).apply {
+                text = "Clear learned words"
+                isEnabled = preferences.getBoolean("personalization", false)
+                setOnClickListener {
+                    preferences.edit().remove("learned_vi").remove("learned_en").apply()
+                    android.widget.Toast.makeText(context, "Learned words cleared", android.widget.Toast.LENGTH_SHORT).show()
+                }
+            }
+            addView(preferenceSwitch("Learn typed words", "personalization").apply {
+                setOnCheckedChangeListener { _, checked ->
+                    preferences.edit().putBoolean("personalization", checked).apply {
+                        if (!checked) remove("learned_vi").remove("learned_en")
+                    }.apply()
+                    clear.isEnabled = checked
+                }
+            })
+            addView(TextView(context).apply { text = "Prefer dictionary words you type. Stays on this device and skips private fields." })
+            addView(clear)
         })
     }
 
