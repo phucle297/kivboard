@@ -44,7 +44,7 @@ Experiments outside the agreed scope do not block release. M23–M26 collect rel
 - [ ] M17 — Clipboard: Paste reads only on tap, taking the first item's text up to 32,768 UTF-16 units without storage. Verify paste during composition and rejection of sensitive clips, URI-only items and private fields.
 - [ ] M18 — Emoji & Media: offline Unicode emoji picker in the Android keyboard, with categories, Vietnamese/English keyword search, and a clearable on-device recents list. Verify on the emulator that single emoji and joined sequences such as 👩🏽‍💻 insert into another app without losing composing text, and that sensitive fields do not contribute to recents. GIFs and stickers are out of scope for this milestone. The starter set has 24 emoji. Tap ☺ and type a keyword without accents or tap the group name to cycle categories.
 - [ ] M19 — Themes: Pick Dark (default), Light or System. Reopen the IME and toggle night mode to verify key colors, press feedback and emoji bar.
-- [ ] M20 — Settings
+- [ ] M20 — Settings: Hold VI/EN to open settings. Verify language, theme and layout persistence across restarts. Emoji history defaults off and disabling clears it. Cancel then confirm reset and check that microphone permission stays unchanged.
 - [ ] M21 — Neural LM
 - [ ] M22 — Additional Features: hold Space and drag horizontally to move the cursor left or right without inserting a space. Verify on the emulator that tapping Space still inserts one space, releasing after a drag adds no character, and movement across Vietnamese text or joined emoji does not split grapheme clusters. Do not read password field contents to calculate movement.
 - [ ] M23 — Accessibility

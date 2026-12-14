@@ -3,6 +3,7 @@ package com.kivboard.android
 import java.text.Normalizer
 
 internal const val EMOJI = -7
+internal const val SAVE_RECENTS = "save_recent_emoji"
 internal const val RECENTS = "recent_emoji"
 
 private val marks = Regex("\\p{M}+")

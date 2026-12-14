@@ -28,7 +28,9 @@ class TypingSettings : Activity() {
                 view.setPadding(inset + safe.left, inset + safe.top, inset + safe.right, inset + safe.bottom)
                 insets
             }
-            addView(TextView(context).apply { text = "Typing settings"; textSize = 24f })
+            addView(TextView(context).apply { text = "KivBoard settings"; textSize = 24f })
+            addView(TextView(context).apply { text = "Hold VI or EN to open settings. Changes apply when you reopen the keyboard." })
+            addView(preferenceSwitch("Vietnamese Telex (VI)", "telex", true))
             addView(preferenceSwitch("Autocorrect", "correction"))
             addView(TextView(context).apply { text = "Correct nearby dictionary words when you press Space or Enter. Off by default." })
             val clear = Button(context).apply {
@@ -52,6 +54,13 @@ class TypingSettings : Activity() {
             addView(preferenceSwitch("English glide typing", "glide"))
             addView(TextView(context).apply { text = "Slide across letters in EN mode. Works offline with the starter dictionary." })
             addView(TextView(context).apply {
+                text = "Voice and clipboard"
+                textSize = 20f
+            })
+            addView(TextView(context).apply {
+                text = "Paste reads plain text only when tapped. KivBoard keeps no clipboard history."
+            })
+            addView(TextView(context).apply {
                 text = "Voice uses Android on-device recognition only. Tap Mic to start or × to cancel. " +
                     "KivBoard never saves audio or transcripts. Manage access in Android app permissions."
             })
@@ -65,6 +74,17 @@ class TypingSettings : Activity() {
                         startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                             android.net.Uri.parse("package:$packageName")))
                     }
+                }
+            })
+            addView(TextView(context).apply {
+                text = "Emoji"
+                textSize = 20f
+            })
+            addView(preferenceSwitch("Save up to 16 recent emoji on this device", SAVE_RECENTS).apply {
+                setOnCheckedChangeListener { _, enabled ->
+                    preferences.edit().putBoolean(SAVE_RECENTS, enabled).apply {
+                        if (!enabled) remove(RECENTS)
+                    }.apply()
                 }
             })
             addView(TextView(context).apply {
@@ -91,6 +111,19 @@ class TypingSettings : Activity() {
                 }
             })
             addLayoutEditor(this)
+            addView(Button(context).apply {
+                text = "Reset keyboard settings"
+                setOnClickListener {
+                    android.app.AlertDialog.Builder(context)
+                        .setTitle("Reset KivBoard?")
+                        .setMessage("Restore VI, QWERTY and Dark. Erase learned words, recent emoji and custom settings. Android microphone permission stays unchanged.")
+                        .setNegativeButton(android.R.string.cancel, null)
+                        .setPositiveButton("Reset") { _, _ ->
+                            preferences.edit().clear().apply()
+                            recreate()
+                        }.show()
+                }
+            })
         }
         setContentView(ScrollView(this).apply { addView(panel) })
     }
@@ -143,10 +176,10 @@ class TypingSettings : Activity() {
         addView(status)
     }
 
-    private fun preferenceSwitch(label: String, key: String) = Switch(this).apply {
+    private fun preferenceSwitch(label: String, key: String, default: Boolean = false) = Switch(this).apply {
         text = label
         minHeight = (52 * resources.displayMetrics.density).toInt()
-        isChecked = preferences.getBoolean(key, false)
+        isChecked = preferences.getBoolean(key, default)
         setOnCheckedChangeListener { _, checked -> preferences.edit().putBoolean(key, checked).apply() }
     }
 }

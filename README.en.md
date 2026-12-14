@@ -22,3 +22,9 @@ cargo test --workspace --locked
 On Windows, use `gradlew.bat` instead of `./gradlew`. The debug APK is at `android/app/build/outputs/apk/debug/app-debug.apk`. GitLab CI runs both command groups; there is no release job yet.
 
 To try KivBoard on an emulator, install the debug APK, enable KivBoard in Android's keyboard settings, and choose it in the input method picker. Type in another app to test it; the default APK excludes the M00 probe.
+
+## Trying M16–M20
+
+Hold VI/EN to open settings. In ordinary text fields tap **Mic** after granting permission and installing an on-device speech pack (Android 12+). Tap × to cancel. **Paste** reads text from the first clipboard item on tap. Tap **☺**, type `developer` and select 👩🏽‍💻. Tap the category label to cycle groups. Enable history in settings to keep up to 16 recent emoji. All three buttons are disabled in private fields.
+
+Select Dark, Light or System and reopen the keyboard. Confirming a reset removes custom layout, learned words and recent emoji. Android manages microphone permission separately.

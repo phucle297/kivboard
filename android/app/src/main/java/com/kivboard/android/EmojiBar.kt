@@ -76,11 +76,15 @@ internal class EmojiBar(
         category.maxLines = 1
         category.maxWidth = (108 * resources.displayMetrics.density).toInt()
         category.contentDescription = if (query.isEmpty()) "Next category. Type to search" else "Clear search"
-        val recent = prefs.getString(RECENTS, null)?.split(" ").orEmpty()
+        val save = prefs.getBoolean(SAVE_RECENTS, false)
+        val recent = if (save) prefs.getString(RECENTS, null)?.split(" ").orEmpty() else emptyList()
         items.removeAllViews()
         scroll.scrollTo(0, 0)
         val matches = searchEmoji(query, groups[group], recent)
-        if (matches.isEmpty()) items.addView(TextView(context).apply { setTextColor(palette.ink); text = "No matches" })
+        if (matches.isEmpty()) items.addView(TextView(context).apply {
+            setTextColor(palette.ink)
+            text = if (groups[group] == "Recent" && !save && query.isEmpty()) "History off" else "No matches"
+        })
         for (emoji in matches) items.addView(button().apply {
             text = emoji.glyph
             textSize = 21f
@@ -90,7 +94,8 @@ internal class EmojiBar(
             setOnClickListener {
                 if (visibility == View.VISIBLE && this@EmojiBar.visibility == View.VISIBLE &&
                     parent === items && insert(emoji.glyph)) {
-                    prefs.edit().putString(RECENTS, rememberEmoji(recent, emoji.glyph, true).joinToString(" ")).apply()
+                    val updated = rememberEmoji(recent, emoji.glyph, prefs.getBoolean(SAVE_RECENTS, false))
+                    if (updated != recent) prefs.edit().putString(RECENTS, updated.joinToString(" ")).apply()
                     close()
                 }
             }

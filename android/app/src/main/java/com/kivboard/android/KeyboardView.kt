@@ -18,6 +18,7 @@ internal class KeyboardView(
     val palette: KeyboardTheme,
     val letterRows: List<String>,
     onKey: (Int) -> Unit,
+    openSettings: () -> Unit,
     private val glideEnabled: () -> Boolean,
     private val onGlide: (String) -> Unit,
 ) : ViewGroup(context) {
@@ -94,7 +95,13 @@ internal class KeyboardView(
                 if (key.code == EMOJI) emoji = this
                 if (key.code == PASTE) paste = this
                 if (key.code == VOICE) microphone = this
-                if (key.code == LANGUAGE) language = this
+                if (key.code == LANGUAGE) {
+                    language = this
+                    setOnLongClickListener {
+                        openSettings()
+                        true
+                    }
+                }
             })
         }
     }
@@ -118,7 +125,8 @@ internal class KeyboardView(
 
     fun showLanguage(telex: Boolean) {
         language.text = if (telex) "VI" else "EN"
-        language.contentDescription = if (telex) "Vietnamese. Switch to English" else "English. Switch to Vietnamese"
+        val action = if (telex) "Vietnamese. Switch to English" else "English. Switch to Vietnamese"
+        language.contentDescription = "$action. Hold for settings"
     }
 
     override fun onInterceptTouchEvent(event: MotionEvent): Boolean {

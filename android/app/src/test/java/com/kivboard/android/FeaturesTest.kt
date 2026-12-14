@@ -37,4 +37,12 @@ class FeaturesTest {
         assertEquals(KeyboardTheme.DARK, resolveTheme("system", true))
         assertEquals(KeyboardTheme.LIGHT, resolveTheme("system", false))
     }
+
+    @Test fun layoutSettingsRejectCorruptionAndRestoreQwerty() {
+        assertEquals(qwertyRows, parseLetterRows(null) ?: qwertyRows)
+        val saved = "qwertyuiop\nasdfghjkl\nzxcvbnm"
+        assertEquals(qwertyRows, parseLetterRows(saved))
+        assertNull(parseLetterRows(saved.replace('a', 'q')))
+        assertNull(parseLetterRows(saved.replace("\n", "")))
+    }
 }

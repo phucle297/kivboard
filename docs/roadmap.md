@@ -44,7 +44,7 @@ Tính năng thử nghiệm không chặn bản phát hành nếu nằm ngoài ph
 - [ ] M17 — Clipboard: Paste chỉ đọc khi chạm, lấy văn bản đầu tiên tối đa 32.768 đơn vị UTF-16, không lưu. Kiểm tra dán khi đang soạn và từ chối dữ liệu nhạy cảm, URI, trường riêng tư.
 - [ ] M18 — Emoji & Media: bảng chọn emoji Unicode offline từ bàn phím Android, có danh mục, tìm theo từ khóa Việt/Anh và mục dùng gần đây lưu trên máy, có thể xóa. Kiểm tra trên giả lập: chèn emoji đơn và chuỗi ghép như 👩🏽‍💻 vào ứng dụng khác mà không làm mất chữ đang soạn; không lưu lịch sử từ trường nhạy cảm. GIF/sticker chưa nằm trong phạm vi mốc này. Bản đầu có 24 emoji. Nhấn ☺ rồi gõ từ khóa không dấu hoặc chạm tên nhóm để chuyển danh mục.
 - [ ] M19 — Themes: Chọn Dark (mặc định), Light hoặc System. Mở lại bàn phím, đổi chế độ tối và kiểm tra màu phím, phản hồi chạm và bảng emoji.
-- [ ] M20 — Settings
+- [ ] M20 — Settings: Giữ VI/EN để mở cài đặt. Kiểm tra lưu ngôn ngữ, theme và layout sau khi khởi động lại. Lịch sử emoji mặc định tắt, tắt lại để xóa. Thử hủy và xác nhận đặt lại, kiểm tra quyền micro không đổi.
 - [ ] M21 — Neural LM
 - [ ] M22 — Additional Features: giữ phím Space rồi kéo ngang để di chuyển con trỏ trái/phải mà không chèn dấu cách. Kiểm tra trên giả lập rằng chạm Space vẫn chèn một dấu cách, thả tay sau khi kéo không chèn thêm ký tự, và di chuyển qua chữ tiếng Việt hoặc emoji ghép không dừng giữa cụm ký tự. Không đọc nội dung trường mật khẩu để tính bước di chuyển.
 - [ ] M23 — Accessibility

@@ -1,5 +1,6 @@
 package com.kivboard.android
 
+import android.content.Intent
 import android.inputmethodservice.InputMethodService
 import android.text.InputType
 import android.view.View
@@ -88,6 +89,8 @@ class KivBoardIme : InputMethodService() {
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        telex = preferences.getBoolean("telex", true)
+        keyboard?.showLanguage(telex)
         val rows = savedLetterRows()
         if (keyboard?.letterRows != rows || keyboard?.palette != currentTheme()) setInputView(createKeyboard(rows))
     }
@@ -110,7 +113,7 @@ class KivBoardIme : InputMethodService() {
             canLearn && isInputViewShown && insertText(text)
         }
         emojis = bar
-        val keys = KeyboardView(this, palette, rows, ::type, ::glideEnabled, ::typeGlide)
+        val keys = KeyboardView(this, palette, rows, ::type, ::openSettings, ::glideEnabled, ::typeGlide)
         keyboard = keys
         keys.showListening(false)
         keys.showLanguage(telex)
@@ -120,6 +123,13 @@ class KivBoardIme : InputMethodService() {
             addView(bar, -1, (48 * resources.displayMetrics.density).toInt())
             addView(keys, -1, -2)
         }
+    }
+
+    private fun openSettings() {
+        voice.cancel()
+        emojis?.close()
+        currentInputConnection?.let { commitComposition(it) }
+        startActivity(Intent(this, TypingSettings::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
     private fun glideEnabled() = canLearn && emojis?.visibility != View.VISIBLE &&
