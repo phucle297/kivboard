@@ -4,7 +4,7 @@
 
 KivBoard prioritizes Vietnamese input and focuses on shipping Android first. The Rust core owns input logic; Android manages OS integration, keyboard lifecycle, and rendering. M00 validates choices that would be costly to change later.
 
-**Next: M09.** Build an offline dictionary and bigram model.
+**Next: M10.** Rank neighboring keys by tap location.
 
 Milestone IDs stay stable for reference. M01 can run alongside M00 because it only sets up build entry points. Milestones within a phase do not have to run in numerical order. Mark a milestone complete only when its checks have run.
 
@@ -26,7 +26,7 @@ This phase ends when users can enable the Android keyboard and enter, edit, dele
 This phase ends when a fixed evaluation set shows improvement over the baseline and users can turn off correction or learning from typed text.
 
 - [x] M08 — English & Multilingual: VI/EN commits the current word before switching between Telex and literal input. Both modes verified on the Android 15 emulator.
-- [ ] M09 — Dictionary & LM
+- [x] M09 — Dictionary & LM: the [starter corpus](m09-language-model.en.md) builds separate offline dictionaries and unigram/bigram models for Vietnamese and English.
 - [ ] M10 — Spatial Touch
 - [ ] M11 — Adaptive Hitbox
 - [ ] M12 — Autocorrection
