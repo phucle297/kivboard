@@ -1,0 +1,24 @@
+stages: [verify]
+
+core:
+  stage: verify
+  image: rust:1.93.1
+  script:
+    - cargo test --workspace --locked
+
+android:
+  stage: verify
+  image: eclipse-temurin:17-jdk-jammy
+  variables:
+    ANDROID_HOME: "$CI_PROJECT_DIR/.android-sdk"
+  before_script:
+    - apt-get update -qq && apt-get install -y -qq curl unzip
+    - curl --fail --silent --show-error --location --retry 3 https://dl.google.com/android/repository/commandlinetools-linux-13114758_latest.zip -o /tmp/android-tools.zip
+    - mkdir -p "$ANDROID_HOME/cmdline-tools"
+    - unzip -q /tmp/android-tools.zip -d "$ANDROID_HOME/cmdline-tools"
+    - mv "$ANDROID_HOME/cmdline-tools/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
+    - export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+    - (set +o pipefail; yes | sdkmanager --licenses > /dev/null)
+    - sdkmanager 'platforms;android-36' 'build-tools;35.0.0'
+  script:
+    - ./gradlew --no-daemon :android:app:assembleDebug :android:app:lintDebug :android:app:testDebugUnitTest
