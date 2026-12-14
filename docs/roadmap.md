@@ -4,7 +4,7 @@
 
 KivBoard ưu tiên nhập tiếng Việt và tập trung phát hành Android trước. Rust core xử lý logic nhập liệu; Android quản lý tích hợp hệ điều hành, vòng đời bàn phím và hiển thị. Các lựa chọn có chi phí thay đổi lớn vẫn cần được kiểm chứng ở M00.
 
-**Việc tiếp theo: M04.** Đăng ký KivBoard làm bàn phím Android và kiểm tra nhập liệu, đổi trường và đóng bàn phím trên giả lập.
+**Việc tiếp theo: M05.** Hiển thị phím Android theo hình học do Rust tính.
 
 ID giữ nguyên để tham chiếu. M01 có thể làm song song với M00 vì chỉ dựng các điểm vào build; các milestone trong từng giai đoạn không nhất thiết chạy theo số thứ tự. Chỉ đánh dấu hoàn thành khi có kết quả kiểm chứng phù hợp.
 
@@ -16,7 +16,7 @@ Kết thúc giai đoạn khi có thể bật bàn phím trên Android, nhập/s�
 - [x] M01 — Repository Foundation: đã build và kiểm tra chữ ký APK debug, chạy Android Lint từ Gradle Wrapper và chạy `cargo test --workspace --locked` tại máy dev. Repo có hai job GitLab CI tương ứng. Chưa có test hành vi hay bàn phím để bật ở mốc này.
 - [x] M02 — Shared Core: [hợp đồng nhập liệu](m02-shared-core.md) đã qua test Rust và vòng gọi Kotlin → Rust → trình soạn trên emulator Android 15. Probe không có trong APK mặc định.
 - [x] M03 — Layout Engine: Rust chia vùng bàn phím thành các hàng với độ rộng phím theo trọng số. Test kiểm tra hai kích thước, biên chung thuộc phím bên phải/bên dưới, và biên ngoài không chọn phím.
-- [ ] M04 — Android IME: người dùng bật, chọn và nhập bàn phím qua IME hệ thống; ngắt composing khi đổi trường hoặc mất kết nối nhập liệu.
+- [x] M04 — Android IME: giả lập Android 15 đã bật và chọn KivBoard, nhập và xóa trong trình soạn riêng, commit bằng dấu cách và kết thúc đoạn soạn khi đổi trường hoặc đóng bàn phím.
 - [ ] M05 — Renderer: hiển thị bố cục và trạng thái phím từ dữ liệu của layout engine.
 - [ ] M06 — Responsive Modes: kiểm tra các bố cục theo chiều màn hình và kích thước cửa sổ.
 - [ ] M07 — Vietnamese: dùng Telex cho bản đầu; kiểm tra nhập, sửa và commit tiếng Việt bằng bộ fixture dấu và tổ hợp Unicode.

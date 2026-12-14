@@ -10,6 +10,7 @@ pub mod layout;
 #[derive(Debug, PartialEq, Eq)]
 pub enum KeyEvent<'a> {
     InsertText(&'a str),
+    Backspace,
     Commit,
 }
 
@@ -29,6 +30,11 @@ pub fn handle_key(composing: &str, event: KeyEvent<'_>) -> Option<EditAction> {
         KeyEvent::InsertText(text) if !text.is_empty() => {
             let mut next = composing.to_owned();
             next.push_str(text);
+            Some(EditAction::SetComposition(next))
+        }
+        KeyEvent::Backspace if !composing.is_empty() => {
+            let mut next = composing.to_owned();
+            next.pop();
             Some(EditAction::SetComposition(next))
         }
         KeyEvent::Commit if !composing.is_empty() => {

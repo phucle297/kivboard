@@ -25,3 +25,16 @@ fn empty_insert_and_commit_without_composition_are_noops() {
     assert_eq!(handle_key("đang soạn", KeyEvent::InsertText("")), None);
     assert_eq!(handle_key("", KeyEvent::Commit), None);
 }
+
+#[test]
+fn backspace_removes_one_unicode_scalar_from_the_active_composition() {
+    assert_eq!(handle_key("", KeyEvent::Backspace), None);
+    assert_eq!(
+        handle_key("á🚀", KeyEvent::Backspace),
+        Some(EditAction::SetComposition("á".into())),
+    );
+    assert_eq!(
+        handle_key("á", KeyEvent::Backspace),
+        Some(EditAction::SetComposition(String::new())),
+    );
+}

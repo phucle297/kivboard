@@ -4,11 +4,14 @@ plugins {
 }
 
 val m00JniLibs = providers.gradleProperty("m00JniLibs")
+val nativeLibs = layout.buildDirectory.dir("generated/kivboard/jniLibs")
+val cargoTarget = layout.buildDirectory.dir("cargo")
 
 android {
     namespace = "com.kivboard.android"
     compileSdk = 36
     buildToolsVersion = "35.0.0"
+    ndkVersion = "28.2.13676358"
 
     defaultConfig {
         applicationId = "com.kivboard.android"
@@ -17,6 +20,8 @@ android {
         versionCode = 1
         versionName = "0.1.0"
     }
+
+    sourceSets.getByName("main").jniLibs.srcDir(nativeLibs)
 
     if (m00JniLibs.isPresent) {
         buildTypes.getByName("debug").applicationIdSuffix = ".m00"
@@ -36,4 +41,36 @@ android {
 
 kotlin {
     jvmToolchain(17)
+}
+
+val ndk = androidComponents.sdkComponents.ndkDirectory
+val nativeBuilds = mapOf("x86_64" to "x86_64-linux-android", "arm64-v8a" to "aarch64-linux-android")
+    .map { (abi, target) ->
+        tasks.register<Exec>("buildRust$abi") {
+            val output = nativeLibs.map { it.file("$abi/libkivboard_android.so") }
+            inputs.files(rootProject.file("Cargo.toml"), rootProject.file("Cargo.lock"))
+            inputs.files(rootProject.fileTree("core"), rootProject.fileTree("android/native"))
+            inputs.property("ndkVersion", android.ndkVersion)
+            outputs.file(output)
+            workingDir(rootProject.projectDir)
+            doFirst {
+                val bin = ndk.get().asFile.resolve("toolchains/llvm/prebuilt").listFiles()!!
+                    .single { it.resolve("bin").isDirectory }.resolve("bin")
+                val suffix = if (System.getProperty("os.name").startsWith("Windows")) ".cmd" else ""
+                val clang = bin.resolve("${target}26-clang$suffix")
+                environment("CARGO_TARGET_${target.uppercase().replace('-', '_')}_LINKER", clang.absolutePath)
+                commandLine(
+                    "cargo", "build", "--locked", "--release", "-p", "kivboard-android",
+                    "--target", target, "--target-dir", cargoTarget.get().asFile.absolutePath,
+                )
+            }
+            doLast {
+                cargoTarget.get().file("$target/release/libkivboard_android.so").asFile
+                    .copyTo(output.get().asFile, overwrite = true)
+            }
+        }
+    }
+
+tasks.configureEach {
+    if (name.startsWith("merge") && name.endsWith("JniLibFolders")) dependsOn(nativeBuilds)
 }

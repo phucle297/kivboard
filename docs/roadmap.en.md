@@ -4,7 +4,7 @@
 
 KivBoard prioritizes Vietnamese input and focuses on shipping Android first. The Rust core owns input logic; Android manages OS integration, keyboard lifecycle, and rendering. M00 validates choices that would be costly to change later.
 
-**Next: M04.** Register KivBoard as an Android keyboard and check typing, field changes, and dismissal on the emulator.
+**Next: M05.** Render Android keys using the geometry computed by Rust.
 
 Milestone IDs stay stable for reference. M01 can run alongside M00 because it only sets up build entry points. Milestones within a phase do not have to run in numerical order. Mark a milestone complete only when its checks have run.
 
@@ -16,7 +16,7 @@ This phase ends when users can enable the Android keyboard and enter, edit, dele
 - [x] M01 — Repository Foundation: built and verified the debug APK signature, ran Android Lint via the Gradle Wrapper, and ran `cargo test --workspace --locked` on a dev machine. GitLab CI has both jobs. There were no behavior tests or keyboard to enable at this stage.
 - [x] M02 — Shared Core: the [input contract](m02-shared-core.en.md) passed Rust tests and a Kotlin → Rust → editor round trip on the Android 15 emulator. The default APK excludes the probe.
 - [x] M03 — Layout Engine: Rust divides the keyboard area into rows with weighted key widths. Tests check two viewport sizes, shared edges owned by the right or lower key, and misses at the outer edge.
-- [ ] M04 — Android IME: users can enable, select, and type with the system IME; end composition when the field changes or the input connection closes.
+- [x] M04 — Android IME: enabled and selected KivBoard on the Android 15 emulator, typed and deleted in a separate editor, committed with Space, and ended composition on field change or keyboard dismissal.
 - [ ] M05 — Renderer: display the layout and key states from the layout engine.
 - [ ] M06 — Responsive Modes: verify layouts across orientations and window sizes.
 - [ ] M07 — Vietnamese: start with Telex and verify Vietnamese entry, editing, and commits using tone-mark and Unicode fixtures.

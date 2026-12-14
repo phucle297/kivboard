@@ -19,6 +19,10 @@ android:
     - mv "$ANDROID_HOME/cmdline-tools/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
     - export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
     - (set +o pipefail; yes | sdkmanager --licenses > /dev/null)
-    - sdkmanager 'platforms;android-36' 'build-tools;35.0.0'
+    - sdkmanager 'platforms;android-36' 'build-tools;35.0.0' 'ndk;28.2.13676358'
+    - curl --fail --silent --show-error --location --retry 3 https://sh.rustup.rs -o /tmp/rustup.sh
+    - sh /tmp/rustup.sh -y --profile minimal --default-toolchain 1.93.1
+    - . "$HOME/.cargo/env"
+    - rustup target add x86_64-linux-android aarch64-linux-android
   script:
     - ./gradlew --no-daemon :android:app:assembleDebug :android:app:lintDebug :android:app:testDebugUnitTest
