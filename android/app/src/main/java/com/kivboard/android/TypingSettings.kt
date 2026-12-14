@@ -3,8 +3,11 @@ package com.kivboard.android
 import android.app.Activity
 import android.os.Build
 import android.os.Bundle
+import android.text.InputType
+import android.view.View
 import android.view.WindowInsets
 import android.widget.Button
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Switch
@@ -48,8 +51,57 @@ class TypingSettings : Activity() {
             addView(clear)
             addView(preferenceSwitch("English glide typing", "glide"))
             addView(TextView(context).apply { text = "Slide across letters in EN mode. Works offline with the starter dictionary." })
+            addLayoutEditor(this)
         }
         setContentView(ScrollView(this).apply { addView(panel) })
+    }
+
+    private fun addLayoutEditor(panel: LinearLayout) = with(panel) {
+        addView(TextView(context).apply {
+            text = "Letter layout"
+            textSize = 20f
+            setPadding(0, (20 * resources.displayMetrics.density).toInt(), 0, 0)
+        })
+        addView(TextView(context).apply {
+            text = "Use every letter a–z once across three rows. Applies when you reopen the keyboard."
+        })
+        val rows = parseLetterRows(preferences.getString(LETTER_LAYOUT, null)) ?: qwertyRows
+        val fields = rows.mapIndexed { index, row ->
+            val field = EditText(context).apply {
+                id = View.generateViewId()
+                setSingleLine(true)
+                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+                setText(row)
+            }
+            addView(TextView(context).apply {
+                text = "Row ${index + 1} · ${qwertyRows[index].length} letters"
+                labelFor = field.id
+            })
+            addView(field)
+            field
+        }
+        val status = TextView(context).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
+        addView(Button(context).apply {
+            text = "Save layout"
+            setOnClickListener {
+                val encoded = fields.joinToString("\n") { it.text.toString().lowercase() }
+                if (parseLetterRows(encoded) == null) {
+                    status.text = "Use 10, 9, and 7 letters in order, with no repeats."
+                } else {
+                    preferences.edit().putString(LETTER_LAYOUT, encoded).apply()
+                    status.text = "Layout saved"
+                }
+            }
+        })
+        addView(Button(context).apply {
+            text = "Restore QWERTY"
+            setOnClickListener {
+                preferences.edit().remove(LETTER_LAYOUT).apply()
+                fields.zip(qwertyRows).forEach { (field, default) -> field.setText(default) }
+                status.text = "QWERTY restored"
+            }
+        })
+        addView(status)
     }
 
     private fun preferenceSwitch(label: String, key: String) = Switch(this).apply {

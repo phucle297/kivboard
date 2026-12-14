@@ -4,7 +4,7 @@
 
 KivBoard ưu tiên nhập tiếng Việt và tập trung phát hành Android trước. Rust core xử lý logic nhập liệu; Android quản lý tích hợp hệ điều hành, vòng đời bàn phím và hiển thị. Các lựa chọn có chi phí thay đổi lớn vẫn cần được kiểm chứng ở M00.
 
-**Việc tiếp theo: M15.** Xác định cách lưu và kiểm tra bố cục tùy chỉnh.
+**Việc tiếp theo: M16.** Kiểm tra dịch vụ nhận giọng nói Android, quyền micro và luồng dữ liệu trước khi tích hợp.
 
 ID giữ nguyên để tham chiếu. M01 có thể làm song song với M00 vì chỉ dựng các điểm vào build; các milestone trong từng giai đoạn không nhất thiết chạy theo số thứ tự. Chỉ đánh dấu hoàn thành khi có kết quả kiểm chứng phù hợp.
 
@@ -39,7 +39,7 @@ Kết thúc giai đoạn khi tập đo cố định cho thấy cải thiện so 
 
 Tính năng thử nghiệm không chặn bản phát hành nếu nằm ngoài phạm vi đã chốt. M23–M26 tổng hợp bằng chứng cho bản phát hành; chúng bắt đầu sớm và chạy song song với các milestone tính năng.
 
-- [ ] M15 — Layout Editor
+- [x] M15 — Layout Editor: mục **Letter layout** trong cài đặt cho phép sắp xếp 26 chữ cái trên ba hàng, lưu trên máy và khôi phục QWERTY. Các phím chức năng giữ nguyên. Giả lập đã kiểm tra từ chối chữ trùng, gõ bằng phím đổi vị trí, giữ bố cục sau khi mở lại và khôi phục mặc định.
 - [ ] M16 — Voice
 - [ ] M17 — Clipboard
 - [ ] M18 — Emoji & Media: bảng chọn emoji Unicode offline từ bàn phím Android, có danh mục, tìm theo từ khóa Việt/Anh và mục dùng gần đây lưu trên máy, có thể xóa. Kiểm tra trên giả lập: chèn emoji đơn và chuỗi ghép như 👩🏽‍💻 vào ứng dụng khác mà không làm mất chữ đang soạn; không lưu lịch sử từ trường nhạy cảm. GIF/sticker chưa nằm trong phạm vi mốc này.

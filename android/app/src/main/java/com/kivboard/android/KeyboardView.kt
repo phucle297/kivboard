@@ -16,13 +16,14 @@ import kotlin.math.roundToInt
 
 internal class KeyboardView(
     context: Context,
+    val letterRows: List<String>,
     onKey: (Int) -> Unit,
     private val glideEnabled: () -> Boolean,
     private val onGlide: (String) -> Unit,
 ) : ViewGroup(context) {
     private data class Key(val label: String, val code: Int, val weight: Int = 1, val description: String? = null)
 
-    private val rows = listOf("qwertyuiop", "asdfghjkl", "zxcvbnm").map { letters ->
+    private val rows = letterRows.map { letters ->
         letters.map { Key(it.toString(), it.code) }
     } + listOf(listOf(Key("VI", LANGUAGE), Key("⌫", BACKSPACE, description = "Backspace"),
         Key("Space", ' '.code, weight = 4), Key("↵", ENTER, description = "Enter")))

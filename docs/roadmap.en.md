@@ -4,7 +4,7 @@
 
 KivBoard prioritizes Vietnamese input and focuses on shipping Android first. The Rust core owns input logic; Android manages OS integration, keyboard lifecycle, and rendering. M00 validates choices that would be costly to change later.
 
-**Next: M15.** Define how to store and validate custom layouts.
+**Next: M16.** Check Android speech recognition services, microphone permissions, and data flow before integrating voice input.
 
 Milestone IDs stay stable for reference. M01 can run alongside M00 because it only sets up build entry points. Milestones within a phase do not have to run in numerical order. Mark a milestone complete only when its checks have run.
 
@@ -39,7 +39,7 @@ Start measuring at M07. M09 uses data with reviewed licenses; M11 uses signals f
 
 Experiments outside the agreed scope do not block release. M23–M26 collect release evidence, but work on these areas begins alongside feature milestones.
 
-- [ ] M15 — Layout Editor
+- [x] M15 — Layout Editor: **Letter layout** in settings lets users reorder the 26 letters across three rows, save on device, and restore QWERTY. Control keys stay fixed. The emulator verified duplicate rejection, typing on a moved key, persistence after reopening, and restoring defaults.
 - [ ] M16 — Voice
 - [ ] M17 — Clipboard
 - [ ] M18 — Emoji & Media: offline Unicode emoji picker in the Android keyboard, with categories, Vietnamese/English keyword search, and a clearable on-device recents list. Verify on the emulator that single emoji and joined sequences such as 👩🏽‍💻 insert into another app without losing composing text, and that sensitive fields do not contribute to recents. GIFs and stickers are out of scope for this milestone.

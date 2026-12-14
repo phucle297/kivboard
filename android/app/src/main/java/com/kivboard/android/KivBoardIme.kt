@@ -67,7 +67,17 @@ class KivBoardIme : InputMethodService() {
 
     override fun onEvaluateFullscreenMode(): Boolean = false
 
-    override fun onCreateInputView(): View = KeyboardView(this, ::type, ::glideEnabled, ::typeGlide).also {
+    override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
+        super.onStartInputView(info, restarting)
+        val rows = savedLetterRows()
+        if (keyboard?.letterRows != rows) setInputView(createKeyboard(rows))
+    }
+
+    override fun onCreateInputView(): View = createKeyboard(savedLetterRows())
+
+    private fun savedLetterRows() = parseLetterRows(preferences.getString(LETTER_LAYOUT, null)) ?: qwertyRows
+
+    private fun createKeyboard(rows: List<String>) = KeyboardView(this, rows, ::type, ::glideEnabled, ::typeGlide).also {
         keyboard = it
         it.showLanguage(telex)
         it.resetTouch(canLearn)
