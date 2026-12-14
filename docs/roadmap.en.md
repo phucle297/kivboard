@@ -4,7 +4,7 @@
 
 KivBoard prioritizes Vietnamese input and focuses on shipping Android first. The Rust core owns input logic; Android manages OS integration, keyboard lifecycle, and rendering. M00 validates choices that would be costly to change later.
 
-**Next: M06.** Keep the editor visible in landscape and check the keyboard at multiple sizes.
+**Next: M07.** Type Vietnamese with Telex and check entry, editing, and commits on the emulator.
 
 Milestone IDs stay stable for reference. M01 can run alongside M00 because it only sets up build entry points. Milestones within a phase do not have to run in numerical order. Mark a milestone complete only when its checks have run.
 
@@ -18,7 +18,7 @@ This phase ends when users can enable the Android keyboard and enter, edit, dele
 - [x] M03 — Layout Engine: Rust divides the keyboard area into rows with weighted key widths. Tests check two viewport sizes, shared edges owned by the right or lower key, and misses at the outer edge.
 - [x] M04 — Android IME: enabled and selected KivBoard on the Android 15 emulator, typed and deleted in a separate editor, committed with Space, and ended composition on field change or keyboard dismissal.
 - [x] M05 — Renderer: native buttons use the same Rust-computed bounds for rendering and touch, with pressed feedback. Checked on the Android 15 emulator.
-- [ ] M06 — Responsive Modes: verify layouts across orientations and window sizes.
+- [x] M06 — Responsive Modes: the editor stays visible in landscape without fullscreen extraction. Checked rendering and taps at key boundaries at 320×640, 640×320, and 420×520 on the emulator.
 - [ ] M07 — Vietnamese: start with Telex and verify Vietnamese entry, editing, and commits using tone-mark and Unicode fixtures.
 
 ## Typing quality

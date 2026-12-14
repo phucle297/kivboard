@@ -64,7 +64,9 @@ internal class KeyboardView(context: Context, onKey: (Int) -> Unit) : ViewGroup(
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val width = MeasureSpec.getSize(widthMeasureSpec)
-        val height = resolveSize(dp(52) * rows.size + paddingTop + paddingBottom, heightMeasureSpec)
+        // Keep room for the editor on short displays, including landscape.
+        val rowHeight = (resources.configuration.screenHeightDp / 8).coerceIn(36, 52)
+        val height = resolveSize(dp(rowHeight) * rows.size + paddingTop + paddingBottom, heightMeasureSpec)
         val cells = fit(weights, width - paddingLeft - paddingRight, height - paddingTop - paddingBottom)
         bounds = cells
         for (i in 0 until childCount) {

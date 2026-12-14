@@ -52,6 +52,8 @@ class KivBoardIme : InputMethodService() {
         }
     }
 
+    override fun onEvaluateFullscreenMode(): Boolean = false
+
     override fun onCreateInputView(): View = KeyboardView(this, ::type)
 
     private fun type(key: Int) {

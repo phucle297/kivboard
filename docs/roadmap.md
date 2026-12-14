@@ -4,7 +4,7 @@
 
 KivBoard ưu tiên nhập tiếng Việt và tập trung phát hành Android trước. Rust core xử lý logic nhập liệu; Android quản lý tích hợp hệ điều hành, vòng đời bàn phím và hiển thị. Các lựa chọn có chi phí thay đổi lớn vẫn cần được kiểm chứng ở M00.
 
-**Việc tiếp theo: M06.** Giữ trình soạn hiển thị khi xoay ngang và kiểm tra bàn phím ở nhiều kích thước.
+**Việc tiếp theo: M07.** Gõ tiếng Việt bằng Telex và kiểm tra nhập, sửa, commit trên giả lập.
 
 ID giữ nguyên để tham chiếu. M01 có thể làm song song với M00 vì chỉ dựng các điểm vào build; các milestone trong từng giai đoạn không nhất thiết chạy theo số thứ tự. Chỉ đánh dấu hoàn thành khi có kết quả kiểm chứng phù hợp.
 
@@ -18,7 +18,7 @@ Kết thúc giai đoạn khi có thể bật bàn phím trên Android, nhập/s�
 - [x] M03 — Layout Engine: Rust chia vùng bàn phím thành các hàng với độ rộng phím theo trọng số. Test kiểm tra hai kích thước, biên chung thuộc phím bên phải/bên dưới, và biên ngoài không chọn phím.
 - [x] M04 — Android IME: giả lập Android 15 đã bật và chọn KivBoard, nhập và xóa trong trình soạn riêng, commit bằng dấu cách và kết thúc đoạn soạn khi đổi trường hoặc đóng bàn phím.
 - [x] M05 — Renderer: các nút Android dùng cùng vùng phím do Rust tính để hiển thị và nhận chạm, với phản hồi khi nhấn. Đã kiểm tra trên giả lập Android 15.
-- [ ] M06 — Responsive Modes: kiểm tra các bố cục theo chiều màn hình và kích thước cửa sổ.
+- [x] M06 — Responsive Modes: xoay ngang không che trình soạn bằng chế độ toàn màn hình. Kiểm tra hiển thị và chạm sát biên ở 320×640, 640×320 và 420×520 trên giả lập.
 - [ ] M07 — Vietnamese: dùng Telex cho bản đầu; kiểm tra nhập, sửa và commit tiếng Việt bằng bộ fixture dấu và tổ hợp Unicode.
 
 ## Chất lượng gõ
