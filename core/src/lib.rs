@@ -4,6 +4,8 @@
 
 #![forbid(unsafe_code)]
 
+pub mod layout;
+
 /// The meaning of a key after the platform maps it from a layout.
 #[derive(Debug, PartialEq, Eq)]
 pub enum KeyEvent<'a> {
