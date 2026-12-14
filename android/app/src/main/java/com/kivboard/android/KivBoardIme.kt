@@ -20,6 +20,7 @@ class KivBoardIme : InputMethodService() {
     private var keyboard: KeyboardView? = null
     private external fun edit(composing: String, key: Int, telex: Boolean): String?
     private external fun correct(typed: String, telex: Boolean, learned: String, replace: Boolean): String?
+    private external fun decodeGlide(visits: String): String?
 
     override fun onCreate() {
         super.onCreate()
@@ -66,10 +67,20 @@ class KivBoardIme : InputMethodService() {
 
     override fun onEvaluateFullscreenMode(): Boolean = false
 
-    override fun onCreateInputView(): View = KeyboardView(this, ::type).also {
+    override fun onCreateInputView(): View = KeyboardView(this, ::type, ::glideEnabled, ::typeGlide).also {
         keyboard = it
         it.showLanguage(telex)
         it.resetTouch(canLearn)
+    }
+
+    private fun glideEnabled() = canLearn && !telex && preferences.getBoolean("glide", false)
+
+    private fun typeGlide(visits: String) {
+        if (!glideEnabled()) return
+        val connection = currentInputConnection ?: return
+        val word = decodeGlide(visits) ?: return
+        val text = if (composing.isEmpty()) "$word " else "$composing $word "
+        if (connection.commitText(text, 1)) composing = ""
     }
 
     private fun type(key: Int) {

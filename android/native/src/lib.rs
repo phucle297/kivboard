@@ -3,6 +3,7 @@ use jni::objects::{JIntArray, JObject, JString};
 use jni::sys::{JNI_TRUE, jboolean, jfloat, jfloatArray, jint, jintArray, jstring};
 use kivboard_core::adaptive_hitbox::{adaptive_key, learn_bias};
 use kivboard_core::correction::correction;
+use kivboard_core::glide::decode_glide;
 use kivboard_core::language::{Language, starter_model};
 use kivboard_core::layout::{KeyBounds, Layout};
 use kivboard_core::telex::handle_telex;
@@ -112,6 +113,21 @@ pub extern "system" fn Java_com_kivboard_android_KivBoardIme_correct(
         } else {
             return None;
         };
+        Some(env.new_string(word).ok()?.into_raw())
+    })()
+    .unwrap_or(std::ptr::null_mut())
+}
+
+// SAFETY: This symbol matches the native method on KivBoardIme.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_kivboard_android_KivBoardIme_decodeGlide(
+    mut env: JNIEnv<'_>,
+    _ime: JObject<'_>,
+    visits: JString<'_>,
+) -> jstring {
+    (|| {
+        let visits = env.get_string(&visits).ok().map(String::from)?;
+        let word = decode_glide(starter_model(Language::English), &visits)?;
         Some(env.new_string(word).ok()?.into_raw())
     })()
     .unwrap_or(std::ptr::null_mut())

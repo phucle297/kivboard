@@ -14,7 +14,12 @@ import android.view.WindowInsets
 import android.widget.Button
 import kotlin.math.roundToInt
 
-internal class KeyboardView(context: Context, onKey: (Int) -> Unit) : ViewGroup(context) {
+internal class KeyboardView(
+    context: Context,
+    onKey: (Int) -> Unit,
+    private val glideEnabled: () -> Boolean,
+    private val onGlide: (String) -> Unit,
+) : ViewGroup(context) {
     private data class Key(val label: String, val code: Int, val weight: Int = 1, val description: String? = null)
 
     private val rows = listOf("qwertyuiop", "asdfghjkl", "zxcvbnm").map { letters ->
@@ -30,6 +35,7 @@ internal class KeyboardView(context: Context, onKey: (Int) -> Unit) : ViewGroup(
     private val letterCount = keys.indexOfFirst { it.code < 0 }
     private var adapt = false
     private var bias = 0f
+    private val visits = StringBuilder()
     private external fun fit(weights: IntArray, width: Int, height: Int): IntArray?
     private external fun adaptTap(bounds: IntArray, letters: Int, index: Int, x: Float, y: Float, bias: Float): FloatArray?
 
@@ -89,11 +95,65 @@ internal class KeyboardView(context: Context, onKey: (Int) -> Unit) : ViewGroup(
     fun resetTouch(adapt: Boolean) {
         this.adapt = adapt
         bias = 0f
+        visits.clear()
     }
 
     fun showLanguage(telex: Boolean) {
         language.text = if (telex) "VI" else "EN"
         language.contentDescription = if (telex) "Vietnamese. Switch to English" else "English. Switch to Vietnamese"
+    }
+
+    override fun onInterceptTouchEvent(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                visits.clear()
+                if (glideEnabled()) letterAt(event.x, event.y, false)?.let { visits.append(it) }
+            }
+            MotionEvent.ACTION_MOVE -> if (visits.isNotEmpty()) {
+                recordMove(event)
+                return visits.length > 1  // Android cancels the button's pending click.
+            }
+            else -> visits.clear()
+        }
+        return false
+    }
+
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_MOVE -> if (visits.isNotEmpty()) recordMove(event)
+            MotionEvent.ACTION_UP -> {
+                val end = letterAt(event.x, event.y, false)
+                if (visits.isNotEmpty() && end != null) {
+                    recordLetter(end)
+                    onGlide(visits.toString())
+                }
+                visits.clear()
+            }
+            else -> visits.clear()
+        }
+        return true
+    }
+
+    private fun recordMove(event: MotionEvent) {
+        for (i in 0 until event.historySize) {
+            letterAt(event.getHistoricalX(i), event.getHistoricalY(i), true)?.let(::recordLetter)
+        }
+        letterAt(event.x, event.y, true)?.let(::recordLetter)
+    }
+
+    private fun recordLetter(letter: Char) {
+        if (visits.length < 33 && visits.lastOrNull() != letter) visits.append(letter)
+    }
+
+    private fun letterAt(x: Float, y: Float, centerOnly: Boolean): Char? {
+        for (index in 0 until letterCount) {
+            val key = getChildAt(index)
+            val marginX = if (centerOnly) key.width * 0.23f else 0f
+            val marginY = if (centerOnly) key.height * 0.23f else 0f
+            if (x >= key.left + marginX && x < key.right - marginX &&
+                y >= key.top + marginY && y < key.bottom - marginY) return keys[index].code.toChar()
+        }
+        return null
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {

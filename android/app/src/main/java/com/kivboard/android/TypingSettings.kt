@@ -6,6 +6,7 @@ import android.os.Bundle
 import android.view.WindowInsets
 import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.Switch
 import android.widget.TextView
 
@@ -15,7 +16,7 @@ class TypingSettings : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         actionBar?.hide()
-        setContentView(LinearLayout(this).apply {
+        val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             val inset = (20 * resources.displayMetrics.density).toInt()
             setPadding(inset, inset, inset, inset)
@@ -45,7 +46,10 @@ class TypingSettings : Activity() {
             })
             addView(TextView(context).apply { text = "Prefer dictionary words you type. Stays on this device and skips private fields." })
             addView(clear)
-        })
+            addView(preferenceSwitch("English glide typing", "glide"))
+            addView(TextView(context).apply { text = "Slide across letters in EN mode. Works offline with the starter dictionary." })
+        }
+        setContentView(ScrollView(this).apply { addView(panel) })
     }
 
     private fun preferenceSwitch(label: String, key: String) = Switch(this).apply {

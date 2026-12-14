@@ -4,7 +4,7 @@
 
 KivBoard prioritizes Vietnamese input and focuses on shipping Android first. The Rust core owns input logic; Android manages OS integration, keyboard lifecycle, and rendering. M00 validates choices that would be costly to change later.
 
-**Next: M14.** Try English glide typing on the QWERTY layout.
+**Next: M15.** Define how to store and validate custom layouts.
 
 Milestone IDs stay stable for reference. M01 can run alongside M00 because it only sets up build entry points. Milestones within a phase do not have to run in numerical order. Mark a milestone complete only when its checks have run.
 
@@ -31,7 +31,7 @@ This phase ends when a fixed evaluation set shows improvement over the baseline 
 - [x] M11 — Adaptive Hitbox: learns a horizontal offset during the session and shifts only letter boundaries, by up to 12%. Emulator checks confirmed an edge changed after calibration while password fields kept the original bounds.
 - [x] M12 — Autocorrection: off by default. When enabled, Space or Enter corrects one-edit typos with a unique top candidate in the active dictionary. Compared `hlelo` with the switch on and off on the emulator; the dictionary is still starter-sized.
 - [x] M13 — Personalization: opt-in, with at most 128 existing dictionary words per language. Data stays on device, skips sensitive fields, and clears on request or when turned off. The emulator checked learned-word ranking and the result after clearing.
-- [ ] M14 — Glide Typing
+- [x] M14 — Glide Typing: offline English-only prototype, off by default. Turn on **English glide typing** in keyboard settings, then slide across letter centers. Rust matches the path against the starter dictionary, skips unknown paths and ties, and adds a space after a match. The emulator checked `hello`, taps, an unmatched path, and VI mode. Accuracy on a real typing dataset has not been measured.
 
 Start measuring at M07. M09 uses data with reviewed licenses; M11 uses signals from M10; M12 uses the dictionary and evaluation set. M13 needs privacy-preserving defaults and must not learn from sensitive fields. M14 depends on the layout engine and language model.
 

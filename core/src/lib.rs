@@ -6,6 +6,7 @@
 
 pub mod adaptive_hitbox;
 pub mod correction;
+pub mod glide;
 pub mod language;
 pub mod layout;
 pub mod telex;
