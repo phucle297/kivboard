@@ -18,6 +18,7 @@ class KivBoardIme : InputMethodService() {
     private val preferences by lazy { getSharedPreferences("typing", MODE_PRIVATE) }
     private var telex = true
     private var keyboard: KeyboardView? = null
+    private var emojis: EmojiBar? = null
     private val voice = Dictation(this, { keyboard?.showListening(it) }, ::notifyUser)
 
     private fun notifyUser(message: String) {
@@ -25,6 +26,7 @@ class KivBoardIme : InputMethodService() {
     }
 
     override fun onDestroy() {
+        emojis?.close()
         voice.cancel()
         super.onDestroy()
     }
@@ -40,6 +42,7 @@ class KivBoardIme : InputMethodService() {
     }
 
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
+        emojis?.close()
         voice.cancel()
         super.onStartInput(attribute, restarting)
         composing = ""
@@ -58,11 +61,13 @@ class KivBoardIme : InputMethodService() {
         canCompose = false
         canLearn = false
         keyboard?.resetTouch(false)
+        emojis?.close()
         voice.cancel()
         super.onFinishInput()
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
+        emojis?.close()
         voice.cancel()
         super.onFinishInputView(finishingInput)
         composing = ""
@@ -91,14 +96,27 @@ class KivBoardIme : InputMethodService() {
 
     private fun savedLetterRows() = parseLetterRows(preferences.getString(LETTER_LAYOUT, null)) ?: qwertyRows
 
-    private fun createKeyboard(rows: List<String>) = KeyboardView(this, rows, ::type, ::glideEnabled, ::typeGlide).also {
-        keyboard = it
-        it.showListening(false)
-        it.showLanguage(telex)
-        it.resetTouch(canLearn)
+    private fun createKeyboard(rows: List<String>): View {
+        emojis?.close()
+        voice.cancel()
+        val bar = EmojiBar(this, preferences) { text ->
+            canLearn && isInputViewShown && insertText(text)
+        }
+        emojis = bar
+        val keys = KeyboardView(this, rows, ::type, ::glideEnabled, ::typeGlide)
+        keyboard = keys
+        keys.showListening(false)
+        keys.showLanguage(telex)
+        keys.resetTouch(canLearn)
+        return android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            addView(bar, -1, (48 * resources.displayMetrics.density).toInt())
+            addView(keys, -1, -2)
+        }
     }
 
-    private fun glideEnabled() = canLearn && !telex && preferences.getBoolean("glide", false)
+    private fun glideEnabled() = canLearn && emojis?.visibility != View.VISIBLE &&
+        !telex && preferences.getBoolean("glide", false)
 
     private fun typeGlide(visits: String) {
         voice.cancel()
@@ -111,6 +129,9 @@ class KivBoardIme : InputMethodService() {
 
     private fun type(key: Int) {
         val connection = currentInputConnection ?: run { composing = ""; return }
+        if (key == EMOJI) voice.cancel()
+        if (canLearn && emojis?.handle(key) == true) return
+        if (key == EMOJI) return
         if (key == VOICE) {
             if (canLearn) voice.toggle(telex) { text ->
                 if (canLearn && isInputViewShown && currentInputConnection === connection) insertText(text)

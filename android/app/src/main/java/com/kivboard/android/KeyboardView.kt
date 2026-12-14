@@ -26,7 +26,8 @@ internal class KeyboardView(
     private val rows = letterRows.map { letters ->
         letters.map { Key(it.toString(), it.code) }
     } + listOf(listOf(Key("VI", LANGUAGE), Key("⌫", BACKSPACE, description = "Backspace"),
-        Key("Mic", VOICE), Key("Paste", PASTE), Key("Space", ' '.code, weight = 3), Key("↵", ENTER, description = "Enter")))
+        Key("☺", EMOJI, description = "Emoji search"), Key("Mic", VOICE), Key("Paste", PASTE), Key("Space", ' '.code, weight = 3), Key("↵", ENTER, description = "Enter")))
+    private lateinit var emoji: Button
     private lateinit var paste: Button
     private lateinit var microphone: Button
     private lateinit var language: Button
@@ -90,6 +91,7 @@ internal class KeyboardView(
                     if (result != null) bias = result[1]
                     onKey(if (result == null) key.code else keys[result[0].toInt()].code)
                 }
+                if (key.code == EMOJI) emoji = this
                 if (key.code == PASTE) paste = this
                 if (key.code == VOICE) microphone = this
                 if (key.code == LANGUAGE) language = this
@@ -98,6 +100,8 @@ internal class KeyboardView(
     }
 
     fun resetTouch(adapt: Boolean) {
+        emoji.isEnabled = adapt
+        emoji.alpha = if (adapt) 1f else 0.4f
         paste.isEnabled = adapt
         paste.alpha = if (adapt) 1f else 0.4f
         microphone.isEnabled = adapt

@@ -11,4 +11,21 @@ class FeaturesTest {
         assertNull(plainClip("x".repeat(32769), false))
         assertEquals(" Việt\n👩🏽‍💻", plainClip(StringBuilder(" Việt\n👩🏽‍💻"), false))
     }
+
+    @Test fun searchMatchesBothLanguagesWithoutSplittingSequences() {
+        for (word in listOf("LẬP TRÌNH", "lap trinh", "developer")) {
+            assertEquals("👩🏽‍💻", searchEmoji(word, "Faces", emptyList()).first().glyph)
+        }
+        assertEquals("✅", searchEmoji("dung", "Faces", emptyList()).single().glyph)
+        assertTrue(searchEmoji("", "Nature", emptyList()).all { it.group == "Nature" })
+    }
+
+    @Test fun recentsArePrivateBoundedAndUnique() {
+        val old = catalog.take(16).map { it.glyph }
+        assertEquals(old, rememberEmoji(old, "🔥", false))
+        val recent = rememberEmoji(rememberEmoji(old, "🔥", true), "🔥", true)
+        assertEquals(16, recent.size)
+        assertEquals(1, recent.count { it == "🔥" })
+        assertEquals("🔥", searchEmoji("", "Recent", recent).first().glyph)
+    }
 }

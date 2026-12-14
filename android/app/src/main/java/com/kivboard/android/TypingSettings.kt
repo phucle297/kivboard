@@ -67,6 +67,16 @@ class TypingSettings : Activity() {
                     }
                 }
             })
+            addView(TextView(context).apply {
+                text = "Tap ☺ then type an English or unaccented Vietnamese keyword. Tap the category to cycle."
+            })
+            addView(Button(context).apply {
+                text = "Clear recent emoji"
+                setOnClickListener {
+                    preferences.edit().remove(RECENTS).apply()
+                    android.widget.Toast.makeText(context, "Recent emoji cleared", android.widget.Toast.LENGTH_SHORT).show()
+                }
+            })
             addLayoutEditor(this)
         }
         setContentView(ScrollView(this).apply { addView(panel) })
