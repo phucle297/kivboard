@@ -4,7 +4,7 @@
 
 KivBoard prioritizes Vietnamese input and focuses on shipping Android first. The Rust core owns input logic; Android manages OS integration, keyboard lifecycle, and rendering. M00 validates choices that would be costly to change later.
 
-**Next: M11.** Use session-local tap offsets to adjust boundaries between letter keys.
+**Next: M12.** Correct words at commit with an off switch and regression cases.
 
 Milestone IDs stay stable for reference. M01 can run alongside M00 because it only sets up build entry points. Milestones within a phase do not have to run in numerical order. Mark a milestone complete only when its checks have run.
 
@@ -28,7 +28,7 @@ This phase ends when a fixed evaluation set shows improvement over the baseline 
 - [x] M08 — English & Multilingual: VI/EN commits the current word before switching between Telex and literal input. Both modes verified on the Android 15 emulator.
 - [x] M09 — Dictionary & LM: the [starter corpus](m09-language-model.en.md) builds separate offline dictionaries and unigram/bigram models for Vietnamese and English.
 - [x] M10 — Spatial Touch: Rust ranks nearby keys by normalized distance and preserves rankings when the layout scales.
-- [ ] M11 — Adaptive Hitbox
+- [x] M11 — Adaptive Hitbox: learns a horizontal offset during the session and shifts only letter boundaries, by up to 12%. Emulator checks confirmed an edge changed after calibration while password fields kept the original bounds.
 - [ ] M12 — Autocorrection
 - [ ] M13 — Personalization
 - [ ] M14 — Glide Typing

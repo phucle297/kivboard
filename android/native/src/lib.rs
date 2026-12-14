@@ -1,8 +1,10 @@
 use jni::JNIEnv;
 use jni::objects::{JIntArray, JObject, JString};
-use jni::sys::{JNI_TRUE, jboolean, jint, jintArray, jstring};
-use kivboard_core::layout::Layout;
+use jni::sys::{JNI_TRUE, jboolean, jfloat, jfloatArray, jint, jintArray, jstring};
+use kivboard_core::adaptive_hitbox::{adaptive_key, learn_bias};
+use kivboard_core::layout::{KeyBounds, Layout};
 use kivboard_core::telex::handle_telex;
+use kivboard_core::touch::{Point, relative_position};
 use kivboard_core::{EditAction, KeyEvent, handle_key};
 
 // SAFETY: This symbol matches the native method on KivBoardIme.
@@ -75,4 +77,49 @@ pub extern "system" fn Java_com_kivboard_android_KeyboardView_fit(
         Some(array.into_raw())
     })();
     result.unwrap_or(std::ptr::null_mut())
+}
+
+fn read_bounds(env: &JNIEnv<'_>, bounds: &JIntArray<'_>) -> Option<Vec<KeyBounds>> {
+    let mut cells = vec![0; env.get_array_length(bounds).ok()? as usize];
+    env.get_int_array_region(bounds, 0, &mut cells).ok()?;
+    Some(
+        cells
+            .chunks_exact(4)
+            .map(|cell| KeyBounds {
+                row: 0,
+                column: 0,
+                left: cell[0] as u32,
+                top: cell[1] as u32,
+                right: cell[2] as u32,
+                bottom: cell[3] as u32,
+            })
+            .collect(),
+    )
+}
+
+// SAFETY: This symbol matches the native method on KeyboardView.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_kivboard_android_KeyboardView_adaptTap(
+    env: JNIEnv<'_>,
+    _view: JObject<'_>,
+    bounds: JIntArray<'_>,
+    letters: jint,
+    index: jint,
+    x: jfloat,
+    y: jfloat,
+    bias: jfloat,
+) -> jfloatArray {
+    (|| {
+        let keys = read_bounds(&env, &bounds)?;
+        let keys = keys.get(..letters as usize)?;
+        let key = keys.get(index as usize)?;
+        let point = Point { x, y };
+        let next_bias = learn_bias(bias, relative_position(key, point));
+        let next_key = adaptive_key(keys, index as usize, point, bias);
+        let output = env.new_float_array(2).ok()?;
+        env.set_float_array_region(&output, 0, &[next_key as f32, next_bias])
+            .ok()?;
+        Some(output.into_raw())
+    })()
+    .unwrap_or(std::ptr::null_mut())
 }

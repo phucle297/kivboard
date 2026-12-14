@@ -7,6 +7,7 @@ import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.RippleDrawable
 import android.os.Build
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
@@ -25,7 +26,12 @@ internal class KeyboardView(context: Context, onKey: (Int) -> Unit) : ViewGroup(
         (if (index == 0) emptyList() else listOf(0)) + row.map { it.weight }
     }.toIntArray()
     private var bounds: IntArray? = null
+    private val keys = rows.flatten()
+    private val letterCount = keys.indexOfFirst { it.code < 0 }
+    private var adapt = false
+    private var bias = 0f
     private external fun fit(weights: IntArray, width: Int, height: Int): IntArray?
+    private external fun adaptTap(bounds: IntArray, letters: Int, index: Int, x: Float, y: Float, bias: Float): FloatArray?
 
     init {
         setBackgroundColor(0xFF1C232A.toInt())
@@ -38,7 +44,7 @@ internal class KeyboardView(context: Context, onKey: (Int) -> Unit) : ViewGroup(
                 insets
             }
         }
-        for (key in rows.flatten()) {
+        for ((index, key) in keys.withIndex()) {
             addView(Button(context).apply {
                 text = key.label
                 contentDescription = key.description
@@ -58,10 +64,31 @@ internal class KeyboardView(context: Context, onKey: (Int) -> Unit) : ViewGroup(
                 }
                 backgroundTintList = null
                 background = InsetDrawable(RippleDrawable(ColorStateList.valueOf(0x66FFFFFF), cap, null), dp(2))
-                setOnClickListener { onKey(key.code) }
+                var touchX = Float.NaN
+                var touchY = Float.NaN
+                if (index < letterCount) setOnTouchListener { _, event ->
+                    touchX = if (event.actionMasked == MotionEvent.ACTION_UP) event.x else Float.NaN
+                    touchY = if (event.actionMasked == MotionEvent.ACTION_UP) event.y else Float.NaN
+                    false // Let Button own taps, feedback, and accessibility clicks.
+                }
+                setOnClickListener {
+                    val cells = bounds
+                    val result = if (adapt && cells != null && touchX.isFinite()) {
+                        adaptTap(cells, letterCount, index, left - this@KeyboardView.paddingLeft + touchX,
+                            top - this@KeyboardView.paddingTop + touchY, bias)
+                    } else null
+                    touchX = Float.NaN
+                    if (result != null) bias = result[1]
+                    onKey(if (result == null) key.code else keys[result[0].toInt()].code)
+                }
                 if (key.code == LANGUAGE) language = this
             })
         }
+    }
+
+    fun resetTouch(adapt: Boolean) {
+        this.adapt = adapt
+        bias = 0f
     }
 
     fun showLanguage(telex: Boolean) {

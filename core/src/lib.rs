@@ -4,6 +4,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod adaptive_hitbox;
 pub mod language;
 pub mod layout;
 pub mod telex;

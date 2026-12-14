@@ -34,11 +34,13 @@ class KivBoardIme : InputMethodService() {
             (type and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS) == 0 &&
             variation in listOf(InputType.TYPE_TEXT_VARIATION_NORMAL,
                 InputType.TYPE_TEXT_VARIATION_SHORT_MESSAGE, InputType.TYPE_TEXT_VARIATION_LONG_MESSAGE)
+        keyboard?.resetTouch(canCompose && attribute?.imeOptions?.and(EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) == 0)
     }
 
     override fun onFinishInput() {
         composing = ""
         canCompose = false
+        keyboard?.resetTouch(false)
         super.onFinishInput()
     }
 
@@ -63,6 +65,7 @@ class KivBoardIme : InputMethodService() {
     override fun onCreateInputView(): View = KeyboardView(this, ::type).also {
         keyboard = it
         it.showLanguage(telex)
+        it.resetTouch(canCompose && currentInputEditorInfo?.imeOptions?.and(EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) == 0)
     }
 
     private fun type(key: Int) {
