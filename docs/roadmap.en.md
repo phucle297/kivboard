@@ -4,7 +4,11 @@
 
 KivBoard prioritizes Vietnamese input and focuses on shipping Android first. The Rust core owns input logic; Android manages OS integration, keyboard lifecycle, and rendering. M00 validates choices that would be costly to change later.
 
-**Android verification pending.** Checkboxes remain open until runtime checks pass.
+**Android smoke test at `ae8051e2`.** Android 9 AOSP x86_64, 400 × 800, software emulation. The test APK was built directly from source using Kotlin, D8, AAPT2 and the Rust JNI library. A separate editor app recorded synthetic inputs.
+
+- M16 and M20 partially verified. Holding VI opened settings. On-device speech was unavailable on API 28. Mic, Paste and Emoji were disabled in a password field, which still accepted a literal letter.
+- M18 remains open. The emoji panel resized the IME, then Android's SurfaceControl timed out in system_server. No successful emoji selection was observed. Retest on another renderer or device.
+- M19 and M20 still need theme switching, persistence and reset checks. Android 15 repeatedly restarted system services during boot, before APK installation. Voice recognition still needs a compatible Android 12+ device.
 
 Milestone IDs stay stable for reference. M01 can run alongside M00 because it only sets up build entry points. Milestones within a phase do not have to run in numerical order. Mark a milestone complete only when its checks have run.
 
@@ -41,7 +45,7 @@ Experiments outside the agreed scope do not block release. M23–M26 collect rel
 
 - [x] M15 — Layout Editor: **Letter layout** in settings lets users reorder the 26 letters across three rows, save on device, and restore QWERTY. Control keys stay fixed. The emulator verified duplicate rejection, typing on a moved key, persistence after reopening, and restoring defaults.
 - [ ] M16 — Voice: Mic uses Android 12+ on-device speech for vi-VN/en-US. Test permission grant/denial in settings, missing models, cancellation and switching editors. Reject late results and disable Mic in private fields.
-- [ ] M17 — Clipboard: Paste reads only on tap, taking the first item's text up to 32,768 UTF-16 units without storage. Verify paste during composition and rejection of sensitive clips, URI-only items and private fields.
+- [x] M17 — Clipboard. Paste reads up to 32,768 UTF-16 units on tap without history. In the test editor, typing `vow` then pasting `Việt 🐱` produced `vơViệt 🐱`. Clips marked sensitive and URI-only clips changed nothing. Paste was disabled in the password field.
 - [ ] M18 — Emoji & Media: offline Unicode emoji picker in the Android keyboard, with categories, Vietnamese/English keyword search, and a clearable on-device recents list. Verify on the emulator that single emoji and joined sequences such as 👩🏽‍💻 insert into another app without losing composing text, and that sensitive fields do not contribute to recents. GIFs and stickers are out of scope for this milestone. The starter set has 24 emoji. Tap ☺ and type a keyword without accents or tap the group name to cycle categories.
 - [ ] M19 — Themes: Pick Dark (default), Light or System. Reopen the IME and toggle night mode to verify key colors, press feedback and emoji bar.
 - [ ] M20 — Settings: Hold VI/EN to open settings. Verify language, theme and layout persistence across restarts. Emoji history defaults off and disabling clears it. Cancel then confirm reset and check that microphone permission stays unchanged.
