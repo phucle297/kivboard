@@ -5,6 +5,7 @@
 #![forbid(unsafe_code)]
 
 pub mod adaptive_hitbox;
+pub mod correction;
 pub mod language;
 pub mod layout;
 pub mod telex;

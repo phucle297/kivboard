@@ -3,6 +3,8 @@
     <application
         android:allowBackup="false"
         android:label="KivBoard">
+        <activity android:name=".TypingSettings" android:exported="true"
+            android:label="KivBoard settings" />
         <service
             android:name=".KivBoardIme"
             android:exported="true"

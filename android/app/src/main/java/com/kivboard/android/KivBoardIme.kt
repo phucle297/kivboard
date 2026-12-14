@@ -14,10 +14,12 @@ internal const val LANGUAGE = -4
 class KivBoardIme : InputMethodService() {
     private var composing = ""
     private var canCompose = false
+    private var canLearn = false
     private val preferences by lazy { getSharedPreferences("typing", MODE_PRIVATE) }
     private var telex = true
     private var keyboard: KeyboardView? = null
     private external fun edit(composing: String, key: Int, telex: Boolean): String?
+    private external fun correct(typed: String, telex: Boolean): String?
 
     override fun onCreate() {
         super.onCreate()
@@ -34,12 +36,14 @@ class KivBoardIme : InputMethodService() {
             (type and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS) == 0 &&
             variation in listOf(InputType.TYPE_TEXT_VARIATION_NORMAL,
                 InputType.TYPE_TEXT_VARIATION_SHORT_MESSAGE, InputType.TYPE_TEXT_VARIATION_LONG_MESSAGE)
-        keyboard?.resetTouch(canCompose && attribute?.imeOptions?.and(EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) == 0)
+        canLearn = canCompose && attribute?.imeOptions?.and(EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) == 0
+        keyboard?.resetTouch(canLearn)
     }
 
     override fun onFinishInput() {
         composing = ""
         canCompose = false
+        canLearn = false
         keyboard?.resetTouch(false)
         super.onFinishInput()
     }
@@ -65,7 +69,7 @@ class KivBoardIme : InputMethodService() {
     override fun onCreateInputView(): View = KeyboardView(this, ::type).also {
         keyboard = it
         it.showLanguage(telex)
-        it.resetTouch(canCompose && currentInputEditorInfo?.imeOptions?.and(EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) == 0)
+        it.resetTouch(canLearn)
     }
 
     private fun type(key: Int) {
@@ -82,7 +86,7 @@ class KivBoardIme : InputMethodService() {
             return
         }
         if (key == ENTER || key == ' '.code) {
-            if (!commitComposition(connection)) return
+            if (!commitComposition(connection, applyCorrection = true)) return
             if (key == ENTER) {
                 if (!sendDefaultEditorAction(true)) sendDownUpKeyEvents(android.view.KeyEvent.KEYCODE_ENTER)
             } else {
@@ -99,9 +103,12 @@ class KivBoardIme : InputMethodService() {
         if (next.isEmpty()) connection.finishComposingText()
     }
 
-    private fun commitComposition(connection: InputConnection): Boolean {
+    private fun commitComposition(connection: InputConnection, applyCorrection: Boolean = false): Boolean {
         if (composing.isEmpty()) return true
-        val text = edit(composing, COMMIT, telex) ?: return false
+        val typed = edit(composing, COMMIT, telex) ?: return false
+        val text = if (applyCorrection && canLearn && preferences.getBoolean("correction", false)) {
+            correct(typed, telex) ?: typed
+        } else typed
         composing = ""
         return connection.commitText(text, 1)
     }

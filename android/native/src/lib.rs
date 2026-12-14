@@ -2,6 +2,8 @@ use jni::JNIEnv;
 use jni::objects::{JIntArray, JObject, JString};
 use jni::sys::{JNI_TRUE, jboolean, jfloat, jfloatArray, jint, jintArray, jstring};
 use kivboard_core::adaptive_hitbox::{adaptive_key, learn_bias};
+use kivboard_core::correction::correction;
+use kivboard_core::language::{Language, starter_model};
 use kivboard_core::layout::{KeyBounds, Layout};
 use kivboard_core::telex::handle_telex;
 use kivboard_core::touch::{Point, relative_position};
@@ -77,6 +79,27 @@ pub extern "system" fn Java_com_kivboard_android_KeyboardView_fit(
         Some(array.into_raw())
     })();
     result.unwrap_or(std::ptr::null_mut())
+}
+
+// SAFETY: This symbol matches the native method on KivBoardIme.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_kivboard_android_KivBoardIme_correct(
+    mut env: JNIEnv<'_>,
+    _ime: JObject<'_>,
+    typed: JString<'_>,
+    telex: jboolean,
+) -> jstring {
+    (|| {
+        let typed = env.get_string(&typed).ok().map(String::from)?;
+        let language = if telex == JNI_TRUE {
+            Language::Vietnamese
+        } else {
+            Language::English
+        };
+        let word = correction(starter_model(language), &typed, None)?;
+        Some(env.new_string(word).ok()?.into_raw())
+    })()
+    .unwrap_or(std::ptr::null_mut())
 }
 
 fn read_bounds(env: &JNIEnv<'_>, bounds: &JIntArray<'_>) -> Option<Vec<KeyBounds>> {
