@@ -18,6 +18,17 @@ class KivBoardIme : InputMethodService() {
     private val preferences by lazy { getSharedPreferences("typing", MODE_PRIVATE) }
     private var telex = true
     private var keyboard: KeyboardView? = null
+    private val voice = Dictation(this, { keyboard?.showListening(it) }, ::notifyUser)
+
+    private fun notifyUser(message: String) {
+        android.widget.Toast.makeText(this, message, android.widget.Toast.LENGTH_SHORT).show()
+    }
+
+    override fun onDestroy() {
+        voice.cancel()
+        super.onDestroy()
+    }
+
     private external fun edit(composing: String, key: Int, telex: Boolean): String?
     private external fun correct(typed: String, telex: Boolean, learned: String, replace: Boolean): String?
     private external fun decodeGlide(visits: String): String?
@@ -29,6 +40,7 @@ class KivBoardIme : InputMethodService() {
     }
 
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
+        voice.cancel()
         super.onStartInput(attribute, restarting)
         composing = ""
         val type = attribute?.inputType ?: InputType.TYPE_NULL
@@ -46,10 +58,12 @@ class KivBoardIme : InputMethodService() {
         canCompose = false
         canLearn = false
         keyboard?.resetTouch(false)
+        voice.cancel()
         super.onFinishInput()
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
+        voice.cancel()
         super.onFinishInputView(finishingInput)
         composing = ""
     }
@@ -79,6 +93,7 @@ class KivBoardIme : InputMethodService() {
 
     private fun createKeyboard(rows: List<String>) = KeyboardView(this, rows, ::type, ::glideEnabled, ::typeGlide).also {
         keyboard = it
+        it.showListening(false)
         it.showLanguage(telex)
         it.resetTouch(canLearn)
     }
@@ -86,6 +101,7 @@ class KivBoardIme : InputMethodService() {
     private fun glideEnabled() = canLearn && !telex && preferences.getBoolean("glide", false)
 
     private fun typeGlide(visits: String) {
+        voice.cancel()
         if (!glideEnabled()) return
         val connection = currentInputConnection ?: return
         val word = decodeGlide(visits) ?: return
@@ -95,6 +111,13 @@ class KivBoardIme : InputMethodService() {
 
     private fun type(key: Int) {
         val connection = currentInputConnection ?: run { composing = ""; return }
+        if (key == VOICE) {
+            if (canLearn) voice.toggle(telex) { text ->
+                if (canLearn && isInputViewShown && currentInputConnection === connection) insertText(text)
+            }
+            return
+        }
+        voice.cancel()
         if (key == LANGUAGE) {
             if (!commitComposition(connection)) return
             telex = !telex
@@ -122,6 +145,11 @@ class KivBoardIme : InputMethodService() {
         val next = edit(composing, key, telex) ?: return
         composing = if (connection.setComposingText(next, 1)) next else ""
         if (next.isEmpty()) connection.finishComposingText()
+    }
+
+    private fun insertText(text: String): Boolean {
+        val connection = currentInputConnection ?: return false
+        return commitComposition(connection) && connection.commitText(text, 1)
     }
 
     private fun commitComposition(connection: InputConnection, applyCorrection: Boolean = false): Boolean {

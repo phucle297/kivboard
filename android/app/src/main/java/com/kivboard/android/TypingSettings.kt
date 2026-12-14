@@ -51,6 +51,22 @@ class TypingSettings : Activity() {
             addView(clear)
             addView(preferenceSwitch("English glide typing", "glide"))
             addView(TextView(context).apply { text = "Slide across letters in EN mode. Works offline with the starter dictionary." })
+            addView(TextView(context).apply {
+                text = "Voice uses Android on-device recognition only. Tap Mic to start or × to cancel. " +
+                    "KivBoard never saves audio or transcripts. Manage access in Android app permissions."
+            })
+            addView(Button(context).apply {
+                isEnabled = context.hasDictation()
+                text = if (isEnabled) "Microphone access" else "On-device speech unavailable"
+                setOnClickListener {
+                    if (!context.hasMicPermission()) {
+                        requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), 16)
+                    } else {
+                        startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            android.net.Uri.parse("package:$packageName")))
+                    }
+                }
+            })
             addLayoutEditor(this)
         }
         setContentView(ScrollView(this).apply { addView(panel) })
