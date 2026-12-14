@@ -1,17 +1,13 @@
 package com.kivboard.android
 
 import android.inputmethodservice.InputMethodService
-import android.os.Build
 import android.text.InputType
 import android.view.View
-import android.view.WindowInsets
 import android.view.inputmethod.EditorInfo
-import android.widget.Button
-import android.widget.LinearLayout
 
 private const val COMMIT = -1
-private const val BACKSPACE = -2
-private const val ENTER = -3
+internal const val BACKSPACE = -2
+internal const val ENTER = -3
 
 class KivBoardIme : InputMethodService() {
     private var composing = ""
@@ -56,38 +52,7 @@ class KivBoardIme : InputMethodService() {
         }
     }
 
-    override fun onCreateInputView(): View = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        if (Build.VERSION.SDK_INT >= 30) {
-            setOnApplyWindowInsetsListener { view, insets ->
-                val safe = insets.getInsets(WindowInsets.Type.navigationBars() or WindowInsets.Type.displayCutout())
-                view.setPadding(safe.left, 0, safe.right, safe.bottom)
-                insets
-            }
-        }
-        for (letters in listOf("qwertyuiop", "asdfghjkl", "zxcvbnm")) {
-            addView(LinearLayout(context).apply {
-                for (letter in letters) addKey(letter.toString(), letter.code)
-            })
-        }
-        addView(LinearLayout(context).apply {
-            addKey("⌫", BACKSPACE, description = "Backspace")
-            addKey("Space", ' '.code, weight = 3f)
-            addKey("↵", ENTER, description = "Enter")
-        })
-    }
-
-    private fun LinearLayout.addKey(label: String, key: Int, weight: Float = 1f, description: String? = null) {
-        addView(Button(context).apply {
-            text = label
-            contentDescription = description
-            isAllCaps = false
-            minWidth = 0
-            minimumWidth = 0
-            setPadding(0, 0, 0, 0)
-            setOnClickListener { type(key) }
-        }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, weight))
-    }
+    override fun onCreateInputView(): View = KeyboardView(this, ::type)
 
     private fun type(key: Int) {
         val connection = currentInputConnection ?: run { composing = ""; return }
