@@ -1,9 +1,9 @@
 use jni::JNIEnv;
 use jni::objects::{JIntArray, JObject, JString};
-use jni::sys::{jint, jintArray, jstring};
+use jni::sys::{JNI_TRUE, jboolean, jint, jintArray, jstring};
 use kivboard_core::layout::Layout;
 use kivboard_core::telex::handle_telex;
-use kivboard_core::{EditAction, KeyEvent};
+use kivboard_core::{EditAction, KeyEvent, handle_key};
 
 // SAFETY: This symbol matches the native method on KivBoardIme.
 #[unsafe(no_mangle)]
@@ -12,6 +12,7 @@ pub extern "system" fn Java_com_kivboard_android_KivBoardIme_edit(
     _ime: JObject<'_>,
     composing: JString<'_>,
     key: jint,
+    telex: jboolean,
 ) -> jstring {
     let Ok(composing) = env.get_string(&composing).map(String::from) else {
         return std::ptr::null_mut();
@@ -25,7 +26,12 @@ pub extern "system" fn Java_com_kivboard_android_KivBoardIme_edit(
             None => return std::ptr::null_mut(),
         },
     };
-    let result = match handle_telex(&composing, event) {
+    let edit = if telex == JNI_TRUE {
+        handle_telex(&composing, event)
+    } else {
+        handle_key(&composing, event)
+    };
+    let result = match edit {
         Some(EditAction::SetComposition(text) | EditAction::CommitComposition(text)) => text,
         None => return std::ptr::null_mut(),
     };

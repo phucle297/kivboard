@@ -13,4 +13,4 @@ KivBoard uses Telex by default in ordinary text fields. Try `tieengs`, Space, th
 
 Rust handles the composition in Unicode NFC. Run `cargo test --workspace --locked` to verify tones, letter shapes, early and late tone placement, and decomposed Unicode text. On the Android 15 emulator, the keyboard typed `tiếng việt`, deleted and reinserted `t`, committed with Space, and entered literal `as` in a dummy password field.
 
-M07 supports lowercase on the current layout. This build has no dictionary, spelling correction, English mode, or tone placement setting.
+M07 supports lowercase on the current layout. Starting with M08, **VI/EN** switches between Telex and literal English input. The keyboard commits the current word before switching and remembers the choice on the device.

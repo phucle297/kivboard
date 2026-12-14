@@ -18,8 +18,9 @@ internal class KeyboardView(context: Context, onKey: (Int) -> Unit) : ViewGroup(
 
     private val rows = listOf("qwertyuiop", "asdfghjkl", "zxcvbnm").map { letters ->
         letters.map { Key(it.toString(), it.code) }
-    } + listOf(listOf(Key("⌫", BACKSPACE, description = "Backspace"),
+    } + listOf(listOf(Key("VI", LANGUAGE), Key("⌫", BACKSPACE, description = "Backspace"),
         Key("Space", ' '.code, weight = 4), Key("↵", ENTER, description = "Enter")))
+    private lateinit var language: Button
     private val weights = rows.flatMapIndexed { index, row ->
         (if (index == 0) emptyList() else listOf(0)) + row.map { it.weight }
     }.toIntArray()
@@ -58,8 +59,14 @@ internal class KeyboardView(context: Context, onKey: (Int) -> Unit) : ViewGroup(
                 backgroundTintList = null
                 background = InsetDrawable(RippleDrawable(ColorStateList.valueOf(0x66FFFFFF), cap, null), dp(2))
                 setOnClickListener { onKey(key.code) }
+                if (key.code == LANGUAGE) language = this
             })
         }
+    }
+
+    fun showLanguage(telex: Boolean) {
+        language.text = if (telex) "VI" else "EN"
+        language.contentDescription = if (telex) "Vietnamese. Switch to English" else "English. Switch to Vietnamese"
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {

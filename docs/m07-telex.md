@@ -13,4 +13,4 @@ KivBoard dùng Telex mặc định trong trường văn bản thường. Thử `
 
 Rust xử lý đoạn đang soạn dưới dạng Unicode NFC. Test với `cargo test --workspace --locked` kiểm tra dấu thanh, dấu chữ, vị trí dấu khi gõ sớm hoặc muộn, và văn bản Unicode dạng tổ hợp. Trên giả lập Android 15, đã kiểm tra gõ `tiếng việt`, xóa rồi nhập lại `t`, chốt bằng dấu cách và nhập `as` nguyên văn ở trường mật khẩu thử.
 
-M07 hỗ trợ chữ thường trên bố cục hiện tại. Bản này chưa có từ điển, sửa chính tả, chế độ tiếng Anh hay tùy chọn cách đặt dấu.
+M07 hỗ trợ chữ thường trên bố cục hiện tại. Từ M08, nút **VI/EN** chuyển giữa Telex và nhập tiếng Anh nguyên văn. Bàn phím chốt từ đang soạn trước khi đổi chế độ và nhớ lựa chọn trên thiết bị.

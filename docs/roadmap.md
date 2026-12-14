@@ -4,7 +4,7 @@
 
 KivBoard ưu tiên nhập tiếng Việt và tập trung phát hành Android trước. Rust core xử lý logic nhập liệu; Android quản lý tích hợp hệ điều hành, vòng đời bàn phím và hiển thị. Các lựa chọn có chi phí thay đổi lớn vẫn cần được kiểm chứng ở M00.
 
-**Việc tiếp theo: M08.** Thêm chế độ nhập tiếng Anh để gõ nguyên văn mà không áp dụng quy tắc Telex.
+**Việc tiếp theo: M09.** Xây từ điển và mô hình đếm cặp từ chạy offline.
 
 ID giữ nguyên để tham chiếu. M01 có thể làm song song với M00 vì chỉ dựng các điểm vào build; các milestone trong từng giai đoạn không nhất thiết chạy theo số thứ tự. Chỉ đánh dấu hoàn thành khi có kết quả kiểm chứng phù hợp.
 
@@ -25,7 +25,7 @@ Kết thúc giai đoạn khi có thể bật bàn phím trên Android, nhập/s�
 
 Kết thúc giai đoạn khi tập đo cố định cho thấy cải thiện so với bàn phím cơ sở, và người dùng có thể tắt sửa lỗi hoặc học từ nội dung nhập.
 
-- [ ] M08 — English & Multilingual
+- [x] M08 — English & Multilingual: nút VI/EN chốt từ đang soạn rồi đổi giữa Telex và nhập nguyên văn. Kiểm tra cả hai chế độ trên giả lập Android 15.
 - [ ] M09 — Dictionary & LM
 - [ ] M10 — Spatial Touch
 - [ ] M11 — Adaptive Hitbox
