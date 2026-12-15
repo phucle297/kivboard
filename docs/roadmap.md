@@ -4,11 +4,9 @@
 
 KivBoard ưu tiên nhập tiếng Việt và tập trung phát hành Android trước. Rust core xử lý logic nhập liệu; Android quản lý tích hợp hệ điều hành, vòng đời bàn phím và hiển thị. Các lựa chọn có chi phí thay đổi lớn vẫn cần được kiểm chứng ở M00.
 
-**Kiểm tra Android tại `ae8051e2`.** Giả lập Android 9 AOSP x86_64, 400 × 800, chạy bằng CPU. APK thử nghiệm được build trực tiếp từ mã nguồn bằng Kotlin, D8, AAPT2 và thư viện Rust JNI. Ứng dụng soạn thảo riêng ghi nhận dữ liệu giả lập.
+**Kiểm tra M15–M20 tại `541877a` (15/12/2026).** Build APK debug, Android Lint, 5 unit test Android và bộ test Rust đều qua. Đã thử trong ứng dụng soạn thảo riêng trên giả lập Android 15 x86_64 (440 × 900, KVM và SwiftShader), không gặp lại lỗi SurfaceControl khi mở bảng emoji từng thấy trên Android 9 tại `ae8051e2`. Android 9 không có nhận dạng giọng nói trên thiết bị.
 
-- M16 và M20 đã kiểm tra một phần. Giữ VI mở cài đặt. API 28 báo không có nhận dạng trên thiết bị. Trường mật khẩu vô hiệu hóa Mic, Paste và Emoji, vẫn nhận phím chữ nguyên văn.
-- M18 chưa đạt đủ tiêu chí. Khi mở bảng emoji, vùng IME đổi chiều cao rồi SurfaceControl trong system_server bị quá thời gian chờ. Chưa xác nhận chèn emoji thành công. Cần thử lại với bộ dựng hình khác hoặc thiết bị thật.
-- M19 và M20 còn cần kiểm tra đổi theme, lưu và đặt lại. Android 15 liên tục khởi động lại dịch vụ hệ thống trước khi cài APK. Cần máy Android 12+ tương thích để kiểm tra giọng nói.
+**Việc tiếp theo: M16.** Dùng máy Android 12+ có dịch vụ nhận dạng trên thiết bị và gói ngôn ngữ phù hợp để thử chép lời thật bằng tiếng Việt và tiếng Anh.
 
 ID giữ nguyên để tham chiếu. M01 có thể làm song song với M00 vì chỉ dựng các điểm vào build; các milestone trong từng giai đoạn không nhất thiết chạy theo số thứ tự. Chỉ đánh dấu hoàn thành khi có kết quả kiểm chứng phù hợp.
 
@@ -44,11 +42,11 @@ Kết thúc giai đoạn khi tập đo cố định cho thấy cải thiện so 
 Tính năng thử nghiệm không chặn bản phát hành nếu nằm ngoài phạm vi đã chốt. M23–M26 tổng hợp bằng chứng cho bản phát hành; chúng bắt đầu sớm và chạy song song với các milestone tính năng.
 
 - [x] M15 — Layout Editor: mục **Letter layout** trong cài đặt cho phép sắp xếp 26 chữ cái trên ba hàng, lưu trên máy và khôi phục QWERTY. Các phím chức năng giữ nguyên. Giả lập đã kiểm tra từ chối chữ trùng, gõ bằng phím đổi vị trí, giữ bố cục sau khi mở lại và khôi phục mặc định.
-- [ ] M16 — Voice: Mic dùng dịch vụ trên thiết bị từ Android 12 cho vi-VN/en-US. Thử cấp/từ chối quyền trong cài đặt, thiếu model, hủy và chuyển trường khi đang nghe. Không chèn kết quả trễ hoặc bật Mic trong trường riêng tư.
-- [x] M17 — Clipboard. Paste chỉ đọc khi chạm, tối đa 32.768 đơn vị UTF-16, không lưu lịch sử. Trong ứng dụng thử, gõ `vow` rồi dán `Việt 🐱` cho kết quả `vơViệt 🐱`. Clipboard có cờ nhạy cảm hoặc chỉ chứa URI không làm thay đổi văn bản. Paste bị vô hiệu hóa trong ô mật khẩu.
-- [ ] M18 — Emoji & Media: bảng chọn emoji Unicode offline từ bàn phím Android, có danh mục, tìm theo từ khóa Việt/Anh và mục dùng gần đây lưu trên máy, có thể xóa. Kiểm tra trên giả lập: chèn emoji đơn và chuỗi ghép như 👩🏽‍💻 vào ứng dụng khác mà không làm mất chữ đang soạn; không lưu lịch sử từ trường nhạy cảm. GIF/sticker chưa nằm trong phạm vi mốc này. Bản đầu có 24 emoji. Nhấn ☺ rồi gõ từ khóa không dấu hoặc chạm tên nhóm để chuyển danh mục.
-- [ ] M19 — Themes: Chọn Dark (mặc định), Light hoặc System. Mở lại bàn phím, đổi chế độ tối và kiểm tra màu phím, phản hồi chạm và bảng emoji.
-- [ ] M20 — Settings: Giữ VI/EN để mở cài đặt. Kiểm tra lưu ngôn ngữ, theme và layout sau khi khởi động lại. Lịch sử emoji mặc định tắt, tắt lại để xóa. Thử hủy và xác nhận đặt lại, kiểm tra quyền micro không đổi.
+- [ ] M16 — Voice: Mic dùng dịch vụ trên thiết bị từ Android 12 cho `vi-VN`/`en-US`. Android 15 đã thử từ chối và cấp quyền mic, bắt đầu rồi hủy nhận dạng offline EN; Mic bị vô hiệu hóa trong ô mật khẩu. Còn cần xác nhận chép lời VI/EN, xử lý khi thiếu gói ngôn ngữ và không chèn kết quả trễ sau khi hủy hoặc chuyển trường.
+- [x] M17 — Clipboard: Paste chỉ đọc khi chạm, tối đa 32.768 đơn vị UTF-16, không lưu lịch sử. Trên Android 9, gõ `vow` rồi dán `Việt 🐱` cho kết quả `vơViệt 🐱`; clipboard có cờ nhạy cảm hoặc chỉ chứa URI không làm thay đổi văn bản. Android 15 dán lại nguyên văn tiếng Việt và emoji ghép, đồng thời vô hiệu hóa Paste trong ô mật khẩu.
+- [x] M18 — Emoji & Media: bảng chọn offline có 24 emoji, danh mục, tìm theo từ khóa Việt/Anh và lịch sử trên máy có thể xóa. Nhấn ☺ rồi gõ từ khóa không dấu hoặc chạm tên nhóm để chuyển danh mục. Unit test kiểm tra tìm kiếm cả hai ngôn ngữ. Android 15 chèn `😀` và `👩🏽‍💻` mà vẫn giữ `vơ` đang soạn, tìm `cat` ra `🐱`, lưu emoji vào Recent sau khi bật lưu và vô hiệu hóa bảng chọn trong ô mật khẩu. GIF/sticker ngoài phạm vi mốc này.
+- [x] M19 — Themes: Android 15 hiển thị đúng Dark mặc định và Light; System theo chế độ sáng/tối của Android khi mở lại bàn phím. Phím `q` sáng lên khi nhấn trong Dark, tối đi trong Light, rồi về màu ban đầu khi thả. Phím bên cạnh không đổi màu.
+- [x] M20 — Settings: Giữ VI hoặc EN đều mở cài đặt. Android 15 giữ ngôn ngữ, theme và layout sau khi khởi động lại app. Hủy reset giữ dữ liệu; xác nhận reset trả về VI, QWERTY và Dark, xóa lịch sử emoji và giữ quyền mic. Lịch sử emoji mặc định tắt; tắt sau khi đã lưu xóa dữ liệu, và bật lại không khôi phục emoji cũ.
 - [ ] M21 — Neural LM
 - [ ] M22 — Additional Features: giữ phím Space rồi kéo ngang để di chuyển con trỏ trái/phải mà không chèn dấu cách. Kiểm tra trên giả lập rằng chạm Space vẫn chèn một dấu cách, thả tay sau khi kéo không chèn thêm ký tự, và di chuyển qua chữ tiếng Việt hoặc emoji ghép không dừng giữa cụm ký tự. Không đọc nội dung trường mật khẩu để tính bước di chuyển.
 - [ ] M23 — Accessibility
