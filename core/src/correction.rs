@@ -1,4 +1,5 @@
 use crate::language::LanguageModel;
+use unicode_normalization::UnicodeNormalization;
 
 /// Corrects swapped neighbors and missing or extra repeated letters. Preserve
 /// known words, short tokens and anything outside the alphabet; do not guess on ties.
@@ -39,8 +40,17 @@ fn likely_typo<'a>(mut a: &'a [char], mut b: &'a [char]) -> bool {
     match b.len() - a.len() {
         1 => first > 0 && b[first] == b[first - 1] && a[first..] == b[first + 1..],
         0 if first + 1 < a.len() => {
-            a[first] == b[first + 1] && a[first + 1] == b[first] && a[first + 2..] == b[first + 2..]
+            let (left, right) = (a[first], a[first + 1]);
+            // Swapping accented vowels can turn one valid Vietnamese word into another.
+            left == b[first + 1]
+                && right == b[first]
+                && a[first + 2..] == b[first + 2..]
+                && ((left.is_ascii() && right.is_ascii()) || !is_vowel(left) || !is_vowel(right))
         }
         _ => false,
     }
+}
+
+fn is_vowel(ch: char) -> bool {
+    matches!(std::iter::once(ch).nfd().next(), Some('a' | 'e' | 'i' | 'o' | 'u' | 'y'))
 }

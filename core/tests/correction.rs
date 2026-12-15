@@ -28,7 +28,7 @@ fn preserves_unlisted_words_near_entries_in_the_bundled_dictionaries() {
         (
             include_str!("../data/vi.txt"),
             &[
-                "chị", "thường", "thư", "viện", "mua", "nấu", "khoá", "cửa", "bản", "thảo", "nhiều",
+                "chị", "thường", "thư", "viện", "mua", "nấu", "khoá", "cửa", "bản", "thảo", "nhiều", "gói",
             ][..],
         ),
     ] {
