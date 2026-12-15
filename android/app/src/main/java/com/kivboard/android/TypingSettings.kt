@@ -3,6 +3,8 @@ package com.kivboard.android
 import android.app.Activity
 import android.os.Build
 import android.os.Bundle
+import android.speech.ModelDownloadListener
+import android.speech.SpeechRecognizer
 import android.text.InputType
 import android.view.View
 import android.view.WindowInsets
@@ -15,6 +17,7 @@ import android.widget.TextView
 
 class TypingSettings : Activity() {
     private val preferences by lazy { getSharedPreferences("typing", MODE_PRIVATE) }
+    private var packDownloader: SpeechRecognizer? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -76,6 +79,18 @@ class TypingSettings : Activity() {
                     }
                 }
             })
+            if (Build.VERSION.SDK_INT >= 33 && context.hasDictation()) {
+                val status = TextView(context).apply {
+                    accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+                }
+                for ((language, telex) in listOf("Vietnamese" to true, "English" to false)) {
+                    addView(Button(context).apply {
+                        text = "Download $language speech pack"
+                        setOnClickListener { downloadSpeechPack(language, telex, status) }
+                    })
+                }
+                addView(status)
+            }
             addView(TextView(context).apply {
                 text = "Emoji"
                 textSize = 20f
@@ -126,6 +141,47 @@ class TypingSettings : Activity() {
             })
         }
         setContentView(ScrollView(this).apply { addView(panel) })
+    }
+
+    override fun onDestroy() {
+        val downloader = packDownloader
+        packDownloader = null
+        downloader?.destroy()
+        super.onDestroy()
+    }
+
+    private fun downloadSpeechPack(language: String, telex: Boolean, status: TextView) {
+        if (Build.VERSION.SDK_INT < 33) return
+        val previous = packDownloader
+        packDownloader = null
+        previous?.destroy()
+        try {
+            val downloader = SpeechRecognizer.createOnDeviceSpeechRecognizer(this)
+            packDownloader = downloader
+            val request = dictationRequest(telex)
+            val requested = "$language pack requested. Keep this device online and try Mic later."
+            status.text = requested
+            if (Build.VERSION.SDK_INT >= 34) {
+                downloader.triggerModelDownload(request, mainExecutor, object : ModelDownloadListener {
+                    private fun update(text: String) {
+                        if (packDownloader === downloader) status.text = text
+                    }
+
+                    override fun onSuccess() = update("$language speech pack is ready offline")
+                    override fun onProgress(progress: Int) = update("Downloading $language speech pack: $progress%")
+                    override fun onScheduled() = update(requested)
+                    override fun onError(error: Int) = update(when (error) {
+                        SpeechRecognizer.ERROR_CANNOT_LISTEN_TO_DOWNLOAD_EVENTS -> requested
+                        SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED -> "$language offline speech is not supported on this device"
+                        else -> "Android could not download the $language speech pack. Check your connection and retry."
+                    })
+                })
+            } else {
+                downloader.triggerModelDownload(request)
+            }
+        } catch (_: RuntimeException) {
+            status.text = "Could not request the $language speech pack"
+        }
     }
 
     private fun addLayoutEditor(panel: LinearLayout) = with(panel) {

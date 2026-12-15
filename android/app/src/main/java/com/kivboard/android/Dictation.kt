@@ -18,6 +18,12 @@ internal fun Context.hasDictation() = Build.VERSION.SDK_INT >= 31 &&
 internal fun Context.hasMicPermission() =
     checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 
+internal fun dictationRequest(telex: Boolean) = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+    putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+    putExtra(RecognizerIntent.EXTRA_LANGUAGE, if (telex) "vi-VN" else "en-US")
+    putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+}
+
 // All calls and callbacks run on the IME main thread. A cancelled listener
 // must never insert a late result into the next field.
 internal class Dictation(
@@ -49,18 +55,26 @@ internal class Dictation(
             active = recognizer
             listening(true)
             recognizer.setRecognitionListener(object : RecognitionListener {
-                private fun finish(text: String?) {
+                private fun finish(text: String?, failure: String = "No speech result") {
                     if (active !== recognizer) return
                     active = null
                     listening(false)
                     recognizer.destroy()
-                    if (text.isNullOrBlank()) message("No speech result. Check your offline language pack.")
+                    if (text.isNullOrBlank()) message(failure)
                     else insert(text)
                 }
 
                 override fun onResults(results: Bundle?) =
                     finish(results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull())
-                override fun onError(error: Int) = finish(null)
+                override fun onError(error: Int) = finish(null, when (error) {
+                    SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> if (Build.VERSION.SDK_INT >= 33) {
+                        "Connect to the internet and download the speech pack in KivBoard settings"
+                    } else {
+                        "Download the offline speech pack in Android voice settings"
+                    }
+                    SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED -> "This device does not support offline recognition for this language"
+                    else -> "No speech result"
+                })
                 override fun onReadyForSpeech(params: Bundle?) {}
                 override fun onBeginningOfSpeech() {}
                 override fun onRmsChanged(rmsdB: Float) {}
@@ -69,11 +83,7 @@ internal class Dictation(
                 override fun onPartialResults(partialResults: Bundle?) {}
                 override fun onEvent(eventType: Int, params: Bundle?) {}
             })
-            recognizer.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE, if (telex) "vi-VN" else "en-US")
-                putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
-            })
+            recognizer.startListening(dictationRequest(telex))
         } catch (_: RuntimeException) {
             cancel()
             message("Cannot start on-device recognition")
