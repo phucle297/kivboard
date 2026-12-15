@@ -9,6 +9,7 @@
     </queries>
     <application
         android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:label="KivBoard">
         <activity android:name=".TypingSettings" android:exported="true"
             android:label="KivBoard settings" />
