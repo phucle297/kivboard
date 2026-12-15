@@ -6,7 +6,7 @@ KivBoard ưu tiên nhập tiếng Việt và tập trung phát hành Android tr�
 
 **Kiểm tra M15–M20 tại `541877a` (15/12/2026).** Build APK debug, Android Lint, 5 unit test Android và bộ test Rust đều qua. Đã thử trong ứng dụng soạn thảo riêng trên giả lập Android 15 x86_64 (440 × 900, KVM và SwiftShader), không gặp lại lỗi SurfaceControl khi mở bảng emoji từng thấy trên Android 9 tại `ae8051e2`. Android 9 không có nhận dạng giọng nói trên thiết bị.
 
-**Việc tiếp theo: M22.** Triển khai kéo phím Space để di chuyển con trỏ. M21 cần ngân sách độ trễ và bộ nhớ từ M25 trước khi chọn mô hình.
+**Việc tiếp theo: M23.** Chạy luồng gõ, mở cài đặt và di chuyển con trỏ bằng TalkBack trên Android. M21 vẫn cần ngân sách độ trễ và bộ nhớ từ M25 trước khi chọn mô hình.
 
 ID giữ nguyên để tham chiếu. M01 có thể làm song song với M00 vì chỉ dựng các điểm vào build; các milestone trong từng giai đoạn không nhất thiết chạy theo số thứ tự. Chỉ đánh dấu hoàn thành khi có kết quả kiểm chứng phù hợp.
 
@@ -48,18 +48,16 @@ Tính năng thử nghiệm không chặn bản phát hành nếu nằm ngoài ph
 - [x] M19 — Themes: Android 15 hiển thị đúng Dark mặc định và Light; System theo chế độ sáng/tối của Android khi mở lại bàn phím. Phím `q` sáng lên khi nhấn trong Dark, tối đi trong Light, rồi về màu ban đầu khi thả. Phím bên cạnh không đổi màu.
 - [x] M20 — Settings: Giữ VI hoặc EN đều mở cài đặt. Android 15 giữ ngôn ngữ, theme và layout sau khi khởi động lại app. Hủy reset giữ dữ liệu; xác nhận reset trả về VI, QWERTY và Dark, xóa lịch sử emoji và giữ quyền mic. Lịch sử emoji mặc định tắt; tắt sau khi đã lưu xóa dữ liệu, và bật lại không khôi phục emoji cũ.
 - [ ] M21 — Neural LM
-- [ ] M22 — Additional Features: giữ phím Space rồi kéo ngang để di chuyển con trỏ trái/phải mà không chèn dấu cách. Kiểm tra trên giả lập rằng chạm Space vẫn chèn một dấu cách, thả tay sau khi kéo không chèn thêm ký tự, và di chuyển qua chữ tiếng Việt hoặc emoji ghép không dừng giữa cụm ký tự. Không đọc nội dung trường mật khẩu để tính bước di chuyển.
-- [ ] M23 — Accessibility
-- [ ] M24 — Security
-- [ ] M25 — Performance
-- [ ] M26 — Typing Quality
-- [ ] M27 — Android Alpha
-- [ ] M28 — Android Beta
-- [ ] M29 — Android Release
+- [x] M22 — Additional Features: vuốt ngang trên Space di chuyển con trỏ; chạm vẫn chèn đúng một dấu cách. Trình soạn thảo Android 15 đi qua `ắ` và `👩‍💻` theo cụm; thả tay không chèn ký tự, kể cả ở cuối văn bản. Tắt thao tác vuốt trong ô riêng tư và khi tìm emoji; bàn phím không đọc văn bản để di chuyển. Tính năng bổ sung khác cần phạm vi riêng.
+- [ ] M23 — Accessibility: API trợ năng trên Android 15 gọi được hai thao tác di chuyển trên Space và thao tác chạm thông thường; ô mật khẩu không cung cấp hai thao tác di chuyển. Còn kiểm tra TalkBack, thứ tự focus và kích thước vùng chạm trên màn hình hẹp.
+- [ ] M24 — Security: APK chỉ yêu cầu quyền mic, không có quyền Internet; dịch vụ IME yêu cầu `BIND_INPUT_METHOD`. Loại lịch sử và cài đặt lưu trong SharedPreferences khỏi sao lưu và chuyển thiết bị. Còn kiểm tra chuyển dữ liệu giữa máy thật và chạy lại các ca đổi trường, quyền mic và clipboard trên bản ứng viên.
+- [ ] M25 — Performance: đo sơ bộ trên Android 15/API 35 x86_64, bản debug có M22–M23 (nền `2738eed`), 100 lần chạm `q` trong Telex sau lần đầu. Từ lúc nhả phím đến khi trình soạn thảo nhận thay đổi: p50 29 ms, p95 45 ms; PSS lúc gõ khoảng 55 MiB. Còn đo sau khởi động nguội, đo riêng tới lúc IME gọi `InputConnection` và lặp lại trên ARM64 trước khi đặt ngân sách độ trễ/bộ nhớ.
+- [ ] M26 — Typing Quality: Android 15 gõ `tieengs vieetj` thành `tiếng việt`; vuốt Space khi còn composing không đổi chữ. Bộ test Rust kiểm tra Telex, phân tách VI/EN, sửa lỗi và glide. Dữ liệu hiện tại chỉ là mẫu; cần bộ câu thử Việt/Anh ngoài từ điển mẫu để đo nhập đúng, sửa sai ngoài ý muốn và độ phủ trước Beta.
+- [ ] M27 — Android Alpha: trên ít nhất một máy ARM64 thật, cài và bật IME, gõ/sửa tiếng Việt và tiếng Anh trong hai ứng dụng, chuyển sang ô mật khẩu và kiểm tra không có crash hay mất chữ. Chưa có thiết bị thật.
+- [ ] M28 — Android Beta: sau Alpha, chạy lại luồng chính trên nhiều máy thật khác phiên bản Android, thử từ điển và phản hồi người dùng, xử lý lỗi chặn phát hành. Chưa mời người dùng cài thử.
+- [ ] M29 — Android Release: đã build APK/AAB `0.1.0` chưa ký, có thư viện `arm64-v8a` và `x86_64`. Bản sao APK ký bằng khóa debug cài đè được trên giả lập Android 15 và chạy được các thao tác Space qua API trợ năng. Còn hoàn tất M23–M28, ký và kiểm tra cài mới/nâng cấp từ đúng gói phân phối. Chưa tải lên hay phát hành.
 
-Kiểm tra khả năng truy cập từ renderer, quyền/luồng dữ liệu trước Voice và Clipboard, ngân sách bộ nhớ/độ trễ trước Neural LM. Alpha yêu cầu luồng nhập chính trên thiết bị thật. Beta kiểm tra trên nhiều thiết bị, rà lỗi và chất lượng gõ. Release yêu cầu các cổng M23–M26 đạt tiêu chí đã chốt và gói phát hành được kiểm tra. Các tính năng bổ sung khác ở M22 chỉ triển khai sau khi có phạm vi và tiêu chí riêng.
-
-Kiểm tra nội bộ trên thiết bị thật thuộc giai đoạn phát hành. Chỉ mời người dùng cài thử khi bản cài đã chạy ổn định.
+Khi kiểm tra trên máy thật, ghi lại bản build, mẫu máy, phiên bản Android, ứng dụng soạn thảo, kết quả và lỗi còn lại. Không dùng kết quả giả lập thay cho cổng Alpha hoặc Beta.
 
 ## iOS và bảo trì
 

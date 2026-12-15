@@ -6,7 +6,7 @@ KivBoard prioritizes Vietnamese input and focuses on shipping Android first. The
 
 **M15–M20 checks at `541877a` (15 Dec 2026).** The debug APK build, Android Lint, all five Android unit tests, and the Rust suite passed. A separate editor app on the Android 15 x86_64 emulator (440 × 900, KVM and SwiftShader) did not reproduce the SurfaceControl timeout seen when opening the emoji panel on Android 9 at `ae8051e2`. On-device speech recognition was unavailable on Android 9.
 
-**Next: M22.** Implement Space-drag cursor movement. M21 needs the latency and memory budgets from M25 before model selection.
+**Next: M23.** Run typing, settings and cursor movement with TalkBack on Android. M21 still needs the latency and memory budgets from M25 before model selection.
 
 Milestone IDs stay stable for reference. M01 can run alongside M00 because it only sets up build entry points. Milestones within a phase do not have to run in numerical order. Mark a milestone complete only when its checks have run.
 
@@ -48,18 +48,16 @@ Experiments outside the agreed scope do not block release. M23–M26 collect rel
 - [x] M19 — Themes: Dark (default) and Light rendered correctly on Android 15. System followed Android's light/dark mode on reopening the keyboard. The `q` key brightened in Dark and darkened in Light while held, then returned to its original color on release. The adjacent key did not change color.
 - [x] M20 — Settings: Holding VI or EN opened settings. Android 15 retained language, theme, and layout across an app restart. Canceling reset kept the data; confirming restored VI, QWERTY, and Dark, erased emoji history, and kept the mic permission. History defaults off. Turning it off erased saved recents, and turning it back on did not restore them.
 - [ ] M21 — Neural LM
-- [ ] M22 — Additional Features: hold Space and drag horizontally to move the cursor left or right without inserting a space. Verify on the emulator that tapping Space still inserts one space, releasing after a drag adds no character, and movement across Vietnamese text or joined emoji does not split grapheme clusters. Do not read password field contents to calculate movement.
-- [ ] M23 — Accessibility
-- [ ] M24 — Security
-- [ ] M25 — Performance
-- [ ] M26 — Typing Quality
-- [ ] M27 — Android Alpha
-- [ ] M28 — Android Beta
-- [ ] M29 — Android Release
+- [x] M22 — Additional Features: drag Space horizontally to move the cursor; tapping still inserts one space. The Android 15 editor navigated across `ắ` and `👩‍💻` as units. Releasing after a drag added nothing, even at the end of the text. Cursor drag is disabled in private fields and during emoji search; the keyboard does not read editor text to move. Other features need separate scope.
+- [ ] M23 — Accessibility: the Android 15 accessibility API invoked both cursor actions on Space and its normal click action. The password field exposed no cursor actions. Still check TalkBack, focus order and touch targets on narrow screens.
+- [ ] M24 — Security: the APK requests only microphone permission and has no Internet permission; the IME service requires `BIND_INPUT_METHOD`. SharedPreferences history and settings are excluded from backup and device transfer. Still test physical device transfer, and rerun field switching, mic permission and clipboard checks on the candidate build.
+- [ ] M25 — Performance: initial measurement on Android 15/API 35 x86_64, debug build with M22–M23 (based on `2738eed`), 100 `q` taps in Telex after the first. From touch release to the editor observing the text change: p50 29 ms, p95 45 ms; typing PSS was about 55 MiB. Still measure cold runs and time to the IME's `InputConnection` call separately, and repeat on ARM64 before setting latency and memory budgets.
+- [ ] M26 — Typing Quality: typing `tieengs vieetj` on Android 15 produced `tiếng việt`; dragging Space during composition preserved the text. Rust tests cover Telex, VI/EN separation, correction and glide. The bundled data is a starter set. Use held-out Vietnamese and English phrases to measure typing accuracy, unwanted corrections and coverage before Beta.
+- [ ] M27 — Android Alpha: on at least one physical ARM64 device, install and enable the IME, type and edit Vietnamese and English in two apps, then switch to a password field and check for crashes or dropped text. No physical device is available yet.
+- [ ] M28 — Android Beta: after Alpha, repeat the main input flow on physical devices across Android versions, review dictionary quality and user feedback, and fix release blockers. No users have been invited.
+- [ ] M29 — Android Release: built unsigned `0.1.0` APK/AAB with `arm64-v8a` and `x86_64` libraries. An APK copy signed with the debug key installed over the debug build on Android 15 and passed the Space accessibility actions. Complete M23–M28, sign, and verify a clean install and upgrade from the actual distribution package. Nothing uploaded or released.
 
-Check accessibility from the renderer onward, permissions and data flows before Voice and Clipboard, and memory and latency budgets before Neural LM. Alpha requires the main typing flow on a physical device. Beta covers more devices, bugs, and typing quality. Release requires the agreed M23–M26 criteria and a verified release package. Define scope and acceptance criteria for any other M22 feature before starting it.
-
-Internal physical-device checks belong to the release phase. Invite users to install a test build only once it runs reliably.
+For physical-device checks, record the build, device model, Android version, editor app, results and open issues. Emulator results do not clear the Alpha or Beta gates.
 
 ## iOS and maintenance
 
