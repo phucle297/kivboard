@@ -5,6 +5,7 @@ fn fixes_a_transposition_but_preserves_known_words_and_ambiguity() {
     let model = LanguageModel::from_corpus("hello world\nhello again\na cat\na car");
     assert_eq!(correction(&model, "hlelo", &[]), Some("hello"));
     assert_eq!(correction(&model, "helo", &[]), Some("hello"));
+    assert_eq!(correction(&model, "helllo", &[]), Some("hello"));
     assert_eq!(correction(&model, "world", &[]), None);
     assert_eq!(correction(&model, "cap", &[]), None);
     assert_eq!(correction(&model, "@helo", &[]), None);
@@ -13,8 +14,27 @@ fn fixes_a_transposition_but_preserves_known_words_and_ambiguity() {
 
 #[test]
 fn learned_dictionary_word_breaks_a_tie_without_rewriting_known_words() {
-    let model = LanguageModel::from_corpus("a cat\na car");
-    assert_eq!(correction(&model, "cap", &["car"]), Some("car"));
-    assert_eq!(correction(&model, "cap", &["car", "cat"]), None);
-    assert_eq!(correction(&model, "cat", &["car"]), None);
+    let model = LanguageModel::from_corpus("a cat\nan atc");
+    assert_eq!(correction(&model, "act", &[]), None);
+    assert_eq!(correction(&model, "act", &["cat"]), Some("cat"));
+    assert_eq!(correction(&model, "act", &["atc", "cat"]), None);
+    assert_eq!(correction(&model, "cat", &["atc"]), None);
+}
+
+#[test]
+fn preserves_unlisted_words_near_entries_in_the_bundled_dictionaries() {
+    for (corpus, words) in [
+        (include_str!("../data/en.txt"), &["wash", "spare"][..]),
+        (
+            include_str!("../data/vi.txt"),
+            &[
+                "chị", "thường", "thư", "viện", "mua", "nấu", "khoá", "cửa", "bản", "thảo", "nhiều",
+            ][..],
+        ),
+    ] {
+        let model = LanguageModel::from_corpus(corpus);
+        for word in words {
+            assert_eq!(correction(&model, word, &[]), None, "{word}");
+        }
+    }
 }
