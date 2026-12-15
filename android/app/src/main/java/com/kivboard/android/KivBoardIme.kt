@@ -3,9 +3,11 @@ package com.kivboard.android
 import android.content.Intent
 import android.inputmethodservice.InputMethodService
 import android.text.InputType
+import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
+import kotlin.math.abs
 
 private const val COMMIT = -1
 internal const val BACKSPACE = -2
@@ -113,7 +115,8 @@ class KivBoardIme : InputMethodService() {
             canLearn && isInputViewShown && insertText(text)
         }
         emojis = bar
-        val keys = KeyboardView(this, palette, rows, ::type, ::openSettings, ::glideEnabled, ::typeGlide)
+        val keys = KeyboardView(this, palette, rows, ::type, ::openSettings, ::glideEnabled, ::typeGlide,
+            ::cursorEnabled, ::moveCursor)
         keyboard = keys
         keys.showListening(false)
         keys.showLanguage(telex)
@@ -134,6 +137,18 @@ class KivBoardIme : InputMethodService() {
 
     private fun glideEnabled() = canLearn && emojis?.visibility != View.VISIBLE &&
         !telex && preferences.getBoolean("glide", false)
+
+    private fun cursorEnabled() = canLearn && isInputViewShown && emojis?.visibility != View.VISIBLE
+
+    private fun moveCursor(steps: Int) {
+        if (!cursorEnabled()) return
+        val connection = currentInputConnection ?: return
+        voice.cancel()
+        // Let the editor handle visual direction and whole-character boundaries without reading its text.
+        if (!commitComposition(connection)) return
+        val key = if (steps < 0) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT
+        repeat(abs(steps)) { sendDownUpKeyEvents(key) }
+    }
 
     private fun typeGlide(visits: String) {
         voice.cancel()

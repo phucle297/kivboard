@@ -1,0 +1,4 @@
+<resources>
+    <string name="move_cursor_left">Di chuyển con trỏ sang trái</string>
+    <string name="move_cursor_right">Di chuyển con trỏ sang phải</string>
+</resources>

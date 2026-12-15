@@ -1,0 +1,6 @@
+<resources>
+    <item name="move_cursor_left" type="id" />
+    <item name="move_cursor_right" type="id" />
+    <string name="move_cursor_left">Move cursor left</string>
+    <string name="move_cursor_right">Move cursor right</string>
+</resources>

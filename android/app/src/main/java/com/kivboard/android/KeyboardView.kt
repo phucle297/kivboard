@@ -1,16 +1,20 @@
 package com.kivboard.android
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.RippleDrawable
 import android.os.Build
+import android.os.Bundle
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
+import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.Button
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 internal class KeyboardView(
@@ -21,6 +25,8 @@ internal class KeyboardView(
     openSettings: () -> Unit,
     private val glideEnabled: () -> Boolean,
     private val onGlide: (String) -> Unit,
+    private val cursorEnabled: () -> Boolean,
+    private val moveCursor: (Int) -> Unit,
 ) : ViewGroup(context) {
     private data class Key(val label: String, val code: Int, val weight: Int = 1, val description: String? = null)
 
@@ -82,6 +88,7 @@ internal class KeyboardView(
                     touchY = if (event.actionMasked == MotionEvent.ACTION_UP) event.y else Float.NaN
                     false // Let Button own taps, feedback, and accessibility clicks.
                 }
+                if (key.code == ' '.code) enableCursorDrag(this)
                 setOnClickListener {
                     val cells = bounds
                     val result = if (adapt && cells != null && touchX.isFinite()) {
@@ -103,6 +110,59 @@ internal class KeyboardView(
                     }
                 }
             })
+        }
+    }
+
+    @SuppressLint("ClickableViewAccessibility") // Button still owns taps and ACTION_CLICK.
+    private fun enableCursorDrag(space: Button) {
+        val left = AccessibilityNodeInfo.AccessibilityAction(R.id.move_cursor_left, context.getString(R.string.move_cursor_left))
+        val right = AccessibilityNodeInfo.AccessibilityAction(R.id.move_cursor_right, context.getString(R.string.move_cursor_right))
+        space.accessibilityDelegate = object : View.AccessibilityDelegate() {
+            override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
+                super.onInitializeAccessibilityNodeInfo(host, info)
+                if (cursorEnabled()) {
+                    info.addAction(left)
+                    info.addAction(right)
+                }
+            }
+
+            override fun performAccessibilityAction(host: View, action: Int, args: Bundle?): Boolean {
+                if (cursorEnabled() && (action == left.id || action == right.id)) {
+                    moveCursor(if (action == left.id) -1 else 1)
+                    return true
+                }
+                return super.performAccessibilityAction(host, action, args)
+            }
+        }
+        val step = dp(20)
+        var anchor = Float.NaN
+        var startY = 0f
+        var dragging = false
+        space.setOnTouchListener { view, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    anchor = if (cursorEnabled()) event.x else Float.NaN
+                    startY = event.y
+                    dragging = false
+                }
+                MotionEvent.ACTION_MOVE -> if (event.pointerCount == 1 && anchor.isFinite() && cursorEnabled()) {
+                    val delta = event.x - anchor
+                    val steps = (delta / step).toInt()
+                    if (steps != 0 && (dragging || abs(delta) > abs(event.y - startY))) {
+                        if (!dragging) {
+                            val cancel = MotionEvent.obtain(event)
+                            cancel.action = MotionEvent.ACTION_CANCEL
+                            view.onTouchEvent(cancel)
+                            cancel.recycle()
+                            dragging = true
+                        }
+                        anchor += steps * step
+                        moveCursor(steps)
+                    }
+                }
+                MotionEvent.ACTION_POINTER_DOWN -> anchor = Float.NaN
+            }
+            dragging
         }
     }
 
