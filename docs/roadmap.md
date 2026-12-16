@@ -6,7 +6,7 @@ KivBoard ưu tiên nhập tiếng Việt và tập trung phát hành Android tr�
 
 **Kiểm tra M15–M20 tại `541877a` (15/12/2026).** Build APK debug, Android Lint, 5 unit test Android và bộ test Rust đều qua. Đã thử trong ứng dụng soạn thảo riêng trên giả lập Android 15 x86_64 (440 × 900, KVM và SwiftShader), không gặp lại lỗi SurfaceControl khi mở bảng emoji từng thấy trên Android 9 tại `ae8051e2`. Android 9 không có nhận dạng giọng nói trên thiết bị.
 
-**Việc tiếp theo: M24.** Chạy lại các ca cấp và từ chối quyền mic trên bản ứng viên. M21 vẫn cần ngân sách độ trễ và bộ nhớ từ M25 trước khi chọn mô hình.
+**Việc tiếp theo: M27.** Chạy ca gõ và sửa tiếng Việt, tiếng Anh trong hai ứng dụng trên máy ARM64 thật, rồi chuyển sang ô mật khẩu thử. M21 vẫn cần ngân sách độ trễ và bộ nhớ từ M25 trước khi chọn mô hình.
 
 ID giữ nguyên để tham chiếu. M01 có thể làm song song với M00 vì chỉ dựng các điểm vào build; các milestone trong từng giai đoạn không nhất thiết chạy theo số thứ tự. Chỉ đánh dấu hoàn thành khi có kết quả kiểm chứng phù hợp.
 
@@ -53,11 +53,17 @@ Tính năng thử nghiệm không chặn bản phát hành nếu nằm ngoài ph
 - [ ] M24 — Security: APK chỉ yêu cầu quyền mic, không có quyền Internet; dịch vụ IME yêu cầu `BIND_INPUT_METHOD`. SharedPreferences bị loại khỏi sao lưu và chuyển thiết bị. Android 15 từ chối sao lưu qua transport cục bộ. Bản `acdb7be` dán nguyên văn `Việt 👩‍💻`, bỏ qua clipboard nhạy cảm và URI, đồng thời vô hiệu hóa Paste/Mic trong ô mật khẩu. Còn kiểm tra chuyển dữ liệu giữa máy thật và chạy lại các ca cấp/từ chối quyền mic trên bản ứng viên.
 - [ ] M25 — Performance: Android 15/API 35 x86_64, debug `5793109` có đo tạm, từ nhả `q` trong Telex tới ngay trước `setComposingText`: p50/p95 25/43 ms với 60 lần gõ giãn nhịp (bỏ lần đầu), PSS khoảng 49 MiB; 31/66 ms ở 6 lần gõ đầu trên 6 tiến trình mới, trong 10 lần thử. Không dùng lượt bơm nhanh vì chỉ nhận 84/101 lần. Phép đo cũ đến lúc trình soạn thảo nhận thay đổi là 29/45 ms (100 mẫu, nền `2738eed`). Còn đo trên ARM64 và xác minh trường hợp gõ nhanh trước khi chốt ngân sách.
 - [ ] M26 — Typing Quality: Android 15 gõ `tieengs vieetj` thành `tiếng việt`; Rust Telex khớp 8/8 câu Việt. Autocorrect hẹp hơn giữ nguyên 13 mẫu từng bị đổi sai và vẫn sửa `hlelo`, `helo`, `helllo`. Lượt 32 câu mới tìm ra `gói` → `gió`; sau khi chặn đảo cặp nguyên âm có dấu, không còn đổi nhầm trên 111 âm tiết Việt và 112 từ Anh trong tập này. Lỗi đảo chữ tổng hợp sửa được 134/160 mẫu Việt và 334/334 mẫu Anh; xóa chữ bất kỳ chỉ sửa được 0/134 và 19/326, có một lần sửa nhầm tiếng Anh. Autocorrect vẫn mặc định tắt; cần xác nhận chất lượng trên dữ liệu gõ thật trước Beta.
-- [ ] M27 — Android Alpha: trên ít nhất một máy ARM64 thật, cài và bật IME, gõ/sửa tiếng Việt và tiếng Anh trong hai ứng dụng, chuyển sang ô mật khẩu và kiểm tra không có crash hay mất chữ. Chưa có thiết bị thật.
+- [ ] M27 — Android Alpha: trên ít nhất một máy ARM64 thật, cài và bật IME, gõ/sửa tiếng Việt và tiếng Anh trong hai ứng dụng, chuyển sang ô mật khẩu và kiểm tra không có crash hay mất chữ. Đã xác nhận cài và bật trên máy thật qua Samsung Remote Test Lab.
 - [ ] M28 — Android Beta: sau Alpha, chạy lại luồng chính trên nhiều máy thật khác phiên bản Android, thử từ điển và phản hồi người dùng, xử lý lỗi chặn phát hành. Chưa mời người dùng cài thử.
 - [ ] M29 — Android Release: đã build APK/AAB `0.1.0` chưa ký, kiểm tra căn chỉnh 16 KiB của APK và thư viện `arm64-v8a`/`x86_64`. Trên giả lập Android 15, bản APK ký bằng khóa debug đã qua thử cài mới và gõ `việt wash hello ` khi bật autocorrect; bản trước đó đã qua thử cài đè và thao tác Space qua API trợ năng. Còn hoàn tất M23–M28, ký và kiểm tra cài mới/nâng cấp từ đúng gói phân phối. Chưa tải lên hay phát hành.
 
 Khi kiểm tra trên máy thật, ghi lại bản build, mẫu máy, phiên bản Android, ứng dụng soạn thảo, kết quả và lỗi còn lại. Không dùng kết quả giả lập thay cho cổng Alpha hoặc Beta.
+
+**Kiểm tra bản ứng viên `dcc644f` (16/12/2026).** M24: APK release chỉ yêu cầu quyền mic, bảo vệ dịch vụ IME bằng `BIND_INPUT_METHOD`, loại SharedPreferences khỏi sao lưu và chuyển thiết bị. Local Transport trên Android 15 từ chối sao lưu. Người dùng thử đã từ chối rồi cấp quyền mic qua hộp thoại Android; khi từ chối vẫn gõ được. Chưa đo lần ghi âm sau khi cấp quyền hay thử chuyển dữ liệu giữa hai máy thật.
+
+M25–M26: trên giả lập Android 15 x86_64, chuỗi nhanh `qp` lặp 50 lần nhận đúng 100/100 ký tự theo thứ tự trong 4,464 giây gửi thao tác. Đây không phải phép đo độ trễ từng phím. Trình soạn thảo nhận `việt wash hello ` với Telex, phím đổi ngôn ngữ và autocorrect. Chưa có số đo ARM64 hoặc dữ liệu gõ và phản hồi từ người dùng Beta.
+
+M27–M29: đã cài APK release ký khóa thử và chọn KivBoard mặc định trên Galaxy Tab S12 Ultra (`SM-X940_KR4`, Android 17) qua Samsung Remote Test Lab. Chrome hiển thị KivBoard; chưa xác nhận kết quả gõ/sửa trên máy thật. APK/AAB `0.1.0` chưa ký đều chứa `arm64-v8a` và `x86_64`; APK và các phân đoạn ELF đạt căn chỉnh 16 KiB. Bản ký khóa thử cài mới được trên giả lập Android 15. Chưa chọn kênh phân phối hoặc khóa phát hành, chưa kiểm tra nâng cấp bằng gói phân phối và chưa tải lên.
 
 ## iOS và bảo trì
 
