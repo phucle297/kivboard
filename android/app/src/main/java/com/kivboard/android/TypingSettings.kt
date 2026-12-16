@@ -2,8 +2,6 @@ package com.kivboard.android
 
 import android.app.Activity
 import android.content.res.ColorStateList
-import android.graphics.Canvas
-import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
@@ -17,7 +15,8 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import android.widget.SeekBar
+import android.widget.RadioButton
+import android.widget.RadioGroup
 import android.widget.Switch
 import android.widget.TextView
 
@@ -58,8 +57,24 @@ class TypingSettings : Activity() {
                 })
             })
             section("Keyboard size") { addSizeControl(this) }
+            section("Languages") {
+                addView(TextView(context).apply { text = "Installed with KivBoard · Works offline. Reopen the keyboard to apply." })
+                addView(RadioGroup(context).apply {
+                    val vietnamese = preferences.getBoolean("telex", true)
+                    for ((label, useTelex) in listOf("Tiếng Việt (Telex)" to true, "English" to false)) {
+                        addView(RadioButton(context).apply {
+                            id = View.generateViewId()
+                            text = label
+                            minHeight = dp(48)
+                            isChecked = vietnamese == useTelex
+                            setOnClickListener {
+                                preferences.edit().putBoolean("telex", useTelex).apply()
+                            }
+                        })
+                    }
+                })
+            }
             section("Typing") {
-            addView(preferenceSwitch("Vietnamese Telex (VI)", "telex", true))
             addView(preferenceSwitch("Autocorrect", "correction"))
             addView(TextView(context).apply { text = "Correct nearby dictionary words when you press Space or Enter. Off by default." })
             addView(preferenceSwitch("Auto-capitalization", "auto_capitalize", true))
@@ -215,58 +230,11 @@ class TypingSettings : Activity() {
     }
 
     private fun addSizeControl(panel: LinearLayout) = with(panel) {
-        var percent = preferences.getInt(KEYBOARD_HEIGHT, DEFAULT_KEYBOARD_HEIGHT)
-            .coerceIn(MIN_KEYBOARD_HEIGHT, MAX_KEYBOARD_HEIGHT)
-        val value = TextView(context).apply {
-            setTextColor(accent)
-            textSize = 14f
-            text = "$percent% of standard height"
-        }
-        addView(value)
-        val preview = object : View(context) {
-            private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-            override fun onDraw(canvas: Canvas) {
-                val row = dp(keyboardRowHeight(resources.configuration.screenHeightDp, percent)) / 3f
-                val bottom = (height - dp(6)).toFloat()
-                val top = bottom - row * 5
-                paint.color = 0xFFDFEDE8.toInt()
-                canvas.drawRoundRect(0f, top, width.toFloat(), bottom, dp(8).toFloat(), dp(8).toFloat(), paint)
-                paint.color = accent
-                for (index in 0..4) {
-                    val keys = when (index) { 0 -> 10; 1 -> 9; 2 -> 8; 3 -> 5; else -> 2 }
-                    val unit = (width - dp(12)).toFloat() / keys
-                    val y = top + index * row
-                    for (key in 0 until keys) {
-                        val x = dp(6) + key * unit
-                        canvas.drawRoundRect(x + dp(2), y + dp(2), x + unit - dp(2), y + row - dp(2),
-                            dp(3).toFloat(), dp(3).toFloat(), paint)
-                    }
-                }
-            }
-        }.apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
-        addView(preview, -1, dp(122))
-        addView(SeekBar(context).apply {
-            contentDescription = "Keyboard height"
-            max = (MAX_KEYBOARD_HEIGHT - MIN_KEYBOARD_HEIGHT) / 5
-            progress = (percent - MIN_KEYBOARD_HEIGHT) / 5
-            thumbTintList = ColorStateList.valueOf(accent)
-            progressTintList = ColorStateList.valueOf(accent)
-            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(bar: SeekBar, progress: Int, fromUser: Boolean) {
-                    percent = MIN_KEYBOARD_HEIGHT + progress * 5
-                    value.text = "$percent% of standard height"
-                    if (Build.VERSION.SDK_INT >= 30) bar.stateDescription = "$percent%"
-                    preview.invalidate()
-                    if (fromUser) preferences.edit().putInt(KEYBOARD_HEIGHT, percent).apply()
-                }
-                override fun onStartTrackingTouch(bar: SeekBar) = Unit
-                override fun onStopTrackingTouch(bar: SeekBar) = Unit
-            })
-            if (Build.VERSION.SDK_INT >= 30) stateDescription = "$percent%"
-        }, -1, dp(48))
-        addView(TextView(context).apply { text = "Applies when you reopen the keyboard." })
+        addView(TextView(context).apply {
+            text = "Open KivBoard, tap + → Resize, then drag the top edge up or down. Tap Done to save."
+        })
         addView(EditText(context).apply {
-            hint = "Tap to try the keyboard"
+            hint = "Tap to open the keyboard"
             setSingleLine(true)
             inputType = InputType.TYPE_CLASS_TEXT
             isSaveEnabled = false

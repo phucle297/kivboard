@@ -29,6 +29,7 @@ class KivBoardIme : InputMethodService() {
     private var lastSpaceAt = 0L
     private var spaceCaret = -1
     private var keyboard: KeyboardView? = null
+    private var resizeBar: ResizeBar? = null
     private var emojis: EmojiBar? = null
     private val voice = Dictation(this, { keyboard?.showListening(it) }, ::notifyUser)
 
@@ -53,6 +54,7 @@ class KivBoardIme : InputMethodService() {
     }
 
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
+        endResize()
         emojis?.close()
         voice.cancel()
         super.onStartInput(attribute, restarting)
@@ -84,6 +86,7 @@ class KivBoardIme : InputMethodService() {
 
     override fun onFinishInputView(finishingInput: Boolean) {
         lastSpaceAt = 0L
+        endResize()
         keyboard?.cancelKeyHolds()
         emojis?.close()
         voice.cancel()
@@ -131,10 +134,11 @@ class KivBoardIme : InputMethodService() {
     private fun savedLetterRows() = parseLetterRows(preferences.getString(LETTER_LAYOUT, null)) ?: qwertyRows
 
     private fun createKeyboard(rows: List<String>): View {
+        endResize()
         emojis?.close()
         voice.cancel()
         val palette = currentTheme()
-        val top = TypingBar(this, palette, ::acceptWord, { type(EMOJI) }, ::openSettings)
+        val top = TypingBar(this, palette, ::acceptWord, { type(EMOJI) }, ::beginResize, ::openSettings)
         typingBar = top
         top.showLanguage(telex, canCompose)
         updateWords(top)
@@ -153,12 +157,36 @@ class KivBoardIme : InputMethodService() {
         keys.showListening(false)
         keys.showLanguage(telex)
         keys.resetTouch(canLearn, canCompose)
+        val resize = ResizeBar(this, palette, keys) { percent ->
+            endResize()
+            preferences.edit().putInt(KEYBOARD_HEIGHT, percent).apply()
+            keys.heightPercent = percent
+        }
+        resizeBar = resize
         return android.widget.LinearLayout(this).apply {
             orientation = android.widget.LinearLayout.VERTICAL
-            addView(top, -1, (48 * resources.displayMetrics.density).roundToInt())
+            val barHeight = (48 * resources.displayMetrics.density).roundToInt()
+            addView(top, -1, barHeight)
+            addView(resize, -1, barHeight)
             addView(bar, -1, -2)
             addView(keys, -1, -2)
         }
+    }
+
+    private fun beginResize() {
+        voice.cancel()
+        lastSpaceAt = 0L
+        keyboard?.resizing = true
+        resizeBar?.begin()
+        typingBar?.visibility = View.GONE
+    }
+
+    private fun endResize() {
+        val resize = resizeBar ?: return
+        if (resize.visibility != View.VISIBLE) return
+        resize.end()
+        keyboard?.resizing = false
+        typingBar?.visibility = View.VISIBLE
     }
 
     private fun updateWords(bar: TypingBar) {

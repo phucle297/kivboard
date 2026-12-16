@@ -16,6 +16,7 @@ internal class TypingBar(
     private val palette: KeyboardTheme,
     accept: (String) -> Unit,
     showEmoji: () -> Unit,
+    resize: () -> Unit,
     openSettings: () -> Unit,
 ) : LinearLayout(context) {
     private val toggle = button("+", 24f, true)
@@ -43,6 +44,7 @@ internal class TypingBar(
         words.addSlot(typed)
         words.addSlot(correction)
         tools.addSlot(emoji)
+        tools.addSlot(button("Resize", 13f, true).apply { setOnClickListener { resize() } })
         tools.addSlot(button("Settings", 13f, true).apply { setOnClickListener { openSettings() } })
         toggle.setOnClickListener { expand(tools.visibility != VISIBLE) }
         correction.visibility = GONE

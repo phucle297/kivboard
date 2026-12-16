@@ -99,6 +99,13 @@ internal class KeyboardView(
             field = value
             requestLayout()
         }
+    var resizing = false
+        set(value) {
+            field = value
+            if (value) cancelKeyHolds()
+            importantForAccessibility = if (value) IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+                else IMPORTANT_FOR_ACCESSIBILITY_AUTO
+        }
     private var adapt = false
     private var bias = 0f
     private val visits = StringBuilder()
@@ -468,6 +475,7 @@ internal class KeyboardView(
     }
 
     override fun onInterceptTouchEvent(event: MotionEvent): Boolean {
+        if (resizing) return true
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 visits.clear()
@@ -483,6 +491,7 @@ internal class KeyboardView(
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (resizing) return true
         when (event.actionMasked) {
             MotionEvent.ACTION_MOVE -> if (visits.isNotEmpty()) recordMove(event)
             MotionEvent.ACTION_UP -> {
