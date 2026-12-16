@@ -6,7 +6,7 @@ KivBoard ưu tiên nhập tiếng Việt và tập trung phát hành Android tr�
 
 **Kiểm tra M15–M20 tại `541877a` (15/12/2026).** Build APK debug, Android Lint, 5 unit test Android và bộ test Rust đều qua. Đã thử trong ứng dụng soạn thảo riêng trên giả lập Android 15 x86_64 (440 × 900, KVM và SwiftShader), không gặp lại lỗi SurfaceControl khi mở bảng emoji từng thấy trên Android 9 tại `ae8051e2`. Android 9 không có nhận dạng giọng nói trên thiết bị.
 
-**Việc tiếp theo: M27.** Chạy ca gõ và sửa tiếng Việt, tiếng Anh trong hai ứng dụng trên máy ARM64 thật, rồi chuyển sang ô mật khẩu thử. M21 vẫn cần ngân sách độ trễ và bộ nhớ từ M25 trước khi chọn mô hình.
+**Việc tiếp theo: M24.** Kiểm tra quy tắc loại dữ liệu KivBoard khi chuyển giữa hai máy thật. Sau M24, đo độ trễ và bộ nhớ ở M25 trước khi quay lại M21. Google Play là kênh phát hành đã chọn cho M29, sau khi các mốc trước hoàn tất.
 
 ID giữ nguyên để tham chiếu. M01 có thể làm song song với M00 vì chỉ dựng các điểm vào build; các milestone trong từng giai đoạn không nhất thiết chạy theo số thứ tự. Chỉ đánh dấu hoàn thành khi có kết quả kiểm chứng phù hợp.
 

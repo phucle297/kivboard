@@ -6,7 +6,7 @@ KivBoard prioritizes Vietnamese input and focuses on shipping Android first. The
 
 **M15–M20 checks at `541877a` (15 Dec 2026).** The debug APK build, Android Lint, all five Android unit tests, and the Rust suite passed. A separate editor app on the Android 15 x86_64 emulator (440 × 900, KVM and SwiftShader) did not reproduce the SurfaceControl timeout seen when opening the emoji panel on Android 9 at `ae8051e2`. On-device speech recognition was unavailable on Android 9.
 
-**Next: M27.** Type and edit Vietnamese and English in two apps on a physical ARM64 device, then switch to a dummy password field. M21 still needs the latency and memory budgets from M25 before model selection.
+**Next: M24.** Verify that KivBoard data is excluded when transferring between two physical devices. After M24, measure latency and memory in M25 before returning to M21. Google Play is the chosen M29 release channel once the earlier milestones are complete.
 
 Milestone IDs stay stable for reference. M01 can run alongside M00 because it only sets up build entry points. Milestones within a phase do not have to run in numerical order. Mark a milestone complete only when its checks have run.
 
