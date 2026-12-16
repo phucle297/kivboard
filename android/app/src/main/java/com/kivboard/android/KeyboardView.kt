@@ -13,6 +13,7 @@ import android.graphics.drawable.RippleDrawable
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -131,6 +132,8 @@ internal class KeyboardView(
         style = Paint.Style.STROKE
         strokeWidth = dp(2).toFloat()
     }
+    private val labelPaint = Paint()
+    private val labelMetrics = Paint.FontMetrics()
     private var adapt = false
     private var bias = 0f
     private val visits = StringBuilder()
@@ -162,10 +165,6 @@ internal class KeyboardView(
                 text = key.label
                 contentDescription = key.description
                 isAllCaps = false
-                textSize = when (key.code) {
-                    ' '.code, symbolsCode -> 15f
-                    else -> 22f
-                }
                 typeface = Typeface.DEFAULT
                 stateListAnimator = null
                 setTextColor(palette.ink)
@@ -262,10 +261,10 @@ internal class KeyboardView(
         }
         mode.text = if (symbols) "ABC" else "123"
         mode.contentDescription = if (symbols) "Letters" else "Numbers and symbols"
-        shift.textSize = if (symbols) 13f else 22f
         shift.text = if (symbols) (if (symbolPage == 0) "#+=" else "123") else if (shifted) "⬆" else "⇧"
         shift.contentDescription = if (symbols) (if (symbolPage == 0) "More symbols" else "Numbers")
             else if (shifted) "Shift on" else "Shift"
+        requestLayout()
     }
 
     fun showAutoShift(active: Boolean) {
@@ -578,7 +577,27 @@ internal class KeyboardView(
             val offset = keyCells[i] * 4
             val w = if (cells == null) 0 else cells[offset + 2] - cells[offset]
             val h = if (cells == null) 0 else cells[offset + 3] - cells[offset + 1]
-            getChildAt(i).measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY),
+            val key = getChildAt(i) as Button
+            val nominalSp = when (keys[i].code) {
+                ' '.code, symbolsCode -> 15f
+                shiftCode -> if (symbols) 13f else 22f
+                else -> 22f
+            }
+            // Measured key cells include the background insets; fit labels inside the keycap.
+            val capHeight = (h - dp(5) * 2).coerceAtLeast(0)
+            val capWidth = (w - dp(3) * 2).coerceAtLeast(0)
+            val metrics = resources.displayMetrics
+            labelPaint.set(key.paint)
+            labelPaint.textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, nominalSp, metrics) *
+                capHeight / dp(44).coerceAtLeast(1)
+            labelPaint.getFontMetrics(labelMetrics)
+            val labelHeight = labelMetrics.bottom - labelMetrics.top
+            val labelWidth = labelPaint.measureText(key.text, 0, key.text.length)
+            val scale = minOf(1f, (capHeight - dp(2)).coerceAtLeast(0) / labelHeight.coerceAtLeast(1f),
+                (capWidth - dp(2)).coerceAtLeast(0) / labelWidth.coerceAtLeast(1f))
+            val sizePx = labelPaint.textSize * scale
+            if (key.textSize != sizePx) key.setTextSize(TypedValue.COMPLEX_UNIT_PX, sizePx)
+            key.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY),
                 MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY))
         }
         setMeasuredDimension(width, height)

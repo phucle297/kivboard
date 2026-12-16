@@ -131,7 +131,7 @@ class KivBoardIme : InputMethodService() {
         if (keyboard?.letterRows != rows || keyboard?.palette != currentTheme() || keyboard?.split != splitLandscape()) {
             setInputView(createKeyboard(rows))
         }
-        keyboard?.heightPercent = preferences.getInt(KEYBOARD_HEIGHT, DEFAULT_KEYBOARD_HEIGHT)
+        keyboard?.heightPercent = savedHeight()
         updateAutoShift()
     }
 
@@ -145,8 +145,14 @@ class KivBoardIme : InputMethodService() {
 
     private fun savedLetterRows() = parseLetterRows(preferences.getString(LETTER_LAYOUT, null)) ?: qwertyRows
 
-    private fun splitLandscape() = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE &&
-        preferences.getBoolean(SPLIT_LANDSCAPE, false)
+    private fun isLandscape() = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+
+    private fun splitLandscape() = isLandscape() && preferences.getBoolean(SPLIT_LANDSCAPE, false)
+
+    private fun heightPreference() = if (isLandscape()) "${KEYBOARD_HEIGHT}_landscape" else "${KEYBOARD_HEIGHT}_portrait"
+
+    private fun savedHeight() = preferences.getInt(heightPreference(),
+        preferences.getInt(KEYBOARD_HEIGHT, DEFAULT_KEYBOARD_HEIGHT))
 
     private fun createKeyboard(rows: List<String>): View {
         endResize()
@@ -168,13 +174,13 @@ class KivBoardIme : InputMethodService() {
         val keys = KeyboardView(this, palette, rows, splitLandscape(), ::type, ::openSettings, ::glideEnabled, ::typeGlide,
             ::cursorEnabled, ::moveCursor, ::deleteRepeatedly) { canCompose && preferences.getBoolean("key_preview", false) }
         keyboard = keys
-        keys.heightPercent = preferences.getInt(KEYBOARD_HEIGHT, DEFAULT_KEYBOARD_HEIGHT)
+        keys.heightPercent = savedHeight()
         keys.showListening(false)
         keys.showLanguage(telex, vietnameseReady)
         keys.resetTouch(canLearn, canCompose)
         val resize = ResizeBar(this, palette, keys) { percent ->
             endResize()
-            preferences.edit().putInt(KEYBOARD_HEIGHT, percent).apply()
+            preferences.edit().putInt(heightPreference(), percent).apply()
             keys.heightPercent = percent
         }
         resizeBar = resize

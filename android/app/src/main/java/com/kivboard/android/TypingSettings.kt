@@ -318,7 +318,7 @@ class TypingSettings : Activity() {
 
     private fun addSizeControl(panel: LinearLayout) = with(panel) {
         addView(TextView(context).apply {
-            text = "Open KivBoard, tap + → Resize, then drag the top handle. Tap OK to save."
+            text = "Open KivBoard, tap + → Resize, then drag the top handle. Tap OK to save for the current orientation."
         })
         addView(preferenceSwitch("Split keyboard in landscape", SPLIT_LANDSCAPE))
         addView(EditText(context).apply {
