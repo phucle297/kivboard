@@ -321,6 +321,27 @@ class TypingSettings : Activity() {
             text = "Open KivBoard, tap + → Resize, then drag the top handle. Tap OK to save for the current orientation."
         })
         addView(preferenceSwitch("Split keyboard in landscape", SPLIT_LANDSCAPE))
+        val keycapSlider = android.widget.SeekBar(context).apply {
+            id = View.generateViewId()
+            max = MAX_KEYCAP_SIZE
+            progress = preferences.getInt(KEYCAP_SIZE, 0)
+            progressTintList = ColorStateList.valueOf(accent)
+            thumbTintList = ColorStateList.valueOf(accent)
+            minimumHeight = dp(48)
+            setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(bar: android.widget.SeekBar, progress: Int, fromUser: Boolean) {
+                    if (fromUser) preferences.edit().putInt(KEYCAP_SIZE, progress).apply()
+                }
+                override fun onStartTrackingTouch(bar: android.widget.SeekBar) = Unit
+                override fun onStopTrackingTouch(bar: android.widget.SeekBar) = Unit
+            })
+        }
+        addView(TextView(context).apply {
+            text = "Key size · Slide right for smaller gaps"
+            labelFor = keycapSlider.id
+            setTextColor(ink)
+        })
+        addView(keycapSlider)
         addView(EditText(context).apply {
             hint = "Tap to open the keyboard"
             setSingleLine(true)

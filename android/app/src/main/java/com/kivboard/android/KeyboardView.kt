@@ -7,6 +7,7 @@ import android.content.res.Configuration
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Typeface
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.RippleDrawable
@@ -33,6 +34,8 @@ internal const val SPLIT_LANDSCAPE = "split_landscape"
 internal const val MIN_KEYBOARD_HEIGHT = 80
 internal const val MAX_KEYBOARD_HEIGHT = 125
 internal const val DEFAULT_KEYBOARD_HEIGHT = 100
+internal const val KEYCAP_SIZE = "keycap_size"
+internal const val MAX_KEYCAP_SIZE = 4
 
 internal fun keyboardRowHeight(screenHeightDp: Int, percent: Int, landscape: Boolean = false): Int {
     val normal = if (landscape) (screenHeightDp / 12).coerceIn(28, 42) else (screenHeightDp / 8).coerceIn(35, 54)
@@ -119,6 +122,19 @@ internal class KeyboardView(
             field = value
             requestLayout()
         }
+    var keycapSize = 0
+        set(value) {
+            val size = value.coerceIn(0, MAX_KEYCAP_SIZE)
+            if (field == size) return
+            field = size
+            for (i in 0 until childCount) {
+                val key = getChildAt(i)
+                key.background = insetKeycap((key.background as InsetDrawable).drawable!!)
+            }
+            requestLayout()
+        }
+    private val capInsetX get() = dp(3 - keycapSize / 2)
+    private val capInsetY get() = dp(5 - keycapSize)
     var resizing = false
         set(value) {
             field = value
@@ -154,8 +170,20 @@ internal class KeyboardView(
         for ((index, key) in keys.withIndex()) {
             val letterIndex = letters.indexOf(index)
             addView(object : Button(context) {
+                private val emojiIcon = if (key.code == EMOJI) context.getDrawable(R.drawable.key_emoji)
+                    ?.mutate()?.apply { setTint(palette.ink) } else null
+
                 override fun onDraw(canvas: Canvas) {
-                    if (!trackpad) super.onDraw(canvas)
+                    if (trackpad) return
+                    super.onDraw(canvas)
+                    emojiIcon?.let { icon ->
+                        val cap = minOf(width - capInsetX * 2, height - capInsetY * 2)
+                        val size = (cap * 0.6f).roundToInt().coerceIn(0, icon.intrinsicWidth)
+                        val x = (width - size) / 2
+                        val y = (height - size) / 2
+                        icon.setBounds(x, y, x + size, y + size)
+                        icon.draw(canvas)
+                    }
                 }
 
                 override fun onDrawForeground(canvas: Canvas) {
@@ -172,7 +200,6 @@ internal class KeyboardView(
                 minimumWidth = 0
                 setPadding(0, 0, 0, 0)
                 val icon = when (key.code) {
-                    EMOJI -> R.drawable.key_emoji
                     LANGUAGE -> R.drawable.key_globe
                     VOICE -> R.drawable.key_mic
                     else -> 0
@@ -189,7 +216,7 @@ internal class KeyboardView(
                     })
                 }
                 backgroundTintList = null
-                background = InsetDrawable(RippleDrawable(ColorStateList.valueOf(palette.ripple), cap, null), dp(3), dp(5), dp(3), dp(5))
+                background = insetKeycap(RippleDrawable(ColorStateList.valueOf(palette.ripple), cap, null))
                 var touchX = Float.NaN
                 var touchY = Float.NaN
                 if (letterIndex >= 0) setOnTouchListener { _, event ->
@@ -584,8 +611,8 @@ internal class KeyboardView(
                 else -> 22f
             }
             // Measured key cells include the background insets; fit labels inside the keycap.
-            val capHeight = (h - dp(5) * 2).coerceAtLeast(0)
-            val capWidth = (w - dp(3) * 2).coerceAtLeast(0)
+            val capHeight = (h - capInsetY * 2).coerceAtLeast(0)
+            val capWidth = (w - capInsetX * 2).coerceAtLeast(0)
             val metrics = resources.displayMetrics
             labelPaint.set(key.paint)
             labelPaint.textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, nominalSp, metrics) *
@@ -619,6 +646,9 @@ internal class KeyboardView(
         if (resizing) canvas.drawRect(paddingLeft.toFloat(), 1f,
             (width - paddingRight).toFloat(), (height - paddingBottom).toFloat(), resizeOutline)
     }
+
+    private fun insetKeycap(cap: Drawable) =
+        InsetDrawable(cap, capInsetX, capInsetY, capInsetX, capInsetY)
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).roundToInt()
 }

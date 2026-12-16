@@ -25,6 +25,9 @@ class KivBoardIme : InputMethodService() {
     private var canCompose = false
     private var canLearn = false
     private val preferences by lazy { getSharedPreferences("typing", MODE_PRIVATE) }
+    private val keycapListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == KEYCAP_SIZE || key == null) keyboard?.keycapSize = preferences.getInt(KEYCAP_SIZE, 0)
+    }
     private var telex = false
     private var vietnameseReady = false
     private var lastSpaceAt = 0L
@@ -39,6 +42,7 @@ class KivBoardIme : InputMethodService() {
     }
 
     override fun onDestroy() {
+        preferences.unregisterOnSharedPreferenceChangeListener(keycapListener)
         emojis?.close()
         voice.cancel()
         super.onDestroy()
@@ -52,6 +56,7 @@ class KivBoardIme : InputMethodService() {
     override fun onCreate() {
         super.onCreate()
         System.loadLibrary("kivboard_android")
+        preferences.registerOnSharedPreferenceChangeListener(keycapListener)
         refreshLanguage()
     }
 
@@ -175,6 +180,7 @@ class KivBoardIme : InputMethodService() {
             ::cursorEnabled, ::moveCursor, ::deleteRepeatedly) { canCompose && preferences.getBoolean("key_preview", false) }
         keyboard = keys
         keys.heightPercent = savedHeight()
+        keys.keycapSize = preferences.getInt(KEYCAP_SIZE, 0)
         keys.showListening(false)
         keys.showLanguage(telex, vietnameseReady)
         keys.resetTouch(canLearn, canCompose)
