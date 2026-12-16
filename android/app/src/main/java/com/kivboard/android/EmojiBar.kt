@@ -17,6 +17,11 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import kotlin.math.roundToInt
 
+private val categoryIcons = mapOf(
+    "Faces" to "😀", "People" to "👋", "Nature" to "🐻", "Food" to "🍎", "Travel" to "🚗",
+    "Activity" to "⚽", "Objects" to "💡", "Symbols" to "❤️", "Flags" to "🏁", "Recent" to "🕒",
+)
+
 internal class EmojiBar(
     context: Context,
     private val prefs: SharedPreferences,
@@ -46,6 +51,7 @@ internal class EmojiBar(
     private val tabs = LinearLayout(context)
     private val categoryStrip = HorizontalScrollView(context).apply {
         isHorizontalScrollBarEnabled = false
+        isFillViewport = true
         addView(tabs)
     }
     private val header = TextView(context).apply {
@@ -115,10 +121,14 @@ internal class EmojiBar(
         grid.setOnItemClickListener { _, _, position, _ ->
             val glyph = matches[position].glyph
             if (visibility == View.VISIBLE && insert(glyph)) {
-                if (allowHistory && prefs.getBoolean(SAVE_RECENTS, false)) {
+                val save = allowHistory && prefs.getBoolean(SAVE_RECENTS, false)
+                if (save) {
                     prefs.edit().putString(RECENTS, rememberEmoji(recent(), glyph, true).joinToString(" ")).apply()
                 }
-                close()
+                if (tones != null || (save && group == "Recent" && !searching)) {
+                    tones = null
+                    render()
+                }
             }
         }
         grid.setOnItemLongClickListener { _, _, position, _ ->
@@ -171,15 +181,15 @@ internal class EmojiBar(
         val save = allowHistory && prefs.getBoolean(SAVE_RECENTS, false)
         categoryStrip.visibility = if (searching || tones != null) GONE else VISIBLE
         if (tabs.childCount == 0) for (label in catalog.groups) tabs.addView(button().apply {
-            isAllCaps = false
-            text = label
-            minWidth = dp(62)
-            minimumWidth = dp(62)
-            setPadding(dp(8), 0, dp(8), 0)
+            text = categoryIcons.getValue(label)
+            contentDescription = label
+            textSize = 17f
+            minWidth = 0
+            minimumWidth = 0
             setOnClickListener { group = label; render() }
-        }, -2, dp(44))
+        }, LayoutParams(dp(32), dp(44), 1f))
         for (index in 0 until tabs.childCount) (tabs.getChildAt(index) as Button).apply {
-            isSelected = text == group
+            isSelected = contentDescription == group
             alpha = if (isSelected) 1f else 0.7f
         }
         matches = (tones ?: catalog.search(query, group, if (save) recent() else emptyList())).filter(::hasGlyph)
