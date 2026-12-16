@@ -177,14 +177,21 @@ class KivBoardIme : InputMethodService() {
 
     private fun cursorEnabled() = canLearn && isInputViewShown && emojis?.visibility != View.VISIBLE
 
-    private fun moveCursor(steps: Int) {
-        if (!cursorEnabled()) return
-        val connection = currentInputConnection ?: return
-        voice.cancel()
-        // Let the editor handle visual direction and whole-character boundaries without reading its text.
-        if (!commitComposition(connection)) return
-        val key = if (steps < 0) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT
-        repeat(abs(steps)) { sendDownUpKeyEvents(key) }
+    private fun moveCursor(steps: Int, fromAccessibility: Boolean): Boolean {
+        if (!cursorEnabled()) return false
+        val connection = currentInputConnection ?: return false
+        val move = Runnable {
+            if (!cursorEnabled() || currentInputConnection !== connection) return@Runnable
+            voice.cancel()
+            // Let the editor handle visual direction and whole-character boundaries without reading its text.
+            if (!commitComposition(connection)) return@Runnable
+            val key = if (steps < 0) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT
+            repeat(abs(steps)) { sendDownUpKeyEvents(key) }
+        }
+        // TalkBack invokes the action as its menu closes, before the editor regains window focus.
+        if (fromAccessibility) return keyboard?.postDelayed(move, 150L) == true
+        move.run()
+        return true
     }
 
     private fun typeGlide(visits: String) {

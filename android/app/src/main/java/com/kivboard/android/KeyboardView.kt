@@ -28,7 +28,7 @@ internal class KeyboardView(
     private val glideEnabled: () -> Boolean,
     private val onGlide: (String) -> Unit,
     private val cursorEnabled: () -> Boolean,
-    private val moveCursor: (Int) -> Unit,
+    private val moveCursor: (steps: Int, fromAccessibility: Boolean) -> Boolean,
 ) : ViewGroup(context) {
     private data class Key(val label: String, val code: Int, val weight: Int = 2, val description: String? = null)
 
@@ -211,9 +211,8 @@ internal class KeyboardView(
             }
 
             override fun performAccessibilityAction(host: View, action: Int, args: Bundle?): Boolean {
-                if (cursorEnabled() && (action == left.id || action == right.id)) {
-                    moveCursor(if (action == left.id) -1 else 1)
-                    return true
+                if (action == left.id || action == right.id) {
+                    return moveCursor(if (action == left.id) -1 else 1, true)
                 }
                 return super.performAccessibilityAction(host, action, args)
             }
@@ -241,7 +240,7 @@ internal class KeyboardView(
                             dragging = true
                         }
                         anchor += steps * step
-                        moveCursor(steps)
+                        moveCursor(steps, false)
                     }
                 }
                 MotionEvent.ACTION_POINTER_DOWN -> anchor = Float.NaN
