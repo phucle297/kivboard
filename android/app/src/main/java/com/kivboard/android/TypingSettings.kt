@@ -1,6 +1,7 @@
 package com.kivboard.android
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.res.ColorStateList
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -9,6 +10,7 @@ import android.os.Bundle
 import android.speech.ModelDownloadListener
 import android.speech.SpeechRecognizer
 import android.text.InputType
+import android.view.Gravity
 import android.view.View
 import android.view.WindowInsets
 import android.widget.Button
@@ -27,33 +29,40 @@ import com.google.android.play.core.splitinstall.model.SplitInstallSessionStatus
 class TypingSettings : Activity() {
     private val preferences by lazy { getSharedPreferences("typing", MODE_PRIVATE) }
     private val delivery by lazy { SplitInstallManagerFactory.create(applicationContext) }
-    private val languageSwitches = mutableMapOf<KeyboardLanguage, Switch>()
+    private lateinit var languageList: LinearLayout
+    private lateinit var editLanguages: Button
+    private lateinit var addLanguage: Button
+    private var editingLanguages = false
+    private var downloadingVietnamese = false
     private var vietnameseAvailable = false
     private lateinit var packStatus: TextView
-    private lateinit var download: Button
     private var confirmingSession = 0
     private val packListener = SplitInstallStateUpdatedListener { state ->
         if (VIETNAMESE_PACK !in state.moduleNames()) return@SplitInstallStateUpdatedListener
         when (state.status()) {
             SplitInstallSessionStatus.INSTALLED -> {
-                val enabled = preferences.enabledLanguages(false).map { it.tag }.toSet()
-                preferences.edit().putStringSet(ENABLED_LANGUAGES, enabled + KeyboardLanguage.VI.tag)
-                    .putString(ACTIVE_LANGUAGE, KeyboardLanguage.VI.tag).apply()
-                renderLanguages()
+                downloadingVietnamese = false
+                updateLanguage(KeyboardLanguage.VI, add = true, activate = true)
             }
             SplitInstallSessionStatus.FAILED -> showPackError(state.errorCode())
-            SplitInstallSessionStatus.CANCELED -> renderLanguages("Download canceled.")
+            SplitInstallSessionStatus.CANCELED -> {
+                downloadingVietnamese = false
+                renderLanguages("Download canceled.")
+            }
             SplitInstallSessionStatus.REQUIRES_USER_CONFIRMATION -> {
+                downloadingVietnamese = true
+                renderLanguages("Waiting for Google Play confirmation…")
                 if (confirmingSession != state.sessionId()) {
                     confirmingSession = state.sessionId()
                     if (!delivery.startConfirmationDialogForResult(state, this, 17)) {
+                        downloadingVietnamese = false
                         renderLanguages("Google Play couldn't open the download confirmation.")
                     }
                 }
             }
             else -> {
-                packStatus.text = "Downloading Vietnamese from Google Play…"
-                download.isEnabled = false
+                downloadingVietnamese = true
+                renderLanguages("Downloading Vietnamese from Google Play…")
             }
         }
     }
@@ -92,43 +101,7 @@ class TypingSettings : Activity() {
                 })
             })
             section("Keyboard size") { addSizeControl(this) }
-            section("Languages") {
-                addView(TextView(context).apply {
-                    text = "Add or remove keyboards below. Tap the globe to switch. For accented letters, open 123 and use #+=, then àé."
-                })
-                for (language in KeyboardLanguage.entries) {
-                    val choice = Switch(context).apply {
-                        text = language.title
-                        minHeight = dp(50)
-                        setTextColor(ink)
-                        setOnClickListener {
-                            val before = preferences.enabledLanguages(vietnameseAvailable)
-                            val active = preferences.activeLanguage(before)
-                            val enabled = before.map { it.tag }.toSet().let {
-                                if (isChecked) it + language.tag else it - language.tag
-                            }
-                            val next = availableLanguages(enabled, vietnameseAvailable)
-                            preferences.edit().putStringSet(ENABLED_LANGUAGES, enabled)
-                                .putString(ACTIVE_LANGUAGE, (active.takeIf { it in next } ?: next.first()).tag).apply()
-                            renderLanguages()
-                        }
-                    }
-                    languageSwitches[language] = choice
-                    addView(choice)
-                }
-                packStatus = TextView(context).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
-                addView(packStatus)
-                download = Button(context).apply {
-                    text = "Download Vietnamese"
-                    setOnClickListener {
-                        isEnabled = false
-                        packStatus.text = "Requesting Vietnamese from Google Play…"
-                        delivery.startInstall(SplitInstallRequest.newBuilder().addModule(VIETNAMESE_PACK).build())
-                            .addOnFailureListener(this@TypingSettings) { showPackError((it as? SplitInstallException)?.errorCode) }
-                    }
-                }
-                addView(download)
-            }
+            addLanguageSettings(this)
             section("Typing") {
             addView(preferenceSwitch("Autocorrect", "correction"))
             addView(TextView(context).apply { text = "Correct English and Vietnamese dictionary words when you press Space or Enter. Off by default." })
@@ -277,18 +250,97 @@ class TypingSettings : Activity() {
     private fun renderLanguages(message: String? = null) {
         vietnameseAvailable = vietnameseCorpus() != null
         val enabled = preferences.enabledLanguages(vietnameseAvailable)
-        for ((language, choice) in languageSwitches) {
-            choice.isChecked = language in enabled
-            choice.isEnabled = (language != KeyboardLanguage.VI || vietnameseAvailable) &&
-                (!choice.isChecked || enabled.size > 1)
+        editLanguages.text = if (editingLanguages) "Done" else "Edit"
+        editLanguages.isEnabled = editingLanguages || enabled.size > 1
+        languageList.removeAllViews()
+        for (language in enabled) {
+            languageList.addView(View(this).apply { setBackgroundColor(canvasColor) }, -1, dp(1))
+            languageList.addView(LinearLayout(this).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                addView(TextView(context).apply {
+                    text = language.title
+                    textSize = 16f
+                    setTextColor(ink)
+                    gravity = Gravity.CENTER_VERTICAL
+                    minHeight = dp(48)
+                }, LinearLayout.LayoutParams(0, -2, 1f))
+                if (editingLanguages && enabled.size > 1) addView(languageAction("Remove").apply {
+                    setTextColor(0xFF9C302A.toInt())
+                    contentDescription = "Remove ${language.title}"
+                    setOnClickListener { updateLanguage(language, add = false) }
+                })
+            })
         }
-        download.visibility = if (vietnameseAvailable) View.GONE else View.VISIBLE
-        if (message != null || vietnameseAvailable) download.isEnabled = true
-        packStatus.text = message ?: if (vietnameseAvailable) "Keep at least one keyboard enabled."
-            else "Download Vietnamese once from Google Play to use Telex offline."
+        addLanguage.visibility = if (editingLanguages) View.GONE else View.VISIBLE
+        addLanguage.isEnabled = addableLanguages().isNotEmpty()
+        packStatus.text = message ?: if (downloadingVietnamese) "Downloading Vietnamese from Google Play…" else
+            if (editingLanguages && enabled.size == 1) "Keep at least one keyboard." else "Tap the globe to switch keyboards."
+    }
+
+    private fun addLanguageSettings(panel: LinearLayout) = with(panel) {
+        editLanguages = languageAction("Edit").apply {
+            setOnClickListener {
+                editingLanguages = !editingLanguages
+                renderLanguages()
+            }
+        }
+        section("Keyboards", editLanguages) {
+            languageList = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+            addView(languageList)
+            addLanguage = languageAction("Add New Keyboard").apply {
+                gravity = Gravity.START or Gravity.CENTER_VERTICAL
+                setOnClickListener { chooseLanguage() }
+            }
+            addView(addLanguage, -1, -2)
+            packStatus = TextView(context).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
+            addView(packStatus)
+        }
+    }
+
+    private fun languageAction(label: String) = Button(this, null, android.R.attr.borderlessButtonStyle).apply {
+        text = label
+        isAllCaps = false
+        setTextColor(ColorStateList(arrayOf(intArrayOf(android.R.attr.state_enabled), intArrayOf()),
+            intArrayOf(accent, 0xFF667672.toInt())))
+        minHeight = dp(48)
+    }
+
+    private fun addableLanguages(): List<KeyboardLanguage> {
+        val enabled = preferences.enabledLanguages(vietnameseAvailable)
+        return KeyboardLanguage.entries.filter {
+            it !in enabled && !(it == KeyboardLanguage.VI && downloadingVietnamese)
+        }
+    }
+
+    private fun chooseLanguage() {
+        val choices = addableLanguages()
+        AlertDialog.Builder(this).setTitle("Add New Keyboard").setItems(choices.map {
+            if (it == KeyboardLanguage.VI && !vietnameseAvailable) "${it.title} · Google Play" else it.title
+        }.toTypedArray()) { _, index ->
+            val language = choices[index]
+            if (language == KeyboardLanguage.VI && !vietnameseAvailable) {
+                downloadingVietnamese = true
+                renderLanguages("Requesting Vietnamese from Google Play…")
+                delivery.startInstall(SplitInstallRequest.newBuilder().addModule(VIETNAMESE_PACK).build())
+                    .addOnFailureListener(this) { showPackError((it as? SplitInstallException)?.errorCode) }
+            } else updateLanguage(language, add = true)
+        }.setNegativeButton(android.R.string.cancel, null).show()
+    }
+
+    private fun updateLanguage(language: KeyboardLanguage, add: Boolean, activate: Boolean = false) {
+        val before = preferences.enabledLanguages(vietnameseAvailable)
+        if (!add && before.size == 1) return
+        val active = preferences.activeLanguage(before)
+        val tags = before.map { it.tag }.toSet().let { if (add) it + language.tag else it - language.tag }
+        val next = availableLanguages(tags, vietnameseAvailable || activate)
+        preferences.edit().putStringSet(ENABLED_LANGUAGES, tags)
+            .putString(ACTIVE_LANGUAGE, (if (activate) language else active.takeIf { it in next } ?: next.first()).tag)
+            .apply()
+        renderLanguages()
     }
 
     private fun showPackError(code: Int?) {
+        downloadingVietnamese = false
         renderLanguages(when (code) {
             SplitInstallErrorCode.APP_NOT_OWNED, SplitInstallErrorCode.API_NOT_AVAILABLE,
             SplitInstallErrorCode.PLAY_STORE_NOT_FOUND, SplitInstallErrorCode.MODULE_UNAVAILABLE ->
@@ -310,17 +362,22 @@ class TypingSettings : Activity() {
         if (Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true
     }
 
-    private fun LinearLayout.section(title: String, content: LinearLayout.() -> Unit) {
+    private fun LinearLayout.section(title: String, action: View? = null, content: LinearLayout.() -> Unit) {
         val card = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             background = rounded(-1)
             setPadding(dp(16), dp(14), dp(16), dp(14))
-            addView(TextView(context).apply {
+            val heading = TextView(context).apply {
                 text = title
                 textSize = 19f
                 setTypeface(typeface, Typeface.BOLD)
                 setTextColor(ink)
                 setAccessibilityHeadingCompat()
+            }
+            if (action == null) addView(heading) else addView(LinearLayout(context).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                addView(heading, LinearLayout.LayoutParams(0, -2, 1f))
+                addView(action)
             })
             content()
         }
