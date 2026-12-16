@@ -51,8 +51,8 @@ internal class TypingBar(
         expand(false)
     }
 
-    fun showLanguage(telex: Boolean, allowEmoji: Boolean) {
-        language.text = if (telex) "Tiếng Việt" else "English"
+    fun showLanguage(inputLanguage: KeyboardLanguage, allowEmoji: Boolean) {
+        language.text = inputLanguage.title
         emoji.visibility = if (allowEmoji) VISIBLE else GONE
     }
 

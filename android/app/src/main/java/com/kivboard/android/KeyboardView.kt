@@ -49,6 +49,7 @@ internal class KeyboardView(
     val palette: KeyboardTheme,
     val letterRows: List<String>,
     val split: Boolean,
+    val inputLanguage: KeyboardLanguage,
     onKey: (Int) -> Unit,
     openSettings: () -> Unit,
     private val glideEnabled: () -> Boolean,
@@ -65,7 +66,13 @@ internal class KeyboardView(
     private val symbolKeys = listOf(
         "1234567890" + "-/:;()&@\"" + "?!'#+=*",
         "[]{}#%^*+=" + "_\\|~<>€£¥" + "•©®™§°…",
-    )
+    ) + if (inputLanguage.accents.isEmpty()) emptyList() else
+        listOf(inputLanguage.accents, inputLanguage.accents.map { if (it == 'ß') 'ẞ' else it.uppercaseChar() }.joinToString("")).map { accents ->
+            (accents + "1234567890!?@+-/*=()[]").take(26)
+        }
+    private val symbolPageLabels = listOf("123", "#+=", "àé", "ÀÉ")
+    private val symbolPageDescriptions = listOf("Numbers", "More symbols", "Accented letters", "Capital accented letters")
+    private val nextSymbolPage get() = (symbolPage + 1) % symbolKeys.size
     private var symbolPage = 0
     private var preview: PopupWindow? = null
     private var trackpad = false
@@ -239,7 +246,7 @@ internal class KeyboardView(
                         return@setOnClickListener
                     }
                     if (key.code == shiftCode) {
-                        if (symbols) symbolPage = 1 - symbolPage else manualShift = !shifted
+                        if (symbols) symbolPage = nextSymbolPage else manualShift = !shifted
                         updateKeys()
                         return@setOnClickListener
                     }
@@ -288,8 +295,8 @@ internal class KeyboardView(
         }
         mode.text = if (symbols) "ABC" else "123"
         mode.contentDescription = if (symbols) "Letters" else "Numbers and symbols"
-        shift.text = if (symbols) (if (symbolPage == 0) "#+=" else "123") else if (shifted) "⬆" else "⇧"
-        shift.contentDescription = if (symbols) (if (symbolPage == 0) "More symbols" else "Numbers")
+        shift.text = if (symbols) symbolPageLabels[nextSymbolPage] else if (shifted) "⬆" else "⇧"
+        shift.contentDescription = if (symbols) symbolPageDescriptions[nextSymbolPage]
             else if (shifted) "Shift on" else "Shift"
         requestLayout()
     }
@@ -474,8 +481,8 @@ internal class KeyboardView(
         dismissPreview()
         emoji.isEnabled = allowEmoji
         emoji.alpha = if (allowEmoji) 1f else 0.4f
-        microphone.isEnabled = adapt
-        microphone.alpha = if (adapt) 1f else 0.4f
+        microphone.isEnabled = adapt && inputLanguage.hasDictionary
+        microphone.alpha = if (microphone.isEnabled) 1f else 0.4f
         this.adapt = adapt
         bias = 0f
         visits.clear()
@@ -519,10 +526,10 @@ internal class KeyboardView(
         microphone.contentDescription = if (active) "Cancel dictation" else "Voice input"
     }
 
-    fun showLanguage(telex: Boolean, vietnameseReady: Boolean) {
-        space.text = if (telex) "VI" else "EN"
-        val action = if (telex) "Vietnamese. Switch to English" else "English. Switch to Vietnamese"
-        language.contentDescription = if (vietnameseReady) "$action. Hold for settings" else "Open language settings"
+    fun showLanguage(next: KeyboardLanguage?) {
+        space.text = inputLanguage.tag.uppercase()
+        language.contentDescription = if (next != null) "Switch to ${next.title}. Hold for settings"
+            else "Open language settings"
     }
 
     override fun onInterceptTouchEvent(event: MotionEvent): Boolean {

@@ -6,7 +6,7 @@ KivBoard ưu tiên nhập tiếng Việt và tập trung phát hành Android tr�
 
 **Kiểm tra M15–M20 tại `541877a` (15/12/2026).** Build APK debug, Android Lint, 5 unit test Android và bộ test Rust đều qua. Đã thử trong ứng dụng soạn thảo riêng trên giả lập Android 15 x86_64 (440 × 900, KVM và SwiftShader), không gặp lại lỗi SurfaceControl khi mở bảng emoji từng thấy trên Android 9 tại `ae8051e2`. Android 9 không có nhận dạng giọng nói trên thiết bị.
 
-**Việc tiếp theo: kiểm tra chung M27–M28.** Dùng cùng APK Beta để xác nhận gõ và sửa Việt/Anh trong hai ứng dụng, rồi kiểm tra các thay đổi mới trên máy thật. Google Play là kênh phát hành đã chọn cho M29, sau khi các mốc trước hoàn tất.
+**Việc tiếp theo: kiểm tra chung M27–M28 trên PKU110.** Dùng APK Beta thử gõ và sửa Việt/Anh trong hai ứng dụng, đổi ngôn ngữ bằng 🌐, chèn nhiều emoji liên tiếp, chỉnh cỡ và khe phím, rồi xoay màn hình để kiểm tra bàn phím tách đôi. APK thử có sẵn Telex; gói phát hành vẫn tải Telex qua Google Play ở M29.
 
 ID giữ nguyên để tham chiếu. M01 có thể làm song song với M00 vì chỉ dựng các điểm vào build; các milestone trong từng giai đoạn không nhất thiết chạy theo số thứ tự. Chỉ đánh dấu hoàn thành khi có kết quả kiểm chứng phù hợp.
 
@@ -57,6 +57,7 @@ Tính năng thử nghiệm không chặn bản phát hành nếu nằm ngoài ph
   - [x] Giữ Space để di chuyển con trỏ: bàn phím ẩn nhãn phím khi vào chế độ bàn rê; hỗ trợ kéo ngang, kéo dọc và giữ sát mép để đi xa. Giả lập Android 15 đã kiểm tra kéo bốn hướng, đi về đầu dòng và chạm Space vẫn chèn một dấu cách. Người dùng xác nhận thao tác kéo con trỏ đã ổn trên PKU110 với APK thử `e79aa47`.
   - [x] Giữ phím xóa ⌫: giả lập Android 15 xác nhận xóa lặp và chuyển sang xóa theo từ trong ô thường. Trên PKU110, người dùng đã thử giữ ⌫ trong ô thường và xác nhận ô mật khẩu chỉ xóa từng ký tự, sau đó quay lại ô thường gõ Telex bình thường.
 - [ ] M28 — Android Beta: sau Alpha, chạy lại luồng chính trên nhiều máy thật khác phiên bản Android, thử từ điển và phản hồi người dùng, xử lý lỗi chặn phát hành. Chưa mời người dùng cài thử.
+  - [ ] Ngôn ngữ: cài đặt cho phép thêm hoặc bỏ bàn phím khỏi vòng chuyển của phím 🌐 và giữ ít nhất một bàn phím. Ngoài Anh và Telex, có Español (QWERTY), Français (AZERTY) và Deutsch (QWERTZ) với trang ký tự có dấu. Autocorrect vẫn chỉ hỗ trợ Anh và Việt. Cần xác nhận trên máy thật.
   - [ ] Emoji: APK Beta dùng dữ liệu offline Emojibase/Unicode CLDR với 3.963 mục, gồm 1.923 emoji gốc và 2.040 biến thể. Bảng chọn có chín nhóm, tìm kiếm Việt/Anh và nhấn giữ để chọn màu da. Dùng hình mặc định Android vì chưa xác minh quyền phân phối hình iPhone; chỉ hiện glyph máy hỗ trợ và chèn ký tự Unicode. Android 15 giả lập đã kiểm tra mở nhóm, tìm kiếm và chèn `👍🏽`; còn xác nhận trên máy thật.
 - [ ] M29 — Google Play: dùng AAB ký bằng upload key và để [Play App Signing](https://support.google.com/googleplay/android-developer/answer/7384423) ký APK phân phối. Kiểm tra cài mới từ Internal testing và nâng cấp từ một bản Play có `versionCode` thấp hơn. Hoàn tất M24–M28, hồ sơ cửa hàng, chính sách quyền riêng tư và biểu mẫu Data safety trước Production. Nếu tài khoản cá nhân tạo sau 13/11/2023, [Closed testing](https://support.google.com/googleplay/android-developer/answer/14151465) cần ít nhất 12 người tham gia liên tục 14 ngày trước khi xin quyền Production.
 

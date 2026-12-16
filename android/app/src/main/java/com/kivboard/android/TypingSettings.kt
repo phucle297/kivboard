@@ -15,8 +15,6 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import android.widget.RadioButton
-import android.widget.RadioGroup
 import android.widget.Switch
 import android.widget.TextView
 import com.google.android.play.core.splitinstall.SplitInstallException
@@ -29,8 +27,8 @@ import com.google.android.play.core.splitinstall.model.SplitInstallSessionStatus
 class TypingSettings : Activity() {
     private val preferences by lazy { getSharedPreferences("typing", MODE_PRIVATE) }
     private val delivery by lazy { SplitInstallManagerFactory.create(applicationContext) }
-    private lateinit var vietnameseButton: RadioButton
-    private lateinit var englishButton: RadioButton
+    private val languageSwitches = mutableMapOf<KeyboardLanguage, Switch>()
+    private var vietnameseAvailable = false
     private lateinit var packStatus: TextView
     private lateinit var download: Button
     private var confirmingSession = 0
@@ -38,7 +36,9 @@ class TypingSettings : Activity() {
         if (VIETNAMESE_PACK !in state.moduleNames()) return@SplitInstallStateUpdatedListener
         when (state.status()) {
             SplitInstallSessionStatus.INSTALLED -> {
-                preferences.edit().putBoolean(TYPING_LANGUAGE, true).apply()
+                val enabled = preferences.enabledLanguages(false).map { it.tag }.toSet()
+                preferences.edit().putStringSet(ENABLED_LANGUAGES, enabled + KeyboardLanguage.VI.tag)
+                    .putString(ACTIVE_LANGUAGE, KeyboardLanguage.VI.tag).apply()
                 renderLanguages()
             }
             SplitInstallSessionStatus.FAILED -> showPackError(state.errorCode())
@@ -93,21 +93,29 @@ class TypingSettings : Activity() {
             })
             section("Keyboard size") { addSizeControl(this) }
             section("Languages") {
-                addView(RadioGroup(context).apply {
-                    orientation = LinearLayout.VERTICAL
-                    for ((label, useTelex) in listOf("Tiếng Việt (Telex)" to true, "English" to false)) {
-                        val choice = RadioButton(context).apply {
-                            id = View.generateViewId()
-                            text = label
-                            minHeight = dp(48)
-                            setOnClickListener {
-                                preferences.edit().putBoolean(TYPING_LANGUAGE, useTelex).apply()
-                            }
-                        }
-                        if (useTelex) vietnameseButton = choice else englishButton = choice
-                        addView(choice)
-                    }
+                addView(TextView(context).apply {
+                    text = "Add or remove keyboards below. Tap the globe to switch. For accented letters, open 123 and use #+=, then àé."
                 })
+                for (language in KeyboardLanguage.entries) {
+                    val choice = Switch(context).apply {
+                        text = language.title
+                        minHeight = dp(50)
+                        setTextColor(ink)
+                        setOnClickListener {
+                            val before = preferences.enabledLanguages(vietnameseAvailable)
+                            val active = preferences.activeLanguage(before)
+                            val enabled = before.map { it.tag }.toSet().let {
+                                if (isChecked) it + language.tag else it - language.tag
+                            }
+                            val next = availableLanguages(enabled, vietnameseAvailable)
+                            preferences.edit().putStringSet(ENABLED_LANGUAGES, enabled)
+                                .putString(ACTIVE_LANGUAGE, (active.takeIf { it in next } ?: next.first()).tag).apply()
+                            renderLanguages()
+                        }
+                    }
+                    languageSwitches[language] = choice
+                    addView(choice)
+                }
                 packStatus = TextView(context).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
                 addView(packStatus)
                 download = Button(context).apply {
@@ -123,7 +131,7 @@ class TypingSettings : Activity() {
             }
             section("Typing") {
             addView(preferenceSwitch("Autocorrect", "correction"))
-            addView(TextView(context).apply { text = "Correct nearby dictionary words when you press Space or Enter. Off by default." })
+            addView(TextView(context).apply { text = "Correct English and Vietnamese dictionary words when you press Space or Enter. Off by default." })
             addView(preferenceSwitch("Auto-capitalization", "auto_capitalize", true))
             addView(preferenceSwitch("Double-space period", "double_space_period", true))
             addView(preferenceSwitch("Show key preview", "key_preview"))
@@ -267,14 +275,17 @@ class TypingSettings : Activity() {
     }
 
     private fun renderLanguages(message: String? = null) {
-        val available = vietnameseCorpus() != null
-        vietnameseButton.isEnabled = available
-        val vietnamese = available && preferences.getBoolean(TYPING_LANGUAGE, false)
-        if (vietnamese) vietnameseButton.isChecked = true else englishButton.isChecked = true
-        download.visibility = if (available) View.GONE else View.VISIBLE
-        download.isEnabled = true
-        packStatus.text = message ?: if (available) "Both languages work offline. Reopen the keyboard to switch."
-            else "English is ready. Download Vietnamese once from Google Play to use Telex offline."
+        vietnameseAvailable = vietnameseCorpus() != null
+        val enabled = preferences.enabledLanguages(vietnameseAvailable)
+        for ((language, choice) in languageSwitches) {
+            choice.isChecked = language in enabled
+            choice.isEnabled = (language != KeyboardLanguage.VI || vietnameseAvailable) &&
+                (!choice.isChecked || enabled.size > 1)
+        }
+        download.visibility = if (vietnameseAvailable) View.GONE else View.VISIBLE
+        if (message != null || vietnameseAvailable) download.isEnabled = true
+        packStatus.text = message ?: if (vietnameseAvailable) "Keep at least one keyboard enabled."
+            else "Download Vietnamese once from Google Play to use Telex offline."
     }
 
     private fun showPackError(code: Int?) {

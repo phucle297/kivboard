@@ -28,7 +28,11 @@ class KivBoardIme : InputMethodService() {
     private val keycapListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == KEYCAP_SIZE || key == null) keyboard?.keycapSize = preferences.getInt(KEYCAP_SIZE, 0)
     }
-    private var telex = false
+    private var activeLanguage = KeyboardLanguage.EN
+    private var languages = listOf(KeyboardLanguage.EN)
+    private val telex get() = activeLanguage == KeyboardLanguage.VI
+    private val nextLanguage get() = if (languages.size < 2) null else
+        languages[(languages.indexOf(activeLanguage) + 1) % languages.size]
     private var vietnameseReady = false
     private var lastSpaceAt = 0L
     private var spaceCaret = -1
@@ -65,7 +69,8 @@ class KivBoardIme : InputMethodService() {
             loadVietnamese(it)
             vietnameseReady = true
         }
-        telex = vietnameseReady && preferences.getBoolean(TYPING_LANGUAGE, false)
+        languages = preferences.enabledLanguages(vietnameseReady)
+        activeLanguage = preferences.activeLanguage(languages)
     }
 
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
@@ -86,7 +91,7 @@ class KivBoardIme : InputMethodService() {
             attribute?.imeOptions?.and(EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) == 0
         keyboard?.resetTouch(canLearn, canCompose)
         typingBar?.expand(false)
-        typingBar?.showLanguage(telex, canCompose)
+        typingBar?.showLanguage(activeLanguage, canCompose)
     }
 
     override fun onFinishInput() {
@@ -130,12 +135,17 @@ class KivBoardIme : InputMethodService() {
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
         refreshLanguage()
-        keyboard?.showLanguage(telex, vietnameseReady)
-        typingBar?.showLanguage(telex, canCompose)
+        showKeyboard()
+    }
+
+    private fun showKeyboard() {
         val rows = savedLetterRows()
-        if (keyboard?.letterRows != rows || keyboard?.palette != currentTheme() || keyboard?.split != splitLandscape()) {
+        if (keyboard?.inputLanguage != activeLanguage || keyboard?.letterRows != rows ||
+            keyboard?.palette != currentTheme() || keyboard?.split != splitLandscape()) {
             setInputView(createKeyboard(rows))
         }
+        keyboard?.showLanguage(nextLanguage)
+        typingBar?.showLanguage(activeLanguage, canCompose)
         keyboard?.heightPercent = savedHeight()
         updateAutoShift()
     }
@@ -148,7 +158,8 @@ class KivBoardIme : InputMethodService() {
             night == android.content.res.Configuration.UI_MODE_NIGHT_YES)
     }
 
-    private fun savedLetterRows() = parseLetterRows(preferences.getString(LETTER_LAYOUT, null)) ?: qwertyRows
+    private fun savedLetterRows() = if (activeLanguage.hasDictionary)
+        parseLetterRows(preferences.getString(LETTER_LAYOUT, null)) ?: qwertyRows else activeLanguage.layout
 
     private fun isLandscape() = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
 
@@ -166,7 +177,7 @@ class KivBoardIme : InputMethodService() {
         val palette = currentTheme()
         val top = TypingBar(this, palette, ::acceptWord, { type(EMOJI) }, ::beginResize, ::openSettings)
         typingBar = top
-        top.showLanguage(telex, canCompose)
+        top.showLanguage(activeLanguage, canCompose)
         updateWords(top)
         val bar = EmojiBar(this, preferences, palette, { open, search ->
             top.visibility = if (open) View.GONE else View.VISIBLE
@@ -176,13 +187,13 @@ class KivBoardIme : InputMethodService() {
             canCompose && isInputViewShown && insertText(text)
         }
         emojis = bar
-        val keys = KeyboardView(this, palette, rows, splitLandscape(), ::type, ::openSettings, ::glideEnabled, ::typeGlide,
+        val keys = KeyboardView(this, palette, rows, splitLandscape(), activeLanguage, ::type, ::openSettings, ::glideEnabled, ::typeGlide,
             ::cursorEnabled, ::moveCursor, ::deleteRepeatedly) { canCompose && preferences.getBoolean("key_preview", false) }
         keyboard = keys
         keys.heightPercent = savedHeight()
         keys.keycapSize = preferences.getInt(KEYCAP_SIZE, 0)
         keys.showListening(false)
-        keys.showLanguage(telex, vietnameseReady)
+        keys.showLanguage(nextLanguage)
         keys.resetTouch(canLearn, canCompose)
         val resize = ResizeBar(this, palette, keys) { percent ->
             endResize()
@@ -218,7 +229,7 @@ class KivBoardIme : InputMethodService() {
 
     private fun updateWords(bar: TypingBar) {
         val word = composing.takeIf { canLearn }.orEmpty()
-        val replacement = if (word.length >= 3 && preferences.getBoolean("correction", false)) {
+        val replacement = if (activeLanguage.hasDictionary && word.length >= 3 && preferences.getBoolean("correction", false)) {
             val typed = edit(word, COMMIT, telex) ?: word
             correct(typed, telex, learnedWords().joinToString(" "), true)?.takeUnless { it == typed }
         } else null
@@ -249,7 +260,7 @@ class KivBoardIme : InputMethodService() {
     }
 
     private fun glideEnabled() = canLearn && emojis?.visibility != View.VISIBLE &&
-        !telex && preferences.getBoolean("glide", false)
+        activeLanguage == KeyboardLanguage.EN && preferences.getBoolean("glide", false)
 
     private fun cursorEnabled() = canLearn && isInputViewShown && emojis?.visibility != View.VISIBLE
 
@@ -304,22 +315,22 @@ class KivBoardIme : InputMethodService() {
         if (canCompose && emojis?.handle(key, canLearn) == true) return
         if (key == EMOJI) return
         if (key == VOICE) {
-            if (canLearn) voice.toggle(telex) { text ->
+            if (canLearn && activeLanguage.hasDictionary) voice.toggle(telex) { text ->
                 if (canLearn && isInputViewShown && currentInputConnection === connection) insertText(text)
             }
             return
         }
         voice.cancel()
         if (key == LANGUAGE) {
-            if (!vietnameseReady) {
+            val next = nextLanguage
+            if (next == null) {
                 openSettings()
                 return
             }
             if (!commitComposition(connection)) return
-            telex = !telex
-            preferences.edit().putBoolean(TYPING_LANGUAGE, telex).apply()
-            keyboard?.showLanguage(telex, vietnameseReady)
-            typingBar?.showLanguage(telex, canCompose)
+            activeLanguage = next
+            preferences.edit().putString(ACTIVE_LANGUAGE, next.tag).apply()
+            showKeyboard()
             return
         }
         if (key == BACKSPACE && composing.isEmpty()) {
@@ -385,8 +396,9 @@ class KivBoardIme : InputMethodService() {
     private fun commitComposition(connection: InputConnection, applyCorrection: Boolean = false): Boolean {
         if (composing.isEmpty()) return true
         val typed = edit(composing, COMMIT, telex) ?: return false
-        val replace = applyCorrection && canLearn && preferences.getBoolean("correction", false)
-        val learn = applyCorrection && canLearn && preferences.getBoolean("personalization", false)
+        val useDictionary = applyCorrection && canLearn && activeLanguage.hasDictionary
+        val replace = useDictionary && preferences.getBoolean("correction", false)
+        val learn = useDictionary && preferences.getBoolean("personalization", false)
         val storage = if (telex) "learned_vi" else "learned_en"
         val learned = if (learn) learnedWords() else emptySet()
         val candidate = if (replace || learn) correct(typed, telex, learned.joinToString(" "), replace) else null

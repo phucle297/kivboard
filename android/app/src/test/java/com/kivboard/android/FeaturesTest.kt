@@ -50,6 +50,13 @@ class FeaturesTest {
         assertNull(parseLetterRows(saved.replace("\n", "")))
     }
 
+    @Test fun enabledLanguagesSkipUnavailablePacksAndRespectRemoval() {
+        assertEquals(listOf(KeyboardLanguage.EN, KeyboardLanguage.VI), availableLanguages(null, true))
+        assertEquals(listOf(KeyboardLanguage.FR, KeyboardLanguage.DE), availableLanguages(setOf("fr", "vi", "de"), false))
+        assertEquals(listOf(KeyboardLanguage.FR), availableLanguages(setOf("fr"), true))
+        assertEquals(listOf(KeyboardLanguage.EN), availableLanguages(setOf("vi"), false))
+    }
+
     @Test fun keyboardHeightScalesFromStandardWithoutCrowdingShortScreens() {
         assertEquals(54, keyboardRowHeight(900, DEFAULT_KEYBOARD_HEIGHT))
         assertEquals(43, keyboardRowHeight(900, MIN_KEYBOARD_HEIGHT))
