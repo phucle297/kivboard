@@ -7,7 +7,6 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
-import android.widget.FrameLayout
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -60,13 +59,14 @@ class KivBoardIme : InputMethodService() {
         keyboard?.resetLayer()
         val variation = type and InputType.TYPE_MASK_VARIATION
         canCompose = (type and InputType.TYPE_MASK_CLASS) == InputType.TYPE_CLASS_TEXT &&
-            (type and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS) == 0 &&
             variation in listOf(InputType.TYPE_TEXT_VARIATION_NORMAL,
-                InputType.TYPE_TEXT_VARIATION_SHORT_MESSAGE, InputType.TYPE_TEXT_VARIATION_LONG_MESSAGE)
-        canLearn = canCompose && attribute?.imeOptions?.and(EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) == 0
-        keyboard?.resetTouch(canLearn)
+                InputType.TYPE_TEXT_VARIATION_SHORT_MESSAGE, InputType.TYPE_TEXT_VARIATION_LONG_MESSAGE,
+                InputType.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT)
+        canLearn = canCompose && (type and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS) == 0 &&
+            attribute?.imeOptions?.and(EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) == 0
+        keyboard?.resetTouch(canLearn, canCompose)
         typingBar?.expand(false)
-        typingBar?.showLanguage(telex, canLearn)
+        typingBar?.showLanguage(telex, canCompose)
     }
 
     override fun onFinishInput() {
@@ -103,7 +103,7 @@ class KivBoardIme : InputMethodService() {
         super.onStartInputView(info, restarting)
         telex = preferences.getBoolean("telex", true)
         keyboard?.showLanguage(telex)
-        typingBar?.showLanguage(telex, canLearn)
+        typingBar?.showLanguage(telex, canCompose)
         val rows = savedLetterRows()
         if (keyboard?.letterRows != rows || keyboard?.palette != currentTheme()) setInputView(createKeyboard(rows))
     }
@@ -124,26 +124,25 @@ class KivBoardIme : InputMethodService() {
         val palette = currentTheme()
         val top = TypingBar(this, palette, ::acceptWord, { type(EMOJI) }, ::openSettings)
         typingBar = top
-        top.showLanguage(telex, canLearn)
+        top.showLanguage(telex, canCompose)
         updateWords(top)
-        val bar = EmojiBar(this, preferences, palette, { open ->
+        val bar = EmojiBar(this, preferences, palette, { open, search ->
             top.visibility = if (open) View.GONE else View.VISIBLE
+            keyboard?.visibility = if (open && !search) View.GONE else View.VISIBLE
         }) { text ->
-            canLearn && isInputViewShown && insertText(text)
+            canCompose && isInputViewShown && insertText(text)
         }
         emojis = bar
         val keys = KeyboardView(this, palette, rows, ::type, ::openSettings, ::glideEnabled, ::typeGlide,
-            ::cursorEnabled, ::moveCursor)
+            ::cursorEnabled, ::moveCursor) { canCompose && preferences.getBoolean("key_preview", false) }
         keyboard = keys
         keys.showListening(false)
         keys.showLanguage(telex)
-        keys.resetTouch(canLearn)
+        keys.resetTouch(canLearn, canCompose)
         return android.widget.LinearLayout(this).apply {
             orientation = android.widget.LinearLayout.VERTICAL
-            addView(FrameLayout(context).apply {
-                addView(top, -1, -1)
-                addView(bar, -1, -1)
-            }, -1, (48 * resources.displayMetrics.density).roundToInt())
+            addView(top, -1, (48 * resources.displayMetrics.density).roundToInt())
+            addView(bar, -1, -2)
             addView(keys, -1, -2)
         }
     }
@@ -206,7 +205,7 @@ class KivBoardIme : InputMethodService() {
     private fun type(key: Int) {
         val connection = currentInputConnection ?: run { composing = ""; return }
         if (key == EMOJI) voice.cancel()
-        if (canLearn && emojis?.handle(key) == true) return
+        if (canCompose && emojis?.handle(key, canLearn) == true) return
         if (key == EMOJI) return
         if (key == VOICE) {
             if (canLearn) voice.toggle(telex) { text ->
@@ -220,7 +219,7 @@ class KivBoardIme : InputMethodService() {
             telex = !telex
             preferences.edit().putBoolean("telex", telex).apply()
             keyboard?.showLanguage(telex)
-            typingBar?.showLanguage(telex, canLearn)
+            typingBar?.showLanguage(telex, canCompose)
             return
         }
         if (key == BACKSPACE && composing.isEmpty()) {

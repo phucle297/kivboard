@@ -16,6 +16,8 @@ import android.view.ViewGroup
 import android.view.WindowInsets
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.Button
+import android.widget.PopupWindow
+import android.widget.TextView
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -29,12 +31,18 @@ internal class KeyboardView(
     private val onGlide: (String) -> Unit,
     private val cursorEnabled: () -> Boolean,
     private val moveCursor: (steps: Int, fromAccessibility: Boolean) -> Boolean,
+    private val keyPreviewEnabled: () -> Boolean,
 ) : ViewGroup(context) {
     private data class Key(val label: String, val code: Int, val weight: Int = 2, val description: String? = null)
 
     private val shiftCode = -8
     private val symbolsCode = -9
-    private val symbolKeys = "1234567890" + "-/:;()&@\"" + "?!'#+=*"
+    private val symbolKeys = listOf(
+        "1234567890" + "-/:;()&@\"" + "?!'#+=*",
+        "[]{}#%^*+=" + "_\\|~<>€£¥" + "•©®™§°…",
+    )
+    private var symbolPage = 0
+    private var preview: PopupWindow? = null
     private var shifted = false
     private var symbols = false
     private val rows = letterRows.mapIndexed { row, letters ->
@@ -45,8 +53,8 @@ internal class KeyboardView(
             else -> keys
         }
     } + listOf(
-        listOf(Key("123", symbolsCode, 3, "Numbers and symbols"), Key("", EMOJI, description = "Emoji search"),
-            Key(",", ','.code), Key("VI", ' '.code, 7, "Space"), Key(".", '.'.code), Key("⏎", ENTER, 4, "Enter")),
+        listOf(Key("123", symbolsCode, 3, "Numbers and symbols"), Key("", EMOJI, description = "Emoji"),
+            Key(",", ','.code), Key("VI", ' '.code, 8, "Space"), Key(".", '.'.code), Key("⏎", ENTER, 3, "Enter")),
         listOf(Key("", LANGUAGE, 4), null, Key("", VOICE, 4)),
     )
     private lateinit var emoji: Button
@@ -118,6 +126,10 @@ internal class KeyboardView(
                 var touchX = Float.NaN
                 var touchY = Float.NaN
                 if (letterIndex >= 0) setOnTouchListener { _, event ->
+                    when (event.actionMasked) {
+                        MotionEvent.ACTION_DOWN -> if (keyPreviewEnabled()) showPreview(this)
+                        MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> dismissPreview()
+                    }
                     touchX = if (event.actionMasked == MotionEvent.ACTION_UP) event.x else Float.NaN
                     touchY = if (event.actionMasked == MotionEvent.ACTION_UP) event.y else Float.NaN
                     false // Let Button own taps, feedback, and accessibility clicks.
@@ -126,12 +138,13 @@ internal class KeyboardView(
                 setOnClickListener {
                     if (key.code == symbolsCode) {
                         symbols = !symbols
+                        symbolPage = 0
                         shifted = false
                         updateKeys()
                         return@setOnClickListener
                     }
                     if (key.code == shiftCode) {
-                        shifted = !shifted
+                        if (symbols) symbolPage = 1 - symbolPage else shifted = !shifted
                         updateKeys()
                         return@setOnClickListener
                     }
@@ -144,7 +157,7 @@ internal class KeyboardView(
                     if (result != null) bias = result[1]
                     val code = when {
                         letterIndex < 0 -> key.code
-                        symbols -> symbolKeys[letterIndex].code
+                        symbols -> symbolKeys[symbolPage][letterIndex].code
                         else -> {
                             val letter = keys[letters[result?.get(0)?.toInt() ?: letterIndex]].code.toChar()
                             if (shifted) letter.uppercaseChar().code else letter.code
@@ -176,17 +189,17 @@ internal class KeyboardView(
         letters.forEachIndexed { index, key ->
             val letter = keys[key].code.toChar()
             (getChildAt(key) as Button).text = when {
-                symbols -> symbolKeys[index]
+                symbols -> symbolKeys[symbolPage][index]
                 shifted -> letter.uppercaseChar()
                 else -> letter
             }.toString()
         }
         mode.text = if (symbols) "ABC" else "123"
         mode.contentDescription = if (symbols) "Letters" else "Numbers and symbols"
-        shift.isEnabled = !symbols
-        shift.alpha = if (symbols) 0.4f else 1f
-        shift.text = if (shifted) "⬆" else "⇧"
-        shift.contentDescription = if (shifted) "Shift on" else "Shift"
+        shift.textSize = if (symbols) 13f else 22f
+        shift.text = if (symbols) (if (symbolPage == 0) "#+=" else "123") else if (shifted) "⬆" else "⇧"
+        shift.contentDescription = if (symbols) (if (symbolPage == 0) "More symbols" else "Numbers")
+            else if (shifted) "Shift on" else "Shift"
     }
 
     fun resetLayer() {
@@ -249,14 +262,46 @@ internal class KeyboardView(
         }
     }
 
-    fun resetTouch(adapt: Boolean) {
-        emoji.isEnabled = adapt
-        emoji.alpha = if (adapt) 1f else 0.4f
+    fun resetTouch(adapt: Boolean, allowEmoji: Boolean = adapt) {
+        dismissPreview()
+        emoji.isEnabled = allowEmoji
+        emoji.alpha = if (allowEmoji) 1f else 0.4f
         microphone.isEnabled = adapt
         microphone.alpha = if (adapt) 1f else 0.4f
         this.adapt = adapt
         bias = 0f
         visits.clear()
+    }
+
+    private fun showPreview(key: Button) {
+        dismissPreview()
+        val width = maxOf(key.width, dp(44))
+        val height = dp(52)
+        val label = TextView(context).apply {
+            text = key.text
+            textSize = 30f
+            gravity = Gravity.CENTER
+            setTextColor(palette.ink)
+            background = GradientDrawable().apply {
+                cornerRadius = dp(8).toFloat()
+                setColor(palette.letter)
+            }
+        }
+        preview = PopupWindow(label, width, height, false).apply {
+            isTouchable = false
+            elevation = dp(5).toFloat()
+            showAsDropDown(key, (key.width - width) / 2, -key.height - height + dp(4))
+        }
+    }
+
+    private fun dismissPreview() {
+        preview?.dismiss()
+        preview = null
+    }
+
+    override fun onDetachedFromWindow() {
+        dismissPreview()
+        super.onDetachedFromWindow()
     }
 
     fun showListening(active: Boolean) {

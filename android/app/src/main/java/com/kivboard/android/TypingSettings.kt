@@ -32,10 +32,18 @@ class TypingSettings : Activity() {
                 insets
             }
             addView(TextView(context).apply { text = "KivBoard settings"; textSize = 24f })
-            addView(TextView(context).apply { text = "Hold VI or EN to open settings. Changes apply when you reopen the keyboard." })
+            addView(TextView(context).apply { text = "Hold 🌐 to open settings from the keyboard. Changes apply when you reopen the keyboard." })
+            addView(Button(context).apply {
+                text = "Android app info"
+                setOnClickListener {
+                    startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        android.net.Uri.parse("package:$packageName")))
+                }
+            })
             addView(preferenceSwitch("Vietnamese Telex (VI)", "telex", true))
             addView(preferenceSwitch("Autocorrect", "correction"))
             addView(TextView(context).apply { text = "Correct nearby dictionary words when you press Space or Enter. Off by default." })
+            addView(preferenceSwitch("Show key preview", "key_preview"))
             val clear = Button(context).apply {
                 text = "Clear learned words"
                 isEnabled = preferences.getBoolean("personalization", false)
