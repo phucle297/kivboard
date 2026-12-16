@@ -32,7 +32,7 @@ internal class KeyboardView(
     onKey: (Int) -> Unit,
     openSettings: () -> Unit,
     private val glideEnabled: () -> Boolean,
-    private val onGlide: (String) -> Unit,
+    private val onGlide: (String, Boolean) -> Unit,
     private val cursorEnabled: () -> Boolean,
     private val moveCursor: (key: Int, steps: Int, fromAccessibility: Boolean) -> Boolean,
     private val deleteRepeatedly: (byWord: Boolean) -> Unit,
@@ -51,7 +51,9 @@ internal class KeyboardView(
     private var trackpad = false
     private var cursorTick: Runnable? = null
     private var deleteTick: Runnable? = null
-    private var shifted = false
+    private var autoShift = false
+    private var manualShift: Boolean? = null
+    private val shifted get() = manualShift ?: autoShift
     private var symbols = false
     private val rows = letterRows.mapIndexed { row, letters ->
         val keys = letters.map { Key(it.toString(), it.code) }
@@ -156,12 +158,12 @@ internal class KeyboardView(
                     if (key.code == symbolsCode) {
                         symbols = !symbols
                         symbolPage = 0
-                        shifted = false
+                        manualShift = null
                         updateKeys()
                         return@setOnClickListener
                     }
                     if (key.code == shiftCode) {
-                        if (symbols) symbolPage = 1 - symbolPage else shifted = !shifted
+                        if (symbols) symbolPage = 1 - symbolPage else manualShift = !shifted
                         updateKeys()
                         return@setOnClickListener
                     }
@@ -180,11 +182,8 @@ internal class KeyboardView(
                             if (shifted) letter.uppercaseChar().code else letter.code
                         }
                     }
+                    if (!symbols && letterIndex >= 0) consumeShift()
                     onKey(code)
-                    if (letterIndex >= 0 && shifted) {
-                        shifted = false
-                        updateKeys()
-                    }
                 }
                 if (key.code == EMOJI) emoji = this
                 if (key.code == VOICE) microphone = this
@@ -219,10 +218,27 @@ internal class KeyboardView(
             else if (shifted) "Shift on" else "Shift"
     }
 
+    fun showAutoShift(active: Boolean) {
+        if (autoShift != active) {
+            autoShift = active
+            manualShift = null
+            updateKeys()
+        }
+    }
+
+    private fun consumeShift() {
+        if (autoShift || manualShift != null) {
+            autoShift = false
+            manualShift = null
+            updateKeys()
+        }
+    }
+
     fun resetLayer() {
-        if (symbols || shifted) {
+        if (symbols || autoShift || manualShift != null) {
             symbols = false
-            shifted = false
+            autoShift = false
+            manualShift = null
             updateKeys()
         }
     }
@@ -437,7 +453,7 @@ internal class KeyboardView(
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 visits.clear()
-                if (!symbols && !shifted && glideEnabled()) letterAt(event.x, event.y, false)?.let { visits.append(it) }
+                if (!symbols && manualShift != true && glideEnabled()) letterAt(event.x, event.y, false)?.let { visits.append(it) }
             }
             MotionEvent.ACTION_MOVE -> if (visits.isNotEmpty()) {
                 recordMove(event)
@@ -455,7 +471,9 @@ internal class KeyboardView(
                 val end = letterAt(event.x, event.y, false)
                 if (visits.isNotEmpty() && end != null) {
                     recordLetter(end)
-                    onGlide(visits.toString())
+                    val capitalize = shifted
+                    consumeShift()
+                    onGlide(visits.toString(), capitalize)
                 }
                 visits.clear()
             }

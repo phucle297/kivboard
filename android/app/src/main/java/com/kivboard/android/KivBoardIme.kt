@@ -26,6 +26,8 @@ class KivBoardIme : InputMethodService() {
     private var canLearn = false
     private val preferences by lazy { getSharedPreferences("typing", MODE_PRIVATE) }
     private var telex = true
+    private var lastSpaceAt = 0L
+    private var spaceCaret = -1
     private var keyboard: KeyboardView? = null
     private var emojis: EmojiBar? = null
     private val voice = Dictation(this, { keyboard?.showListening(it) }, ::notifyUser)
@@ -55,6 +57,7 @@ class KivBoardIme : InputMethodService() {
         voice.cancel()
         super.onStartInput(attribute, restarting)
         composing = ""
+        lastSpaceAt = 0L
         val type = attribute?.inputType ?: InputType.TYPE_NULL
         keyboard?.resetLayer()
         val variation = type and InputType.TYPE_MASK_VARIATION
@@ -80,6 +83,7 @@ class KivBoardIme : InputMethodService() {
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
+        lastSpaceAt = 0L
         keyboard?.cancelKeyHolds()
         emojis?.close()
         voice.cancel()
@@ -92,10 +96,15 @@ class KivBoardIme : InputMethodService() {
         candidatesStart: Int, candidatesEnd: Int,
     ) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
+        if (lastSpaceAt != 0L) {
+            if (newSelStart != newSelEnd || (spaceCaret != -1 && spaceCaret != newSelEnd)) lastSpaceAt = 0L
+            else spaceCaret = newSelEnd
+        }
         if (composing.isNotEmpty() && (newSelStart != candidatesEnd || newSelEnd != candidatesEnd)) {
             composing = ""
             currentInputConnection?.finishComposingText()
         }
+        updateAutoShift()
     }
 
     override fun onEvaluateFullscreenMode(): Boolean = false
@@ -107,6 +116,7 @@ class KivBoardIme : InputMethodService() {
         typingBar?.showLanguage(telex, canCompose)
         val rows = savedLetterRows()
         if (keyboard?.letterRows != rows || keyboard?.palette != currentTheme()) setInputView(createKeyboard(rows))
+        updateAutoShift()
     }
 
     override fun onCreateInputView(): View = createKeyboard(savedLetterRows())
@@ -130,6 +140,7 @@ class KivBoardIme : InputMethodService() {
         val bar = EmojiBar(this, preferences, palette, { open, search ->
             top.visibility = if (open) View.GONE else View.VISIBLE
             keyboard?.visibility = if (open && !search) View.GONE else View.VISIBLE
+            updateAutoShift()
         }) { text ->
             canCompose && isInputViewShown && insertText(text)
         }
@@ -157,6 +168,14 @@ class KivBoardIme : InputMethodService() {
         bar.showWords(word, replacement?.takeUnless { it == word })
     }
 
+    private fun updateAutoShift() {
+        val active = canLearn && composing.isEmpty() && emojis?.visibility != View.VISIBLE &&
+            preferences.getBoolean("auto_capitalize", true)
+        val before = if (active) currentInputConnection?.getTextBeforeCursor(64, 0) else null
+        keyboard?.showAutoShift(before != null && (before.isEmpty() ||
+            before.trimEnd { it != '\n' && it.isWhitespace() }.let { it.isEmpty() || it.last() in ".!?\n" }))
+    }
+
     private fun acceptWord(word: String) {
         if (!canLearn || !isInputViewShown || composing.isEmpty()) return
         val connection = currentInputConnection ?: return
@@ -182,6 +201,7 @@ class KivBoardIme : InputMethodService() {
         val connection = currentInputConnection ?: return false
         val move = Runnable {
             if (!cursorEnabled() || currentInputConnection !== connection) return@Runnable
+            lastSpaceAt = 0L
             voice.cancel()
             // Let the editor handle visual direction and whole-character boundaries without reading its text.
             if (!commitComposition(connection)) return@Runnable
@@ -200,6 +220,7 @@ class KivBoardIme : InputMethodService() {
             return
         }
         val connection = currentInputConnection ?: return
+        lastSpaceAt = 0L
         voice.cancel()
         // Ask the editor to delete a word, without retrieving any of its text.
         val now = SystemClock.uptimeMillis()
@@ -208,16 +229,19 @@ class KivBoardIme : InputMethodService() {
         connection.sendKeyEvent(KeyEvent.changeAction(down, KeyEvent.ACTION_UP))
     }
 
-    private fun typeGlide(visits: String) {
+    private fun typeGlide(visits: String, capitalize: Boolean) {
+        lastSpaceAt = 0L
         voice.cancel()
         if (!glideEnabled()) return
         val connection = currentInputConnection ?: return
-        val word = decodeGlide(visits) ?: return
+        val decoded = decodeGlide(visits) ?: return
+        val word = if (capitalize) decoded.replaceFirstChar { it.uppercaseChar() } else decoded
         val text = if (composing.isEmpty()) "$word " else "$composing $word "
         if (connection.commitText(text, 1)) composing = ""
     }
 
     private fun type(key: Int) {
+        if (key != ' '.code) lastSpaceAt = 0L
         val connection = currentInputConnection ?: run { composing = ""; return }
         if (key == EMOJI) voice.cancel()
         if (canCompose && emojis?.handle(key, canLearn) == true) return
@@ -241,13 +265,18 @@ class KivBoardIme : InputMethodService() {
             sendDownUpKeyEvents(android.view.KeyEvent.KEYCODE_DEL)
             return
         }
-        if (key == ENTER || key == ' '.code) {
-            if (!commitComposition(connection, applyCorrection = true)) return
-            if (key == ENTER) {
-                if (!sendDefaultEditorAction(true)) sendDownUpKeyEvents(android.view.KeyEvent.KEYCODE_ENTER)
-            } else {
-                connection.commitText(" ", 1)
+        if (key == ' '.code) {
+            connection.beginBatchEdit()
+            try {
+                if (commitComposition(connection, applyCorrection = true)) typeSpace(connection)
+            } finally {
+                connection.endBatchEdit()
             }
+            return
+        }
+        if (key == ENTER) {
+            if (!commitComposition(connection, applyCorrection = true)) return
+            if (!sendDefaultEditorAction(true)) sendDownUpKeyEvents(android.view.KeyEvent.KEYCODE_ENTER)
             return
         }
         if (key >= 0 && !key.toChar().isLetter()) {
@@ -263,7 +292,27 @@ class KivBoardIme : InputMethodService() {
         if (next.isEmpty()) connection.finishComposingText()
     }
 
+    private fun typeSpace(connection: InputConnection) {
+        val now = SystemClock.uptimeMillis()
+        val shortcut = canLearn && preferences.getBoolean("double_space_period", true)
+        val secondTap = shortcut && lastSpaceAt != 0L && now - lastSpaceAt <= 450L
+        lastSpaceAt = 0L
+        if (secondTap && connection.getSelectedText(0).isNullOrEmpty()) {
+            val before = connection.getTextBeforeCursor(2, 0)
+            if (before?.length == 2 && before[0].isLetterOrDigit() && before[1] == ' ' &&
+                connection.deleteSurroundingText(1, 0)) {
+                connection.commitText(". ", 1)
+                return
+            }
+        }
+        if (connection.commitText(" ", 1) && shortcut) {
+            lastSpaceAt = now
+            spaceCaret = -1
+        }
+    }
+
     private fun insertText(text: String): Boolean {
+        lastSpaceAt = 0L
         val connection = currentInputConnection ?: return false
         return commitComposition(connection) && connection.commitText(text, 1)
     }

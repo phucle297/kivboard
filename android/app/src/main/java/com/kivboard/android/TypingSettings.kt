@@ -43,6 +43,8 @@ class TypingSettings : Activity() {
             addView(preferenceSwitch("Vietnamese Telex (VI)", "telex", true))
             addView(preferenceSwitch("Autocorrect", "correction"))
             addView(TextView(context).apply { text = "Correct nearby dictionary words when you press Space or Enter. Off by default." })
+            addView(preferenceSwitch("Auto-capitalization", "auto_capitalize", true))
+            addView(preferenceSwitch("Double-space period", "double_space_period", true))
             addView(preferenceSwitch("Show key preview", "key_preview"))
             val clear = Button(context).apply {
                 text = "Clear learned words"
