@@ -1,24 +1,36 @@
 package com.kivboard.android
 
+import java.io.File
 import org.junit.Assert.*
 import org.junit.Test
 
 class FeaturesTest {
+    private val emoji by lazy { EmojiCatalog(File("src/main/assets/emoji.tsv").inputStream()) }
+
     @Test fun searchMatchesBothLanguagesWithoutSplittingSequences() {
         for (word in listOf("LẬP TRÌNH", "lap trinh", "developer")) {
-            assertEquals("👩🏽‍💻", searchEmoji(word, "Faces", emptyList()).first().glyph)
+            assertTrue(emoji.search(word, "Faces", emptyList()).any { it.glyph == "👩🏽‍💻" })
         }
-        assertEquals("✅", searchEmoji("dung", "Faces", emptyList()).single().glyph)
-        assertTrue(searchEmoji("", "Nature", emptyList()).all { it.group == "Nature" })
+        assertEquals("🐈", emoji.search("cat", "Faces", emptyList()).first().glyph)
+        assertTrue(emoji.search("Việt Nam", "Faces", emptyList()).any { it.glyph == "🇻🇳" })
+    }
+
+    @Test fun categoriesOfferBaseEmojiAndSkinTonesSeparately() {
+        val people = emoji.search("", "People", emptyList())
+        val thumbsUp = people.single { it.glyph == "👍" }
+        assertFalse(people.any { it.glyph == "👍🏽" })
+        assertEquals(listOf("👍🏻", "👍🏼", "👍🏽", "👍🏾", "👍🏿"), emoji.variantsOf(thumbsUp).map { it.glyph })
+        assertEquals(listOf("Faces", "People", "Nature", "Food", "Travel", "Activity", "Objects", "Symbols", "Flags", "Recent"),
+            emoji.groups)
     }
 
     @Test fun recentsArePrivateBoundedAndUnique() {
-        val old = catalog.take(16).map { it.glyph }
+        val old = emoji.search("", "Faces", emptyList()).take(16).map { it.glyph }
         assertEquals(old, rememberEmoji(old, "🔥", false))
         val recent = rememberEmoji(rememberEmoji(old, "🔥", true), "🔥", true)
         assertEquals(16, recent.size)
         assertEquals(1, recent.count { it == "🔥" })
-        assertEquals("🔥", searchEmoji("", "Recent", recent).first().glyph)
+        assertEquals(recent, emoji.search("", "Recent", recent).map { it.glyph })
     }
 
     @Test fun themesFollowSystemOnlyWhenRequested() {
