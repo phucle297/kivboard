@@ -6,9 +6,9 @@ KivBoard ưu tiên nhập tiếng Việt và tập trung phát hành Android tr�
 
 **Kiểm tra M15–M20 tại `541877a` (15/12/2026).** Build APK debug, Android Lint, 5 unit test Android và bộ test Rust đều qua. Đã thử trong ứng dụng soạn thảo riêng trên giả lập Android 15 x86_64 (440 × 900, KVM và SwiftShader), không gặp lại lỗi SurfaceControl khi mở bảng emoji từng thấy trên Android 9 tại `ae8051e2`. Android 9 không có nhận dạng giọng nói trên thiết bị.
 
-**Việc tiếp theo: mở rộng kiểm tra M28 sang máy thật chạy phiên bản Android khác.** Người dùng xác nhận APK Beta `2febe35` đạt lượt kiểm tra chung trên PKU110: gõ và sửa Việt/Anh trong hai ứng dụng, thêm và xóa bàn phím, chèn emoji liên tiếp, chỉnh chiều cao và khe phím khi xoay ngang. APK thử có sẵn Telex; gói phát hành vẫn tải Telex qua Google Play ở M29.
+**Việc tiếp theo: chuẩn bị bản Google Play Internal testing cho M29.** Người dùng xác nhận APK Beta `2febe35` đạt lượt kiểm tra chung trên PKU110: gõ và sửa Việt/Anh trong hai ứng dụng, thêm và xóa bàn phím, chèn emoji liên tiếp, chỉnh chiều cao và khe phím khi xoay ngang. APK thử có sẵn Telex; gói phát hành vẫn tải Telex qua Google Play ở M29.
 
-ID giữ nguyên để tham chiếu. M01 có thể làm song song với M00 vì chỉ dựng các điểm vào build; các milestone trong từng giai đoạn không nhất thiết chạy theo số thứ tự. Chỉ đánh dấu hoàn thành khi có kết quả kiểm chứng phù hợp.
+ID giữ nguyên để tham chiếu. M01 có thể làm song song với M00 vì chỉ dựng các điểm vào build; các milestone trong từng giai đoạn không nhất thiết chạy theo số thứ tự. Ghi rõ phần đã kiểm chứng và các ngoại lệ nghiệm thu.
 
 ## Nền tảng và luồng nhập tiếng Việt
 
@@ -56,7 +56,7 @@ Tính năng thử nghiệm không chặn bản phát hành nếu nằm ngoài ph
 - [x] M27 — Android Alpha: người dùng xác nhận gõ và sửa tiếng Việt và tiếng Anh trong hai ứng dụng trên PKU110. Lượt kiểm tra ô mật khẩu trước đó xác nhận xóa từng ký tự và quay lại gõ Telex bình thường. Đã xác nhận cài và bật IME trên máy thật qua Samsung Remote Test Lab.
   - [x] Giữ Space để di chuyển con trỏ: bàn phím ẩn nhãn phím khi vào chế độ bàn rê; hỗ trợ kéo ngang, kéo dọc và giữ sát mép để đi xa. Giả lập Android 15 đã kiểm tra kéo bốn hướng, đi về đầu dòng và chạm Space vẫn chèn một dấu cách. Người dùng xác nhận thao tác kéo con trỏ đã ổn trên PKU110 với APK thử `e79aa47`.
   - [x] Giữ phím xóa ⌫: giả lập Android 15 xác nhận xóa lặp và chuyển sang xóa theo từ trong ô thường. Trên PKU110, người dùng đã thử giữ ⌫ trong ô thường và xác nhận ô mật khẩu chỉ xóa từng ký tự, sau đó quay lại ô thường gõ Telex bình thường.
-- [ ] M28 — Android Beta: PKU110 đã đạt lượt kiểm tra chung. Còn lặp lại luồng chính trên máy thật chạy phiên bản Android khác, đánh giá từ điển qua dữ liệu gõ thực tế và xử lý lỗi chặn phát hành nếu có.
+- [x] M28 — Android Beta: chủ dự án chấp nhận kết quả trên PKU110 cùng lượt kiểm tra một phần trên Samsung để chốt mốc. Lượt kiểm tra đầy đủ trên phiên bản Android thứ hai và đánh giá bổ sung từ điển bằng dữ liệu gõ thực tế không còn chặn M28; hai phần này chưa được xác minh đầy đủ.
   - Samsung Remote Test Lab (16/12/2026): APK Beta `2febe35` cài thành công trên Galaxy Tab S12 Ultra 5G (`SM-X946B-VN2`, Android 17). Đã chọn KivBoard làm bàn phím mặc định, gõ được chữ trong Chrome và chuyển từ English sang Telex. Phiên kết thúc trước khi xác nhận chuỗi Telex gõ đúng, autocorrect hoặc luồng trong ứng dụng thứ hai.
   - [x] Ngôn ngữ: cài đặt cho phép thêm hoặc bỏ bàn phím khỏi vòng chuyển của phím 🌐 và giữ ít nhất một bàn phím. Ngoài Anh và Telex, có Español (QWERTY), Français (AZERTY) và Deutsch (QWERTZ) với trang ký tự có dấu. Autocorrect vẫn chỉ hỗ trợ Anh và Việt. Người dùng xác nhận thêm và xóa bàn phím trên PKU110.
   - [x] Emoji: APK Beta dùng dữ liệu offline Emojibase/Unicode CLDR với 3.963 mục, gồm 1.923 emoji gốc và 2.040 biến thể. Bảng chọn có chín nhóm, tìm kiếm Việt/Anh và nhấn giữ để chọn màu da. Dùng hình mặc định Android vì chưa xác minh quyền phân phối hình iPhone; chỉ hiện glyph máy hỗ trợ và chèn ký tự Unicode. Android 15 giả lập đã kiểm tra mở nhóm, tìm kiếm và chèn `👍🏽`; người dùng xác nhận chèn emoji liên tiếp trên PKU110.
