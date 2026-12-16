@@ -89,24 +89,22 @@ internal class KeyboardView(
     private lateinit var shift: Button
     private lateinit var mode: Button
     private lateinit var space: Button
-    private val splitAfter = listOf(5, 6, 5, 4)
-    private val cellsByRow = rows.mapIndexed { index, row ->
-        if (!split || index == rows.lastIndex) row else {
-            val at = splitAfter[index]
+    private val cellsByRow = if (split) rows.mapIndexed { index, row ->
+        if (index < 3) {
+            val at = if (index == 1) 6 else 5
             row.take(at) + listOf(null) + row.drop(at)
-        }
-    }
+        } else row
+    } else rows
     private val weights = cellsByRow.flatMapIndexed { index, row ->
-        val amounts = row.map { it?.weight ?: if (index == rows.lastIndex) 12 else 1 }
-        val widths = if (split && index != rows.lastIndex) {
-            val at = splitAfter[index]
-            val left = amounts.take(at)
-            val right = amounts.drop(at + 1)
-            val leftTotal = left.sum()
-            val rightTotal = right.sum()
-            // Both sides occupy 42% of the row; the remaining 16% is the gutter.
-            left.map { it * rightTotal * 21 } + listOf(leftTotal * rightTotal * 8) + right.map { it * leftTotal * 21 }
-        } else amounts
+        // Stagger the gap with the rows and keep every letter two units wide.
+        // The bottom row straddles the gap with a shared, centered space bar.
+        val widths = if (split && index == 3) listOf(3, 2, 2, 10, 2, 5) else row.mapIndexed { column, key ->
+            key?.weight ?: when {
+                index == rows.lastIndex -> 12
+                split && column == if (index == 1) 6 else 5 -> 4
+                else -> 1
+            }
+        }
         if (index == 0) widths else listOf(0) + widths
     }.toIntArray()
     private val keyCells = cellsByRow.flatten().mapIndexedNotNull { index, key -> index.takeIf { key != null } }
