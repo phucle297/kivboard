@@ -3,22 +3,24 @@ package com.kivboard.android
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.ColorStateList
+import android.graphics.Canvas
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.RippleDrawable
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewConfiguration
 import android.view.WindowInsets
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.Button
 import android.widget.PopupWindow
 import android.widget.TextView
-import kotlin.math.abs
 import kotlin.math.roundToInt
 
 internal class KeyboardView(
@@ -31,6 +33,7 @@ internal class KeyboardView(
     private val onGlide: (String) -> Unit,
     private val cursorEnabled: () -> Boolean,
     private val moveCursor: (steps: Int, fromAccessibility: Boolean) -> Boolean,
+    private val deleteRepeatedly: (byWord: Boolean) -> Unit,
     private val keyPreviewEnabled: () -> Boolean,
 ) : ViewGroup(context) {
     private data class Key(val label: String, val code: Int, val weight: Int = 2, val description: String? = null)
@@ -43,6 +46,9 @@ internal class KeyboardView(
     )
     private var symbolPage = 0
     private var preview: PopupWindow? = null
+    private var trackpad = false
+    private var cursorTick: Runnable? = null
+    private var deleteTick: Runnable? = null
     private var shifted = false
     private var symbols = false
     private val rows = letterRows.mapIndexed { row, letters ->
@@ -90,7 +96,15 @@ internal class KeyboardView(
         }
         for ((index, key) in keys.withIndex()) {
             val letterIndex = letters.indexOf(index)
-            addView(Button(context).apply {
+            addView(object : Button(context) {
+                override fun onDraw(canvas: Canvas) {
+                    if (!trackpad) super.onDraw(canvas)
+                }
+
+                override fun onDrawForeground(canvas: Canvas) {
+                    if (!trackpad) super.onDrawForeground(canvas)
+                }
+            }.apply {
                 text = key.label
                 contentDescription = key.description
                 isAllCaps = false
@@ -135,6 +149,7 @@ internal class KeyboardView(
                     false // Let Button own taps, feedback, and accessibility clicks.
                 }
                 if (key.code == ' '.code) enableCursorDrag(this)
+                if (key.code == BACKSPACE) enableDeleteRepeat(this)
                 setOnClickListener {
                     if (key.code == symbolsCode) {
                         symbols = !symbols
@@ -230,39 +245,115 @@ internal class KeyboardView(
                 return super.performAccessibilityAction(host, action, args)
             }
         }
-        val step = dp(20)
-        var anchor = Float.NaN
-        var startY = 0f
-        var dragging = false
+        val step = dp(8)
+        val edge = dp(24)
+        val slop = ViewConfiguration.get(context).scaledTouchSlop
+        var downX = 0f
+        var downY = 0f
+        var anchor = 0f
+        var x = 0f
+        var consumed = false
         space.setOnTouchListener { view, event ->
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
-                    anchor = if (cursorEnabled()) event.x else Float.NaN
-                    startY = event.y
-                    dragging = false
-                }
-                MotionEvent.ACTION_MOVE -> if (event.pointerCount == 1 && anchor.isFinite() && cursorEnabled()) {
-                    val delta = event.x - anchor
-                    val steps = (delta / step).toInt()
-                    if (steps != 0 && (dragging || abs(delta) > abs(event.y - startY))) {
-                        if (!dragging) {
-                            val cancel = MotionEvent.obtain(event)
-                            cancel.action = MotionEvent.ACTION_CANCEL
-                            view.onTouchEvent(cancel)
-                            cancel.recycle()
-                            dragging = true
-                        }
-                        anchor += steps * step
-                        moveCursor(steps, false)
+                    stopCursorHold()
+                    consumed = false
+                    downX = event.x
+                    downY = event.y
+                    anchor = downX
+                    x = downX + view.left
+                    if (cursorEnabled()) {
+                        cursorTick = object : Runnable {
+                            override fun run() {
+                                if (!cursorEnabled()) {
+                                    stopCursorHold()
+                                    return
+                                }
+                                if (!trackpad) {
+                                    consumed = true
+                                    view.isPressed = false
+                                    dismissPreview()
+                                    showTrackpad(true)
+                                }
+                                when {
+                                    x < edge -> moveCursor(-3, false)
+                                    x > width - edge -> moveCursor(3, false)
+                                }
+                                postDelayed(this, 70)
+                            }
+                        }.also { postDelayed(it, ViewConfiguration.getLongPressTimeout().toLong()) }
                     }
                 }
-                MotionEvent.ACTION_POINTER_DOWN -> anchor = Float.NaN
+                MotionEvent.ACTION_MOVE -> {
+                    if (trackpad && cursorEnabled()) {
+                        x = event.x + view.left
+                        val steps = ((event.x - anchor) / step).toInt().coerceIn(-32, 32)
+                        if (steps != 0) {
+                            anchor += steps * step
+                            moveCursor(steps, false)
+                        }
+                    } else if (kotlin.math.abs(event.x - downX) > slop || kotlin.math.abs(event.y - downY) > slop) {
+                        stopCursorHold()
+                    }
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_POINTER_DOWN -> stopCursorHold()
             }
-            dragging
+            consumed
         }
     }
 
+    @SuppressLint("ClickableViewAccessibility") // Button still handles single taps and accessibility clicks.
+    private fun enableDeleteRepeat(backspace: Button) {
+        var consumed = false
+        backspace.setOnTouchListener { view, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    stopDeleteHold()
+                    consumed = false
+                    val start = SystemClock.uptimeMillis()
+                    deleteTick = object : Runnable {
+                        override fun run() {
+                            consumed = true
+                            view.isPressed = false
+                            val elapsed = SystemClock.uptimeMillis() - start
+                            deleteRepeatedly(elapsed >= 1600)
+                            postDelayed(this, if (elapsed < 900) 120 else 65)
+                        }
+                    }.also { postDelayed(it, ViewConfiguration.getLongPressTimeout().toLong()) }
+                }
+                MotionEvent.ACTION_MOVE -> if (event.x < 0 || event.x >= view.width || event.y < 0 || event.y >= view.height) {
+                    stopDeleteHold()
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_POINTER_DOWN -> stopDeleteHold()
+            }
+            consumed
+        }
+    }
+
+    private fun showTrackpad(active: Boolean) {
+        if (trackpad == active) return
+        trackpad = active
+        for (index in 0 until childCount) getChildAt(index).invalidate()
+    }
+
+    private fun stopCursorHold() {
+        cursorTick?.let(::removeCallbacks)
+        cursorTick = null
+        showTrackpad(false)
+    }
+
+    private fun stopDeleteHold() {
+        deleteTick?.let(::removeCallbacks)
+        deleteTick = null
+    }
+
+    fun cancelKeyHolds() {
+        stopCursorHold()
+        stopDeleteHold()
+    }
+
     fun resetTouch(adapt: Boolean, allowEmoji: Boolean = adapt) {
+        cancelKeyHolds()
         dismissPreview()
         emoji.isEnabled = allowEmoji
         emoji.alpha = if (allowEmoji) 1f else 0.4f
@@ -300,6 +391,7 @@ internal class KeyboardView(
     }
 
     override fun onDetachedFromWindow() {
+        cancelKeyHolds()
         dismissPreview()
         super.onDetachedFromWindow()
     }

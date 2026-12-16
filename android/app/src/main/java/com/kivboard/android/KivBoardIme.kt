@@ -2,6 +2,7 @@ package com.kivboard.android
 
 import android.content.Intent
 import android.inputmethodservice.InputMethodService
+import android.os.SystemClock
 import android.text.InputType
 import android.view.KeyEvent
 import android.view.View
@@ -80,6 +81,7 @@ class KivBoardIme : InputMethodService() {
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
+        keyboard?.cancelKeyHolds()
         emojis?.close()
         voice.cancel()
         super.onFinishInputView(finishingInput)
@@ -134,7 +136,7 @@ class KivBoardIme : InputMethodService() {
         }
         emojis = bar
         val keys = KeyboardView(this, palette, rows, ::type, ::openSettings, ::glideEnabled, ::typeGlide,
-            ::cursorEnabled, ::moveCursor) { canCompose && preferences.getBoolean("key_preview", false) }
+            ::cursorEnabled, ::moveCursor, ::deleteRepeatedly) { canCompose && preferences.getBoolean("key_preview", false) }
         keyboard = keys
         keys.showListening(false)
         keys.showLanguage(telex)
@@ -191,6 +193,21 @@ class KivBoardIme : InputMethodService() {
         if (fromAccessibility) return keyboard?.postDelayed(move, 150L) == true
         move.run()
         return true
+    }
+
+    private fun deleteRepeatedly(byWord: Boolean) {
+        if (!isInputViewShown) return
+        if (!byWord || !cursorEnabled() || composing.isNotEmpty()) {
+            type(BACKSPACE)
+            return
+        }
+        val connection = currentInputConnection ?: return
+        voice.cancel()
+        // Ask the editor to delete a word, without retrieving any of its text.
+        val now = SystemClock.uptimeMillis()
+        val down = KeyEvent(now, now, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DEL, 0, KeyEvent.META_CTRL_ON)
+        connection.sendKeyEvent(down)
+        connection.sendKeyEvent(KeyEvent.changeAction(down, KeyEvent.ACTION_UP))
     }
 
     private fun typeGlide(visits: String) {
