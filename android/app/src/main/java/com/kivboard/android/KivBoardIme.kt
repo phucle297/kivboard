@@ -116,6 +116,7 @@ class KivBoardIme : InputMethodService() {
         typingBar?.showLanguage(telex, canCompose)
         val rows = savedLetterRows()
         if (keyboard?.letterRows != rows || keyboard?.palette != currentTheme()) setInputView(createKeyboard(rows))
+        keyboard?.heightPercent = preferences.getInt(KEYBOARD_HEIGHT, DEFAULT_KEYBOARD_HEIGHT)
         updateAutoShift()
     }
 
@@ -148,6 +149,7 @@ class KivBoardIme : InputMethodService() {
         val keys = KeyboardView(this, palette, rows, ::type, ::openSettings, ::glideEnabled, ::typeGlide,
             ::cursorEnabled, ::moveCursor, ::deleteRepeatedly) { canCompose && preferences.getBoolean("key_preview", false) }
         keyboard = keys
+        keys.heightPercent = preferences.getInt(KEYBOARD_HEIGHT, DEFAULT_KEYBOARD_HEIGHT)
         keys.showListening(false)
         keys.showLanguage(telex)
         keys.resetTouch(canLearn, canCompose)

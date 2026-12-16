@@ -1,6 +1,11 @@
 package com.kivboard.android
 
 import android.app.Activity
+import android.content.res.ColorStateList
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
 import android.speech.ModelDownloadListener
@@ -12,40 +17,58 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.SeekBar
 import android.widget.Switch
 import android.widget.TextView
 
 class TypingSettings : Activity() {
     private val preferences by lazy { getSharedPreferences("typing", MODE_PRIVATE) }
     private var packDownloader: SpeechRecognizer? = null
+    private val ink = 0xFF152F2B.toInt()
+    private val accent = 0xFF216C5F.toInt()
+    private val canvasColor = 0xFFF1F6F4.toInt()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        actionBar?.hide()
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            val inset = (20 * resources.displayMetrics.density).toInt()
+            val inset = dp(16)
             setPadding(inset, inset, inset, inset)
             if (Build.VERSION.SDK_INT >= 30) setOnApplyWindowInsetsListener { view, insets ->
                 val safe = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
                 view.setPadding(inset + safe.left, inset + safe.top, inset + safe.right, inset + safe.bottom)
                 insets
             }
-            addView(TextView(context).apply { text = "KivBoard settings"; textSize = 24f })
-            addView(TextView(context).apply { text = "Hold 🌐 to open settings from the keyboard. Changes apply when you reopen the keyboard." })
-            addView(Button(context).apply {
-                text = "Android app info"
-                setOnClickListener {
-                    startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                        android.net.Uri.parse("package:$packageName")))
-                }
+            isFocusableInTouchMode = true
+            addView(LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                background = rounded(ink)
+                setPadding(dp(20), dp(16), dp(20), dp(18))
+                addView(TextView(context).apply {
+                    text = "KivBoard"
+                    textSize = 32f
+                    setTypeface(typeface, Typeface.BOLD)
+                    setTextColor(-1)
+                    setAccessibilityHeadingCompat()
+                })
+                addView(TextView(context).apply {
+                    text = "Keyboard settings"
+                    textSize = 14f
+                    setTextColor(0xFFBDE3D7.toInt())
+                })
             })
+            section("Keyboard size") { addSizeControl(this) }
+            section("Typing") {
             addView(preferenceSwitch("Vietnamese Telex (VI)", "telex", true))
             addView(preferenceSwitch("Autocorrect", "correction"))
             addView(TextView(context).apply { text = "Correct nearby dictionary words when you press Space or Enter. Off by default." })
             addView(preferenceSwitch("Auto-capitalization", "auto_capitalize", true))
             addView(preferenceSwitch("Double-space period", "double_space_period", true))
             addView(preferenceSwitch("Show key preview", "key_preview"))
+            addView(preferenceSwitch("English glide typing", "glide"))
+            addView(TextView(context).apply { text = "Slide across letters in EN mode. Works offline with the starter dictionary." })
+            }
+            section("Personal dictionary") {
             val clear = Button(context).apply {
                 text = "Clear learned words"
                 isEnabled = preferences.getBoolean("personalization", false)
@@ -64,12 +87,8 @@ class TypingSettings : Activity() {
             })
             addView(TextView(context).apply { text = "Prefer dictionary words you type. Stays on this device and skips private fields." })
             addView(clear)
-            addView(preferenceSwitch("English glide typing", "glide"))
-            addView(TextView(context).apply { text = "Slide across letters in EN mode. Works offline with the starter dictionary." })
-            addView(TextView(context).apply {
-                text = "Voice input"
-                textSize = 20f
-            })
+            }
+            section("Voice input") {
             addView(TextView(context).apply {
                 text = "Voice uses Android on-device recognition only. Tap Mic to start or × to cancel. " +
                     "KivBoard never saves audio or transcripts. Manage access in Android app permissions."
@@ -98,10 +117,8 @@ class TypingSettings : Activity() {
                 }
                 addView(status)
             }
-            addView(TextView(context).apply {
-                text = "Emoji"
-                textSize = 20f
-            })
+            }
+            section("Emoji") {
             addView(preferenceSwitch("Save up to 16 recent emoji on this device", SAVE_RECENTS).apply {
                 setOnCheckedChangeListener { _, enabled ->
                     preferences.edit().putBoolean(SAVE_RECENTS, enabled).apply {
@@ -110,7 +127,7 @@ class TypingSettings : Activity() {
                 }
             })
             addView(TextView(context).apply {
-                text = "Tap ☺ then type an English or unaccented Vietnamese keyword. Tap the category to cycle."
+                text = "Open ☺ to browse or search in Vietnamese and English. Hold an emoji to see available skin tones."
             })
             addView(Button(context).apply {
                 text = "Clear recent emoji"
@@ -119,7 +136,8 @@ class TypingSettings : Activity() {
                     android.widget.Toast.makeText(context, "Recent emoji cleared", android.widget.Toast.LENGTH_SHORT).show()
                 }
             })
-            addView(TextView(context).apply { text = "Keyboard theme"; textSize = 20f })
+            }
+            section("Keyboard theme") {
             addView(android.widget.RadioGroup(context).apply {
                 val choices = listOf("dark", "light", "system")
                 val selected = preferences.getString(THEME, null)?.takeIf { it in choices } ?: "light"
@@ -132,13 +150,22 @@ class TypingSettings : Activity() {
                     })
                 }
             })
-            addLayoutEditor(this)
+            }
+            section("Letter layout") { addLayoutEditor(this) }
+            section("Manage KivBoard") {
+            addView(Button(context).apply {
+                text = "Android app info"
+                setOnClickListener {
+                    startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        android.net.Uri.parse("package:$packageName")))
+                }
+            })
             addView(Button(context).apply {
                 text = "Reset keyboard settings"
                 setOnClickListener {
                     android.app.AlertDialog.Builder(context)
                         .setTitle("Reset KivBoard?")
-                        .setMessage("Restore VI, QWERTY and Light. Erase learned words, recent emoji and custom settings. Android microphone permission stays unchanged.")
+                        .setMessage("Restore VI, QWERTY, Light and standard size. Erase learned words, recent emoji and custom settings. Android microphone permission stays unchanged.")
                         .setNegativeButton(android.R.string.cancel, null)
                         .setPositiveButton("Reset") { _, _ ->
                             preferences.edit().clear().apply()
@@ -146,8 +173,106 @@ class TypingSettings : Activity() {
                         }.show()
                 }
             })
+            }
         }
-        setContentView(ScrollView(this).apply { addView(panel) })
+        setContentView(ScrollView(this).apply {
+            setBackgroundColor(canvasColor)
+            addView(panel)
+        })
+        if (Build.VERSION.SDK_INT >= 30) {
+            val lightStatusBar = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+            window.insetsController?.setSystemBarsAppearance(lightStatusBar, lightStatusBar)
+        }
+        panel.requestFocus()
+    }
+
+    private fun dp(value: Int) = (value * resources.displayMetrics.density + 0.5f).toInt()
+
+    private fun rounded(color: Int) = GradientDrawable().apply {
+        cornerRadius = dp(16).toFloat()
+        setColor(color)
+    }
+
+    private fun View.setAccessibilityHeadingCompat() {
+        if (Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true
+    }
+
+    private fun LinearLayout.section(title: String, content: LinearLayout.() -> Unit) {
+        val card = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            background = rounded(-1)
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+            addView(TextView(context).apply {
+                text = title
+                textSize = 19f
+                setTypeface(typeface, Typeface.BOLD)
+                setTextColor(ink)
+                setAccessibilityHeadingCompat()
+            })
+            content()
+        }
+        addView(card, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
+    }
+
+    private fun addSizeControl(panel: LinearLayout) = with(panel) {
+        var percent = preferences.getInt(KEYBOARD_HEIGHT, DEFAULT_KEYBOARD_HEIGHT)
+            .coerceIn(MIN_KEYBOARD_HEIGHT, MAX_KEYBOARD_HEIGHT)
+        val value = TextView(context).apply {
+            setTextColor(accent)
+            textSize = 14f
+            text = "$percent% of standard height"
+        }
+        addView(value)
+        val preview = object : View(context) {
+            private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+            override fun onDraw(canvas: Canvas) {
+                val row = dp(keyboardRowHeight(resources.configuration.screenHeightDp, percent)) / 3f
+                val bottom = (height - dp(6)).toFloat()
+                val top = bottom - row * 5
+                paint.color = 0xFFDFEDE8.toInt()
+                canvas.drawRoundRect(0f, top, width.toFloat(), bottom, dp(8).toFloat(), dp(8).toFloat(), paint)
+                paint.color = accent
+                for (index in 0..4) {
+                    val keys = when (index) { 0 -> 10; 1 -> 9; 2 -> 8; 3 -> 5; else -> 2 }
+                    val unit = (width - dp(12)).toFloat() / keys
+                    val y = top + index * row
+                    for (key in 0 until keys) {
+                        val x = dp(6) + key * unit
+                        canvas.drawRoundRect(x + dp(2), y + dp(2), x + unit - dp(2), y + row - dp(2),
+                            dp(3).toFloat(), dp(3).toFloat(), paint)
+                    }
+                }
+            }
+        }.apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
+        addView(preview, -1, dp(122))
+        addView(SeekBar(context).apply {
+            contentDescription = "Keyboard height"
+            max = (MAX_KEYBOARD_HEIGHT - MIN_KEYBOARD_HEIGHT) / 5
+            progress = (percent - MIN_KEYBOARD_HEIGHT) / 5
+            thumbTintList = ColorStateList.valueOf(accent)
+            progressTintList = ColorStateList.valueOf(accent)
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(bar: SeekBar, progress: Int, fromUser: Boolean) {
+                    percent = MIN_KEYBOARD_HEIGHT + progress * 5
+                    value.text = "$percent% of standard height"
+                    if (Build.VERSION.SDK_INT >= 30) bar.stateDescription = "$percent%"
+                    preview.invalidate()
+                    if (fromUser) preferences.edit().putInt(KEYBOARD_HEIGHT, percent).apply()
+                }
+                override fun onStartTrackingTouch(bar: SeekBar) = Unit
+                override fun onStopTrackingTouch(bar: SeekBar) = Unit
+            })
+            if (Build.VERSION.SDK_INT >= 30) stateDescription = "$percent%"
+        }, -1, dp(48))
+        addView(TextView(context).apply { text = "Applies when you reopen the keyboard." })
+        addView(EditText(context).apply {
+            hint = "Tap to try the keyboard"
+            setSingleLine(true)
+            inputType = InputType.TYPE_CLASS_TEXT
+            isSaveEnabled = false
+            textSize = 16f
+            backgroundTintList = ColorStateList.valueOf(accent)
+        })
     }
 
     override fun onDestroy() {
@@ -193,11 +318,6 @@ class TypingSettings : Activity() {
 
     private fun addLayoutEditor(panel: LinearLayout) = with(panel) {
         addView(TextView(context).apply {
-            text = "Letter layout"
-            textSize = 20f
-            setPadding(0, (20 * resources.displayMetrics.density).toInt(), 0, 0)
-        })
-        addView(TextView(context).apply {
             text = "Use every letter a–z once across three rows. Applies when you reopen the keyboard."
         })
         val rows = parseLetterRows(preferences.getString(LETTER_LAYOUT, null)) ?: qwertyRows
@@ -241,7 +361,10 @@ class TypingSettings : Activity() {
 
     private fun preferenceSwitch(label: String, key: String, default: Boolean = false) = Switch(this).apply {
         text = label
-        minHeight = (52 * resources.displayMetrics.density).toInt()
+        minHeight = dp(50)
+        setTextColor(ink)
+        thumbTintList = ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+            intArrayOf(accent, 0xFF7A8884.toInt()))
         isChecked = preferences.getBoolean(key, default)
         setOnCheckedChangeListener { _, checked -> preferences.edit().putBoolean(key, checked).apply() }
     }

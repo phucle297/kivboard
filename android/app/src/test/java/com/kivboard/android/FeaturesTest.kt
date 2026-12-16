@@ -49,4 +49,12 @@ class FeaturesTest {
         assertNull(parseLetterRows(saved.replace('a', 'q')))
         assertNull(parseLetterRows(saved.replace("\n", "")))
     }
+
+    @Test fun keyboardHeightScalesFromStandardWithoutCrowdingShortScreens() {
+        assertEquals(54, keyboardRowHeight(900, DEFAULT_KEYBOARD_HEIGHT))
+        assertEquals(43, keyboardRowHeight(900, MIN_KEYBOARD_HEIGHT))
+        assertEquals(68, keyboardRowHeight(900, MAX_KEYBOARD_HEIGHT))
+        assertEquals(42, keyboardRowHeight(300, MAX_KEYBOARD_HEIGHT))
+        assertEquals(43, keyboardRowHeight(900, 0))
+    }
 }

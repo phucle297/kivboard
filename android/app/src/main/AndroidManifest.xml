@@ -12,7 +12,8 @@
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:label="KivBoard">
         <activity android:name=".TypingSettings" android:exported="true"
-            android:label="KivBoard">
+            android:label="KivBoard"
+            android:theme="@android:style/Theme.Material.Light.NoActionBar">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

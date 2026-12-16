@@ -25,6 +25,18 @@ import android.widget.TextView
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
+internal const val KEYBOARD_HEIGHT = "keyboard_height_percent"
+internal const val MIN_KEYBOARD_HEIGHT = 80
+internal const val MAX_KEYBOARD_HEIGHT = 125
+internal const val DEFAULT_KEYBOARD_HEIGHT = 100
+
+internal fun keyboardRowHeight(screenHeightDp: Int, percent: Int): Int {
+    val normal = (screenHeightDp / 8).coerceIn(35, 54)
+    val maximum = (screenHeightDp / 7).coerceAtLeast(normal)
+    return (normal * percent.coerceIn(MIN_KEYBOARD_HEIGHT, MAX_KEYBOARD_HEIGHT) / 100f)
+        .roundToInt().coerceIn(28, maximum)
+}
+
 internal class KeyboardView(
     context: Context,
     val palette: KeyboardTheme,
@@ -81,6 +93,12 @@ internal class KeyboardView(
     private val letters = keys.indices.filter { keys[it].code in 'a'.code..'z'.code }
     private var bounds: IntArray? = null
     private var letterBounds: IntArray? = null
+    var heightPercent = DEFAULT_KEYBOARD_HEIGHT
+        set(value) {
+            if (field == value) return
+            field = value
+            requestLayout()
+        }
     private var adapt = false
     private var bias = 0f
     private val visits = StringBuilder()
@@ -507,7 +525,7 @@ internal class KeyboardView(
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val width = MeasureSpec.getSize(widthMeasureSpec)
         // Keep room for the editor on short displays, including landscape.
-        val rowHeight = (resources.configuration.screenHeightDp / 8).coerceIn(35, 54)
+        val rowHeight = keyboardRowHeight(resources.configuration.screenHeightDp, heightPercent)
         val height = resolveSize(dp(rowHeight) * rows.size + paddingTop + paddingBottom, heightMeasureSpec)
         val cells = fit(weights, width - paddingLeft - paddingRight, height - paddingTop - paddingBottom)
         bounds = cells
