@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
@@ -21,6 +22,7 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.Button
 import android.widget.PopupWindow
 import android.widget.TextView
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 internal class KeyboardView(
@@ -32,7 +34,7 @@ internal class KeyboardView(
     private val glideEnabled: () -> Boolean,
     private val onGlide: (String) -> Unit,
     private val cursorEnabled: () -> Boolean,
-    private val moveCursor: (steps: Int, fromAccessibility: Boolean) -> Boolean,
+    private val moveCursor: (key: Int, steps: Int, fromAccessibility: Boolean) -> Boolean,
     private val deleteRepeatedly: (byWord: Boolean) -> Unit,
     private val keyPreviewEnabled: () -> Boolean,
 ) : ViewGroup(context) {
@@ -240,18 +242,21 @@ internal class KeyboardView(
 
             override fun performAccessibilityAction(host: View, action: Int, args: Bundle?): Boolean {
                 if (action == left.id || action == right.id) {
-                    return moveCursor(if (action == left.id) -1 else 1, true)
+                    val key = if (action == left.id) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT
+                    return moveCursor(key, 1, true)
                 }
                 return super.performAccessibilityAction(host, action, args)
             }
         }
-        val step = dp(8)
+        val stepX = dp(6)
+        val stepY = dp(24)
         val edge = dp(24)
         val slop = ViewConfiguration.get(context).scaledTouchSlop
         var downX = 0f
         var downY = 0f
-        var anchor = 0f
-        var x = 0f
+        var anchorX = 0f
+        var anchorY = 0f
+        var edgeKey = 0
         var consumed = false
         space.setOnTouchListener { view, event ->
             when (event.actionMasked) {
@@ -260,8 +265,9 @@ internal class KeyboardView(
                     consumed = false
                     downX = event.x
                     downY = event.y
-                    anchor = downX
-                    x = downX + view.left
+                    anchorX = downX
+                    anchorY = downY
+                    edgeKey = 0
                     if (cursorEnabled()) {
                         cursorTick = object : Runnable {
                             override fun run() {
@@ -275,10 +281,7 @@ internal class KeyboardView(
                                     dismissPreview()
                                     showTrackpad(true)
                                 }
-                                when {
-                                    x < edge -> moveCursor(-3, false)
-                                    x > width - edge -> moveCursor(3, false)
-                                }
+                                if (edgeKey != 0) moveCursor(edgeKey, 3, false)
                                 postDelayed(this, 70)
                             }
                         }.also { postDelayed(it, ViewConfiguration.getLongPressTimeout().toLong()) }
@@ -286,13 +289,35 @@ internal class KeyboardView(
                 }
                 MotionEvent.ACTION_MOVE -> {
                     if (trackpad && cursorEnabled()) {
-                        x = event.x + view.left
-                        val steps = ((event.x - anchor) / step).toInt().coerceIn(-32, 32)
-                        if (steps != 0) {
-                            anchor += steps * step
-                            moveCursor(steps, false)
+                        val dx = event.x - anchorX
+                        val dy = event.y - anchorY
+                        val x = event.x + view.left
+                        if (x in edge.toFloat()..(width - edge).toFloat()) edgeKey = 0
+                        // Follow the dominant axis and discard drift on the other one.
+                        if (abs(dy) > abs(dx)) {
+                            val steps = (dy / stepY).toInt().coerceIn(-32, 32)
+                            if (steps != 0) {
+                                anchorY += steps * stepY
+                                anchorX = event.x
+                                edgeKey = 0
+                                moveCursor(if (steps < 0) KeyEvent.KEYCODE_DPAD_UP else KeyEvent.KEYCODE_DPAD_DOWN,
+                                    abs(steps), false)
+                            }
+                        } else {
+                            val steps = (dx / stepX).toInt().coerceIn(-32, 32)
+                            if (steps != 0) {
+                                anchorX += steps * stepX
+                                anchorY = event.y
+                                edgeKey = when {
+                                    x < edge && steps < 0 -> KeyEvent.KEYCODE_DPAD_LEFT
+                                    x > width - edge && steps > 0 -> KeyEvent.KEYCODE_DPAD_RIGHT
+                                    else -> 0
+                                }
+                                moveCursor(if (steps < 0) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT,
+                                    abs(steps), false)
+                            }
                         }
-                    } else if (kotlin.math.abs(event.x - downX) > slop || kotlin.math.abs(event.y - downY) > slop) {
+                    } else if (abs(event.x - downX) > slop || abs(event.y - downY) > slop) {
                         stopCursorHold()
                     }
                 }

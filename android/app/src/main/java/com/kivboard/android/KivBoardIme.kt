@@ -8,7 +8,6 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
-import kotlin.math.abs
 import kotlin.math.roundToInt
 
 private const val COMMIT = -1
@@ -178,7 +177,7 @@ class KivBoardIme : InputMethodService() {
 
     private fun cursorEnabled() = canLearn && isInputViewShown && emojis?.visibility != View.VISIBLE
 
-    private fun moveCursor(steps: Int, fromAccessibility: Boolean): Boolean {
+    private fun moveCursor(key: Int, steps: Int, fromAccessibility: Boolean): Boolean {
         if (!cursorEnabled()) return false
         val connection = currentInputConnection ?: return false
         val move = Runnable {
@@ -186,8 +185,7 @@ class KivBoardIme : InputMethodService() {
             voice.cancel()
             // Let the editor handle visual direction and whole-character boundaries without reading its text.
             if (!commitComposition(connection)) return@Runnable
-            val key = if (steps < 0) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT
-            repeat(abs(steps)) { sendDownUpKeyEvents(key) }
+            repeat(steps) { sendDownUpKeyEvents(key) }
         }
         // TalkBack invokes the action as its menu closes, before the editor regains window focus.
         if (fromAccessibility) return keyboard?.postDelayed(move, 150L) == true
