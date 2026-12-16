@@ -19,15 +19,25 @@ const VOWELS: [[char; 6]; 12] = [
     ['y', 'ý', 'ỳ', 'ỷ', 'ỹ', 'ỵ'],
 ];
 
-/// Applies lowercase Telex keys. Kotlin commits at word boundaries and only
-/// calls this function for fields where composing is allowed.
+/// Applies Telex keys while preserving case. Kotlin commits at word boundaries
+/// and only calls this function for fields where composing is allowed.
 #[must_use]
 pub fn handle_telex(composing: &str, event: KeyEvent<'_>) -> Option<EditAction> {
     let normalized: String = composing.nfc().collect();
     if let KeyEvent::InsertText(text) = event {
-        if text.len() == 1 && text.as_bytes()[0].is_ascii_lowercase() {
-            let mut word: Vec<char> = normalized.chars().collect();
-            append(&mut word, char::from(text.as_bytes()[0]));
+        if text.len() == 1 && text.as_bytes()[0].is_ascii_alphabetic() {
+            let key = char::from(text.as_bytes()[0]);
+            let case = normalized
+                .chars()
+                .map(char::is_uppercase)
+                .chain([key.is_uppercase()]);
+            let mut word: Vec<char> = normalized.chars().flat_map(char::to_lowercase).collect();
+            append(&mut word, key.to_ascii_lowercase());
+            for (letter, upper) in word.iter_mut().zip(case) {
+                if upper {
+                    *letter = letter.to_uppercase().next().unwrap();
+                }
+            }
             return Some(EditAction::SetComposition(word.into_iter().collect()));
         }
     }

@@ -25,6 +25,6 @@ Trên Windows, dùng `gradlew.bat` thay cho `./gradlew`. APK debug nằm ở `an
 
 ## Dùng thử M16–M20
 
-Giữ VI/EN để mở cài đặt. Trong ô văn bản thông thường, nhấn **Mic** sau khi cấp quyền và cài gói giọng nói trên thiết bị (Android 12+). Nhấn × để hủy. **Paste** lấy văn bản từ mục đầu tiên khi chạm. **☺** mở tìm kiếm, thử gõ `lap trinh` rồi chọn 👩🏽‍💻. Chạm tên nhóm để chuyển nhóm. Muốn lưu tối đa 16 emoji gần đây, bật tùy chọn trong cài đặt. Cả ba nút bị vô hiệu hóa trong trường riêng tư.
+Chạm biểu tượng quả địa cầu để đổi VI/EN; giữ để mở cài đặt. Chạm **123** để nhập số và ký hiệu, hoặc **Shift** để viết hoa chữ tiếp theo. Trong ô văn bản thông thường, nhấn biểu tượng mic sau khi cấp quyền và cài gói giọng nói trên thiết bị (Android 12+). Nhấn × để hủy. Chạm biểu tượng emoji, gõ `lap trinh` rồi chọn 👩🏽‍💻. Chạm tên nhóm để chuyển nhóm. Muốn lưu tối đa 16 emoji gần đây, bật tùy chọn trong cài đặt. Mic và emoji bị vô hiệu hóa trong trường riêng tư.
 
 Chọn Dark, Light hoặc System rồi mở lại bàn phím. Đặt lại cài đặt sẽ xóa bố cục tùy chỉnh, từ đã học và emoji gần đây sau khi xác nhận. Quyền micro do Android quản lý riêng.

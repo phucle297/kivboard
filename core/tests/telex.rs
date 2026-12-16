@@ -37,6 +37,18 @@ fn enters_all_tones_and_vietnamese_letter_shapes() {
 }
 
 #[test]
+fn shift_preserves_case_when_telex_changes_letters() {
+    for (keys, expected) in [
+        ("Ddawng", "Đăng"),
+        ("Asnh", "Ánh"),
+        ("TieengS", "Tiếng"),
+        ("VIEETJ", "VIỆT"),
+    ] {
+        assert_eq!(type_keys(keys), expected, "{keys}");
+    }
+}
+
+#[test]
 fn places_tones_independent_of_when_the_tone_key_arrives() {
     for (keys, expected) in [
         ("tieesng", "tiếng"),

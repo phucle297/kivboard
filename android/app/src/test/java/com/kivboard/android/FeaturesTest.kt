@@ -4,14 +4,6 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class FeaturesTest {
-    @Test fun pasteAcceptsOnlyBoundedNonSensitiveText() {
-        assertNull(plainClip(null, false))
-        assertNull(plainClip("", false))
-        assertNull(plainClip("secret", true))
-        assertNull(plainClip("x".repeat(32769), false))
-        assertEquals(" Việt\n👩🏽‍💻", plainClip(StringBuilder(" Việt\n👩🏽‍💻"), false))
-    }
-
     @Test fun searchMatchesBothLanguagesWithoutSplittingSequences() {
         for (word in listOf("LẬP TRÌNH", "lap trinh", "developer")) {
             assertEquals("👩🏽‍💻", searchEmoji(word, "Faces", emptyList()).first().glyph)
@@ -30,8 +22,8 @@ class FeaturesTest {
     }
 
     @Test fun themesFollowSystemOnlyWhenRequested() {
-        assertEquals(KeyboardTheme.DARK, resolveTheme(null, false))
-        assertEquals(KeyboardTheme.DARK, resolveTheme("invalid", false))
+        assertEquals(KeyboardTheme.LIGHT, resolveTheme(null, true))
+        assertEquals(KeyboardTheme.LIGHT, resolveTheme("invalid", false))
         assertEquals(KeyboardTheme.DARK, resolveTheme("dark", false))
         assertEquals(KeyboardTheme.LIGHT, resolveTheme("light", true))
         assertEquals(KeyboardTheme.DARK, resolveTheme("system", true))

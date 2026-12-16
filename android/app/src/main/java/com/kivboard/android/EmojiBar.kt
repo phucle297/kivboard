@@ -12,6 +12,7 @@ internal class EmojiBar(
     context: Context,
     private val prefs: SharedPreferences,
     private val palette: KeyboardTheme,
+    private val onOpen: (Boolean) -> Unit,
     private val insert: (String) -> Boolean,
 ) : LinearLayout(context) {
     private val groups = catalog.map { it.group }.distinct() + "Recent"
@@ -48,7 +49,9 @@ internal class EmojiBar(
     }
 
     fun close() {
+        if (visibility != View.VISIBLE) return
         visibility = View.GONE
+        onOpen(false)
         query = ""
         group = 0
         items.removeAllViews()
@@ -59,6 +62,7 @@ internal class EmojiBar(
         if (visibility != View.VISIBLE) {
             if (key != EMOJI) return false
             visibility = View.VISIBLE
+            onOpen(true)
         } else when (key) {
             BACKSPACE -> query = query.dropLast(1)
             in 'a'.code..'z'.code, ' '.code -> query = (query + key.toChar()).take(32)

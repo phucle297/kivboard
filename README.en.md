@@ -25,6 +25,6 @@ To try KivBoard on an emulator, install the debug APK, enable KivBoard in Androi
 
 ## Trying M16–M20
 
-Hold VI/EN to open settings. In ordinary text fields tap **Mic** after granting permission and installing an on-device speech pack (Android 12+). Tap × to cancel. **Paste** reads text from the first clipboard item on tap. Tap **☺**, type `developer` and select 👩🏽‍💻. Tap the category label to cycle groups. Enable history in settings to keep up to 16 recent emoji. All three buttons are disabled in private fields.
+Tap the globe to switch VI/EN or hold it to open settings. Tap **123** for numbers and symbols or **Shift** to capitalize the next letter. In ordinary text fields, tap the mic after granting permission and installing an on-device speech pack (Android 12+). Tap × to cancel. Tap the emoji icon, type `developer` and select 👩🏽‍💻. Tap the category label to cycle groups. Enable history in settings to keep up to 16 recent emoji. The mic and emoji keys are disabled in private fields.
 
 Select Dark, Light or System and reopen the keyboard. Confirming a reset removes custom layout, learned words and recent emoji. Android manages microphone permission separately.

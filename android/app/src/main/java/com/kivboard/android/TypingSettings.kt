@@ -57,11 +57,8 @@ class TypingSettings : Activity() {
             addView(preferenceSwitch("English glide typing", "glide"))
             addView(TextView(context).apply { text = "Slide across letters in EN mode. Works offline with the starter dictionary." })
             addView(TextView(context).apply {
-                text = "Voice and clipboard"
+                text = "Voice input"
                 textSize = 20f
-            })
-            addView(TextView(context).apply {
-                text = "Paste reads plain text only when tapped. KivBoard keeps no clipboard history."
             })
             addView(TextView(context).apply {
                 text = "Voice uses Android on-device recognition only. Tap Mic to start or × to cancel. " +
@@ -115,7 +112,7 @@ class TypingSettings : Activity() {
             addView(TextView(context).apply { text = "Keyboard theme"; textSize = 20f })
             addView(android.widget.RadioGroup(context).apply {
                 val choices = listOf("dark", "light", "system")
-                val selected = preferences.getString(THEME, null)?.takeIf { it in choices } ?: "dark"
+                val selected = preferences.getString(THEME, null)?.takeIf { it in choices } ?: "light"
                 for (choice in choices) {
                     addView(android.widget.RadioButton(context).apply {
                         id = View.generateViewId()
@@ -131,7 +128,7 @@ class TypingSettings : Activity() {
                 setOnClickListener {
                     android.app.AlertDialog.Builder(context)
                         .setTitle("Reset KivBoard?")
-                        .setMessage("Restore VI, QWERTY and Dark. Erase learned words, recent emoji and custom settings. Android microphone permission stays unchanged.")
+                        .setMessage("Restore VI, QWERTY and Light. Erase learned words, recent emoji and custom settings. Android microphone permission stays unchanged.")
                         .setNegativeButton(android.R.string.cancel, null)
                         .setPositiveButton("Reset") { _, _ ->
                             preferences.edit().clear().apply()

@@ -7,7 +7,9 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
+import android.widget.FrameLayout
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 private const val COMMIT = -1
 internal const val BACKSPACE = -2
@@ -15,7 +17,12 @@ internal const val ENTER = -3
 internal const val LANGUAGE = -4
 
 class KivBoardIme : InputMethodService() {
+    private var typingBar: TypingBar? = null
     private var composing = ""
+        set(value) {
+            field = value
+            typingBar?.let { updateWords(it) }
+        }
     private var canCompose = false
     private var canLearn = false
     private val preferences by lazy { getSharedPreferences("typing", MODE_PRIVATE) }
@@ -50,6 +57,7 @@ class KivBoardIme : InputMethodService() {
         super.onStartInput(attribute, restarting)
         composing = ""
         val type = attribute?.inputType ?: InputType.TYPE_NULL
+        keyboard?.resetLayer()
         val variation = type and InputType.TYPE_MASK_VARIATION
         canCompose = (type and InputType.TYPE_MASK_CLASS) == InputType.TYPE_CLASS_TEXT &&
             (type and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS) == 0 &&
@@ -57,6 +65,8 @@ class KivBoardIme : InputMethodService() {
                 InputType.TYPE_TEXT_VARIATION_SHORT_MESSAGE, InputType.TYPE_TEXT_VARIATION_LONG_MESSAGE)
         canLearn = canCompose && attribute?.imeOptions?.and(EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) == 0
         keyboard?.resetTouch(canLearn)
+        typingBar?.expand(false)
+        typingBar?.showLanguage(telex, canLearn)
     }
 
     override fun onFinishInput() {
@@ -93,6 +103,7 @@ class KivBoardIme : InputMethodService() {
         super.onStartInputView(info, restarting)
         telex = preferences.getBoolean("telex", true)
         keyboard?.showLanguage(telex)
+        typingBar?.showLanguage(telex, canLearn)
         val rows = savedLetterRows()
         if (keyboard?.letterRows != rows || keyboard?.palette != currentTheme()) setInputView(createKeyboard(rows))
     }
@@ -111,7 +122,13 @@ class KivBoardIme : InputMethodService() {
         emojis?.close()
         voice.cancel()
         val palette = currentTheme()
-        val bar = EmojiBar(this, preferences, palette) { text ->
+        val top = TypingBar(this, palette, ::acceptWord, { type(EMOJI) }, ::openSettings)
+        typingBar = top
+        top.showLanguage(telex, canLearn)
+        updateWords(top)
+        val bar = EmojiBar(this, preferences, palette, { open ->
+            top.visibility = if (open) View.GONE else View.VISIBLE
+        }) { text ->
             canLearn && isInputViewShown && insertText(text)
         }
         emojis = bar
@@ -123,14 +140,34 @@ class KivBoardIme : InputMethodService() {
         keys.resetTouch(canLearn)
         return android.widget.LinearLayout(this).apply {
             orientation = android.widget.LinearLayout.VERTICAL
-            addView(bar, -1, (48 * resources.displayMetrics.density).toInt())
+            addView(FrameLayout(context).apply {
+                addView(top, -1, -1)
+                addView(bar, -1, -1)
+            }, -1, (48 * resources.displayMetrics.density).roundToInt())
             addView(keys, -1, -2)
         }
+    }
+
+    private fun updateWords(bar: TypingBar) {
+        val word = composing.takeIf { canLearn }.orEmpty()
+        val replacement = if (word.length >= 3 && preferences.getBoolean("correction", false)) {
+            val typed = edit(word, COMMIT, telex) ?: word
+            correct(typed, telex, learnedWords().joinToString(" "), true)?.takeUnless { it == typed }
+        } else null
+        bar.showWords(word, replacement?.takeUnless { it == word })
+    }
+
+    private fun acceptWord(word: String) {
+        if (!canLearn || !isInputViewShown || composing.isEmpty()) return
+        val connection = currentInputConnection ?: return
+        voice.cancel()
+        if (connection.commitText("$word ", 1)) composing = ""
     }
 
     private fun openSettings() {
         voice.cancel()
         emojis?.close()
+        typingBar?.expand(false)
         currentInputConnection?.let { commitComposition(it) }
         startActivity(Intent(this, TypingSettings::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
@@ -171,18 +208,12 @@ class KivBoardIme : InputMethodService() {
             return
         }
         voice.cancel()
-        if (key == PASTE) {
-            if (!canLearn) return
-            val text = readPaste()
-            if (text == null) notifyUser("No eligible clipboard text")
-            else if (!insertText(text)) notifyUser("Cannot paste here")
-            return
-        }
         if (key == LANGUAGE) {
             if (!commitComposition(connection)) return
             telex = !telex
             preferences.edit().putBoolean("telex", telex).apply()
             keyboard?.showLanguage(telex)
+            typingBar?.showLanguage(telex, canLearn)
             return
         }
         if (key == BACKSPACE && composing.isEmpty()) {
@@ -196,6 +227,10 @@ class KivBoardIme : InputMethodService() {
             } else {
                 connection.commitText(" ", 1)
             }
+            return
+        }
+        if (key >= 0 && !key.toChar().isLetter()) {
+            insertText(key.toChar().toString())
             return
         }
         if (!canCompose) {
@@ -212,13 +247,17 @@ class KivBoardIme : InputMethodService() {
         return commitComposition(connection) && connection.commitText(text, 1)
     }
 
+    private fun learnedWords() = if (preferences.getBoolean("personalization", false)) {
+        preferences.getStringSet(if (telex) "learned_vi" else "learned_en", emptySet()).orEmpty()
+    } else emptySet()
+
     private fun commitComposition(connection: InputConnection, applyCorrection: Boolean = false): Boolean {
         if (composing.isEmpty()) return true
         val typed = edit(composing, COMMIT, telex) ?: return false
         val replace = applyCorrection && canLearn && preferences.getBoolean("correction", false)
         val learn = applyCorrection && canLearn && preferences.getBoolean("personalization", false)
         val storage = if (telex) "learned_vi" else "learned_en"
-        val learned = if (learn) preferences.getStringSet(storage, emptySet()).orEmpty() else emptySet()
+        val learned = if (learn) learnedWords() else emptySet()
         val candidate = if (replace || learn) correct(typed, telex, learned.joinToString(" "), replace) else null
         composing = ""
         val committed = connection.commitText(candidate ?: typed, 1)

@@ -3,11 +3,13 @@ package com.kivboard.android
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.ColorStateList
+import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.RippleDrawable
 import android.os.Build
 import android.os.Bundle
+import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
@@ -28,22 +30,39 @@ internal class KeyboardView(
     private val cursorEnabled: () -> Boolean,
     private val moveCursor: (Int) -> Unit,
 ) : ViewGroup(context) {
-    private data class Key(val label: String, val code: Int, val weight: Int = 1, val description: String? = null)
+    private data class Key(val label: String, val code: Int, val weight: Int = 2, val description: String? = null)
 
-    private val rows = letterRows.map { letters ->
-        letters.map { Key(it.toString(), it.code) }
-    } + listOf(listOf(Key("VI", LANGUAGE), Key("⌫", BACKSPACE, description = "Backspace"),
-        Key("☺", EMOJI, description = "Emoji search"), Key("Mic", VOICE), Key("Paste", PASTE), Key("Space", ' '.code, weight = 3), Key("↵", ENTER, description = "Enter")))
+    private val shiftCode = -8
+    private val symbolsCode = -9
+    private val symbolKeys = "1234567890" + "-/:;()&@\"" + "?!'#+=*"
+    private var shifted = false
+    private var symbols = false
+    private val rows = letterRows.mapIndexed { row, letters ->
+        val keys = letters.map { Key(it.toString(), it.code) }
+        when (row) {
+            1 -> listOf(null) + keys + null // Half-key gutters stagger the home row.
+            2 -> listOf(Key("⇧", shiftCode, 3, "Shift")) + keys + Key("⌫", BACKSPACE, 3, "Backspace")
+            else -> keys
+        }
+    } + listOf(
+        listOf(Key("123", symbolsCode, 3, "Numbers and symbols"), Key("", EMOJI, description = "Emoji search"),
+            Key(",", ','.code), Key("VI", ' '.code, 7, "Space"), Key(".", '.'.code), Key("⏎", ENTER, 4, "Enter")),
+        listOf(Key("", LANGUAGE, 4), null, Key("", VOICE, 4)),
+    )
     private lateinit var emoji: Button
-    private lateinit var paste: Button
     private lateinit var microphone: Button
     private lateinit var language: Button
+    private lateinit var shift: Button
+    private lateinit var mode: Button
+    private lateinit var space: Button
     private val weights = rows.flatMapIndexed { index, row ->
-        (if (index == 0) emptyList() else listOf(0)) + row.map { it.weight }
+        (if (index == 0) emptyList() else listOf(0)) + row.map { it?.weight ?: if (index == rows.lastIndex) 12 else 1 }
     }.toIntArray()
+    private val keyCells = rows.flatten().mapIndexedNotNull { index, key -> index.takeIf { key != null } }
+    private val keys = rows.flatten().filterNotNull()
+    private val letters = keys.indices.filter { keys[it].code in 'a'.code..'z'.code }
     private var bounds: IntArray? = null
-    private val keys = rows.flatten()
-    private val letterCount = keys.indexOfFirst { it.code < 0 }
+    private var letterBounds: IntArray? = null
     private var adapt = false
     private var bias = 0f
     private val visits = StringBuilder()
@@ -62,46 +81,86 @@ internal class KeyboardView(
             }
         }
         for ((index, key) in keys.withIndex()) {
+            val letterIndex = letters.indexOf(index)
             addView(Button(context).apply {
                 text = key.label
                 contentDescription = key.description
                 isAllCaps = false
-                textSize = if (key.code == PASTE) 11f else if (key.code == ' '.code || key.code == VOICE) 14f else 18f
+                textSize = when (key.code) {
+                    ' '.code, symbolsCode -> 15f
+                    else -> 22f
+                }
+                typeface = Typeface.DEFAULT
+                stateListAnimator = null
                 setTextColor(palette.ink)
                 minWidth = 0
                 minimumWidth = 0
                 setPadding(0, 0, 0, 0)
+                val icon = when (key.code) {
+                    EMOJI -> R.drawable.key_emoji
+                    LANGUAGE -> R.drawable.key_globe
+                    VOICE -> R.drawable.key_mic
+                    else -> 0
+                }
+                foregroundGravity = Gravity.CENTER
+                if (icon != 0) foreground = context.getDrawable(icon)?.mutate()?.apply { setTint(palette.ink) }
                 val cap = GradientDrawable().apply {
-                    cornerRadius = dp(6).toFloat()
+                    cornerRadius = dp(8).toFloat()
                     setColor(when (key.code) {
+                        LANGUAGE, VOICE -> palette.surface
                         ENTER -> palette.enter
-                        BACKSPACE, ' '.code -> palette.action
-                        else -> palette.letter
+                        in 'a'.code..'z'.code, ' '.code, EMOJI, ','.code, '.'.code -> palette.letter
+                        else -> palette.action
                     })
                 }
                 backgroundTintList = null
-                background = InsetDrawable(RippleDrawable(ColorStateList.valueOf(palette.ripple), cap, null), dp(2))
+                background = InsetDrawable(RippleDrawable(ColorStateList.valueOf(palette.ripple), cap, null), dp(3), dp(5), dp(3), dp(5))
                 var touchX = Float.NaN
                 var touchY = Float.NaN
-                if (index < letterCount) setOnTouchListener { _, event ->
+                if (letterIndex >= 0) setOnTouchListener { _, event ->
                     touchX = if (event.actionMasked == MotionEvent.ACTION_UP) event.x else Float.NaN
                     touchY = if (event.actionMasked == MotionEvent.ACTION_UP) event.y else Float.NaN
                     false // Let Button own taps, feedback, and accessibility clicks.
                 }
                 if (key.code == ' '.code) enableCursorDrag(this)
                 setOnClickListener {
-                    val cells = bounds
-                    val result = if (adapt && cells != null && touchX.isFinite()) {
-                        adaptTap(cells, letterCount, index, left - this@KeyboardView.paddingLeft + touchX,
+                    if (key.code == symbolsCode) {
+                        symbols = !symbols
+                        shifted = false
+                        updateKeys()
+                        return@setOnClickListener
+                    }
+                    if (key.code == shiftCode) {
+                        shifted = !shifted
+                        updateKeys()
+                        return@setOnClickListener
+                    }
+                    val cells = letterBounds
+                    val result = if (!symbols && adapt && cells != null && touchX.isFinite()) {
+                        adaptTap(cells, letters.size, letterIndex, left - this@KeyboardView.paddingLeft + touchX,
                             top - this@KeyboardView.paddingTop + touchY, bias)
                     } else null
                     touchX = Float.NaN
                     if (result != null) bias = result[1]
-                    onKey(if (result == null) key.code else keys[result[0].toInt()].code)
+                    val code = when {
+                        letterIndex < 0 -> key.code
+                        symbols -> symbolKeys[letterIndex].code
+                        else -> {
+                            val letter = keys[letters[result?.get(0)?.toInt() ?: letterIndex]].code.toChar()
+                            if (shifted) letter.uppercaseChar().code else letter.code
+                        }
+                    }
+                    onKey(code)
+                    if (letterIndex >= 0 && shifted) {
+                        shifted = false
+                        updateKeys()
+                    }
                 }
                 if (key.code == EMOJI) emoji = this
-                if (key.code == PASTE) paste = this
                 if (key.code == VOICE) microphone = this
+                if (key.code == symbolsCode) mode = this
+                if (key.code == shiftCode) shift = this
+                if (key.code == ' '.code) space = this
                 if (key.code == LANGUAGE) {
                     language = this
                     setOnLongClickListener {
@@ -110,6 +169,31 @@ internal class KeyboardView(
                     }
                 }
             })
+        }
+    }
+
+    private fun updateKeys() {
+        letters.forEachIndexed { index, key ->
+            val letter = keys[key].code.toChar()
+            (getChildAt(key) as Button).text = when {
+                symbols -> symbolKeys[index]
+                shifted -> letter.uppercaseChar()
+                else -> letter
+            }.toString()
+        }
+        mode.text = if (symbols) "ABC" else "123"
+        mode.contentDescription = if (symbols) "Letters" else "Numbers and symbols"
+        shift.isEnabled = !symbols
+        shift.alpha = if (symbols) 0.4f else 1f
+        shift.text = if (shifted) "⬆" else "⇧"
+        shift.contentDescription = if (shifted) "Shift on" else "Shift"
+    }
+
+    fun resetLayer() {
+        if (symbols || shifted) {
+            symbols = false
+            shifted = false
+            updateKeys()
         }
     }
 
@@ -169,8 +253,6 @@ internal class KeyboardView(
     fun resetTouch(adapt: Boolean) {
         emoji.isEnabled = adapt
         emoji.alpha = if (adapt) 1f else 0.4f
-        paste.isEnabled = adapt
-        paste.alpha = if (adapt) 1f else 0.4f
         microphone.isEnabled = adapt
         microphone.alpha = if (adapt) 1f else 0.4f
         this.adapt = adapt
@@ -179,12 +261,13 @@ internal class KeyboardView(
     }
 
     fun showListening(active: Boolean) {
-        microphone.text = if (active) "×" else "Mic"
+        microphone.text = if (active) "×" else ""
+        microphone.foreground?.alpha = if (active) 0 else 255
         microphone.contentDescription = if (active) "Cancel dictation" else "Voice input"
     }
 
     fun showLanguage(telex: Boolean) {
-        language.text = if (telex) "VI" else "EN"
+        space.text = if (telex) "VI" else "EN"
         val action = if (telex) "Vietnamese. Switch to English" else "English. Switch to Vietnamese"
         language.contentDescription = "$action. Hold for settings"
     }
@@ -193,7 +276,7 @@ internal class KeyboardView(
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 visits.clear()
-                if (glideEnabled()) letterAt(event.x, event.y, false)?.let { visits.append(it) }
+                if (!symbols && !shifted && glideEnabled()) letterAt(event.x, event.y, false)?.let { visits.append(it) }
             }
             MotionEvent.ACTION_MOVE -> if (visits.isNotEmpty()) {
                 recordMove(event)
@@ -232,7 +315,7 @@ internal class KeyboardView(
     }
 
     private fun letterAt(x: Float, y: Float, centerOnly: Boolean): Char? {
-        for (index in 0 until letterCount) {
+        for (index in letters) {
             val key = getChildAt(index)
             val marginX = if (centerOnly) key.width * 0.23f else 0f
             val marginY = if (centerOnly) key.height * 0.23f else 0f
@@ -245,12 +328,20 @@ internal class KeyboardView(
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val width = MeasureSpec.getSize(widthMeasureSpec)
         // Keep room for the editor on short displays, including landscape.
-        val rowHeight = (resources.configuration.screenHeightDp / 8).coerceIn(36, 52)
+        val rowHeight = (resources.configuration.screenHeightDp / 8).coerceIn(35, 54)
         val height = resolveSize(dp(rowHeight) * rows.size + paddingTop + paddingBottom, heightMeasureSpec)
         val cells = fit(weights, width - paddingLeft - paddingRight, height - paddingTop - paddingBottom)
         bounds = cells
+        letterBounds = cells?.let {
+            IntArray(letters.size * 4).also { compact ->
+                letters.forEachIndexed { index, key ->
+                    val offset = keyCells[key] * 4
+                    it.copyInto(compact, index * 4, offset, offset + 4)
+                }
+            }
+        }
         for (i in 0 until childCount) {
-            val offset = i * 4
+            val offset = keyCells[i] * 4
             val w = if (cells == null) 0 else cells[offset + 2] - cells[offset]
             val h = if (cells == null) 0 else cells[offset + 3] - cells[offset + 1]
             getChildAt(i).measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY),
@@ -262,7 +353,7 @@ internal class KeyboardView(
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
         val cells = bounds
         for (i in 0 until childCount) {
-            val offset = i * 4
+            val offset = keyCells[i] * 4
             val child: View = getChildAt(i)
             if (cells == null) child.layout(0, 0, 0, 0)
             else child.layout(paddingLeft + cells[offset], paddingTop + cells[offset + 1],
