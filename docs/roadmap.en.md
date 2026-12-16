@@ -6,7 +6,7 @@ KivBoard prioritizes Vietnamese input and focuses on shipping Android first. The
 
 **M15–M20 checks at `541877a` (15 Dec 2026).** The debug APK build, Android Lint, all five Android unit tests, and the Rust suite passed. A separate editor app on the Android 15 x86_64 emulator (440 × 900, KVM and SwiftShader) did not reproduce the SurfaceControl timeout seen when opening the emoji panel on Android 9 at `ae8051e2`. On-device speech recognition was unavailable on Android 9.
 
-**Next: prepare the Google Play Internal testing build for M29.** The user confirmed that Beta APK `2febe35` passed the combined PKU110 check: typing and editing Vietnamese and English in two apps, adding and removing keyboards, inserting consecutive emoji, and adjusting height and spacing in landscape. The test APK includes Telex; the M29 release bundle still delivers it through Google Play.
+**Next: sign the M29 candidate AAB with the upload key for Google Play Internal testing.** The user confirmed that Beta APK `2febe35` passed the combined PKU110 check: typing and editing Vietnamese and English in two apps, adding and removing keyboards, inserting consecutive emoji, and adjusting height and spacing in landscape. The test APK includes Telex; the release bundle still delivers it through Google Play.
 
 Milestone IDs stay stable for reference. M01 can run alongside M00 because it only sets up build entry points. Milestones within a phase do not have to run in numerical order. Record which checks ran and any acceptance exceptions.
 
@@ -71,6 +71,8 @@ For physical-device checks, record the build, device model, Android version, edi
 M25–M26: on the Android 15 x86_64 emulator, 50 repetitions of `qp` arrived in order (100/100 characters) over a 4.464-second injection run. This does not measure per-key latency. The editor received `việt wash hello ` using Telex, the language key, and autocorrect. Physical ARM64 measurements, real typing data, and Beta feedback are still open.
 
 M27–M29: the test-key-signed release APK installed on a Galaxy Tab S12 Ultra (`SM-X940_KR4`, Android 17) via Samsung Remote Test Lab. KivBoard became the default keyboard and appeared in Chrome; physical-device typing and editing were not confirmed. The unsigned `0.1.0` APK and AAB contain `arm64-v8a` and `x86_64`; the APK and ELF segments passed 16 KiB alignment checks. A clean test-key install passed on the Android 15 emulator. Play App Signing has not been configured and no AAB has been uploaded to Play Console.
+
+**M29 pre-upload checks (`7feaf00`).** The unsigned `0.1.0` AAB (`versionCode` 1) passed `bundletool validate`. Both ABIs still pass 16 KiB alignment checks. On an Android 15 emulator, the test-key-signed APK splits from the AAB installed cleanly and `Add New Keyboard` added Telex via bundletool local testing. This simulated on-demand delivery; it did not verify downloads from Google Play, Play App Signing, or upgrades through Internal testing.
 
 ## iOS and maintenance
 

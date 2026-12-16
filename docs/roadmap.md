@@ -6,7 +6,7 @@ KivBoard ưu tiên nhập tiếng Việt và tập trung phát hành Android tr�
 
 **Kiểm tra M15–M20 tại `541877a` (15/12/2026).** Build APK debug, Android Lint, 5 unit test Android và bộ test Rust đều qua. Đã thử trong ứng dụng soạn thảo riêng trên giả lập Android 15 x86_64 (440 × 900, KVM và SwiftShader), không gặp lại lỗi SurfaceControl khi mở bảng emoji từng thấy trên Android 9 tại `ae8051e2`. Android 9 không có nhận dạng giọng nói trên thiết bị.
 
-**Việc tiếp theo: chuẩn bị bản Google Play Internal testing cho M29.** Người dùng xác nhận APK Beta `2febe35` đạt lượt kiểm tra chung trên PKU110: gõ và sửa Việt/Anh trong hai ứng dụng, thêm và xóa bàn phím, chèn emoji liên tiếp, chỉnh chiều cao và khe phím khi xoay ngang. APK thử có sẵn Telex; gói phát hành vẫn tải Telex qua Google Play ở M29.
+**Việc tiếp theo: ký AAB ứng viên M29 bằng upload key để đưa lên Google Play Internal testing.** Người dùng xác nhận APK Beta `2febe35` đạt lượt kiểm tra chung trên PKU110: gõ và sửa Việt/Anh trong hai ứng dụng, thêm và xóa bàn phím, chèn emoji liên tiếp, chỉnh chiều cao và khe phím khi xoay ngang. APK thử có sẵn Telex; gói phát hành vẫn tải Telex qua Google Play.
 
 ID giữ nguyên để tham chiếu. M01 có thể làm song song với M00 vì chỉ dựng các điểm vào build; các milestone trong từng giai đoạn không nhất thiết chạy theo số thứ tự. Ghi rõ phần đã kiểm chứng và các ngoại lệ nghiệm thu.
 
@@ -71,6 +71,8 @@ Khi kiểm tra trên máy thật, ghi lại bản build, mẫu máy, phiên bả
 M25–M26: trên giả lập Android 15 x86_64, chuỗi nhanh `qp` lặp 50 lần nhận đúng 100/100 ký tự theo thứ tự trong 4,464 giây gửi thao tác. Đây không phải phép đo độ trễ từng phím. Trình soạn thảo nhận `việt wash hello ` với Telex, phím đổi ngôn ngữ và autocorrect. Chưa có số đo ARM64 hoặc dữ liệu gõ và phản hồi từ người dùng Beta.
 
 M27–M29: đã cài APK release ký khóa thử và chọn KivBoard mặc định trên Galaxy Tab S12 Ultra (`SM-X940_KR4`, Android 17) qua Samsung Remote Test Lab. Chrome hiển thị KivBoard; chưa xác nhận kết quả gõ/sửa trên máy thật. APK/AAB `0.1.0` chưa ký đều chứa `arm64-v8a` và `x86_64`; APK và các phân đoạn ELF đạt căn chỉnh 16 KiB. Bản ký khóa thử cài mới được trên giả lập Android 15. Chưa thiết lập Play App Signing hoặc tải AAB lên Play Console.
+
+**Kiểm tra trước khi tải lên M29 (`7feaf00`).** AAB `0.1.0` (`versionCode` 1) chưa ký qua `bundletool validate`. Hai ABI vẫn đạt căn chỉnh 16 KiB. Trên giả lập Android 15, cài sạch APK tách từ AAB bằng khóa thử; `Add New Keyboard` thêm được Telex qua chế độ local testing của bundletool. Lượt này mô phỏng giao gói theo yêu cầu, chưa xác minh tải gói từ Google Play, Play App Signing hay nâng cấp qua Internal testing.
 
 ## iOS và bảo trì
 
