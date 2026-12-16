@@ -7,6 +7,7 @@ import android.text.InputType
 import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InputConnection
 import kotlin.math.roundToInt
 
@@ -280,11 +281,23 @@ class KivBoardIme : InputMethodService() {
         val connection = currentInputConnection ?: return false
         val move = Runnable {
             if (!cursorEnabled() || currentInputConnection !== connection) return@Runnable
+            val vertical = key == KeyEvent.KEYCODE_DPAD_UP || key == KeyEvent.KEYCODE_DPAD_DOWN
+            if (vertical && (currentInputEditorInfo.inputType and InputType.TYPE_TEXT_FLAG_MULTI_LINE) == 0) return@Runnable
             lastSpaceAt = 0L
             voice.cancel()
-            // Let the editor handle visual direction and whole-character boundaries without reading its text.
             if (!commitComposition(connection)) return@Runnable
-            repeat(steps) { sendDownUpKeyEvents(key) }
+            if (vertical) {
+                // Do not send vertical DPAD events: the host can handle them by scrolling outside the editor.
+                val snapshot = connection.getExtractedText(ExtractedTextRequest(), 0) ?: return@Runnable
+                if (snapshot.startOffset != 0 || snapshot.partialStartOffset >= 0 ||
+                    snapshot.selectionStart != snapshot.selectionEnd) return@Runnable
+                val text = snapshot.text?.toString() ?: return@Runnable
+                val delta = if (key == KeyEvent.KEYCODE_DPAD_UP) -steps else steps
+                val target = verticalCaret(text, snapshot.selectionStart, delta) ?: return@Runnable
+                connection.setSelection(target, target)
+            } else {
+                repeat(steps) { sendDownUpKeyEvents(key) }
+            }
         }
         // TalkBack invokes the action as its menu closes, before the editor regains window focus.
         if (fromAccessibility) return keyboard?.postDelayed(move, 150L) == true

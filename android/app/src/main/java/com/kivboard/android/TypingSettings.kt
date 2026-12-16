@@ -522,6 +522,26 @@ class TypingSettings : Activity() {
         minHeight = dp(52)
         textSize = 16f
         setTextColor(ink)
+        splitTrack = false
+        switchMinWidth = dp(44)
+        trackDrawable = GradientDrawable().apply {
+            setColor(-1)
+            setSize(dp(44), dp(24))
+            cornerRadius = dp(12).toFloat()
+        }
+        thumbDrawable = object : android.graphics.drawable.InsetDrawable(GradientDrawable().apply {
+            setColor(-1)
+            setSize(dp(18), dp(18))
+            shape = GradientDrawable.OVAL
+        }, dp(3)) {
+            // Keep the inset inside the thumb bounds rather than adding it to switch layout padding.
+            override fun getPadding(padding: android.graphics.Rect): Boolean {
+                padding.setEmpty()
+                return false
+            }
+        }
+        trackTintList = ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+            intArrayOf(0xFFB6CEF3.toInt(), 0xFFD1D7DF.toInt()))
         thumbTintList = ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
             intArrayOf(accent, 0xFF7A8884.toInt()))
         isChecked = preferences.getBoolean(key, default)
