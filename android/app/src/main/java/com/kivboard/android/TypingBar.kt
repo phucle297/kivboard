@@ -40,7 +40,7 @@ internal class TypingBar(
     init {
         setBackgroundColor(palette.surface)
         gravity = Gravity.CENTER_VERTICAL
-        setPadding(dp(8), 0, dp(8), 0)
+        setPadding(dp(8), dp(6), dp(8), 0)
         addView(toggle, LayoutParams(dp(48), dp(48)))
         addView(language, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
         addView(words, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))

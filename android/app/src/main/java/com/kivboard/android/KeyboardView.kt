@@ -93,7 +93,7 @@ internal class KeyboardView(
     } + listOf(
         listOf(Key("123", symbolsCode, 3, "Numbers and symbols"), Key("", EMOJI, description = "Emoji"),
             Key(",", ','.code), Key("VI", ' '.code, 8, "Space"), Key(".", '.'.code), Key("⏎", ENTER, 3, "Enter")),
-        listOfNotNull(Key("", LANGUAGE, 4), Key("⌄", HIDE_KEYBOARD, 4, "Hide keyboard").takeIf { hasHideKey }) +
+        listOfNotNull(Key("", LANGUAGE, 4), Key("", HIDE_KEYBOARD, 4, "Hide keyboard").takeIf { hasHideKey }) +
             listOf(null, Key("", VOICE, 4)),
     )
     private lateinit var emoji: Button
@@ -142,8 +142,9 @@ internal class KeyboardView(
             }
             requestLayout()
         }
-    private val capInsetX get() = dp(3 - keycapSize / 2)
-    private val capInsetY get() = dp(5 - keycapSize)
+    private val capInsetX get() = dp(4 - keycapSize / 2)
+    private val capInsetY get() = dp(if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE)
+        3 - keycapSize / 2 else 6 - keycapSize)
     var resizing = false
         set(value) {
             field = value
@@ -210,6 +211,7 @@ internal class KeyboardView(
                 setPadding(0, 0, 0, 0)
                 val icon = when (key.code) {
                     LANGUAGE -> R.drawable.key_globe
+                    HIDE_KEYBOARD -> R.drawable.key_hide_keyboard
                     VOICE -> R.drawable.key_mic
                     else -> 0
                 }
@@ -626,7 +628,7 @@ internal class KeyboardView(
             val metrics = resources.displayMetrics
             labelPaint.set(key.paint)
             labelPaint.textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, nominalSp, metrics) *
-                capHeight / dp(44).coerceAtLeast(1)
+                capHeight / dp(if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) 34 else 44)
             labelPaint.getFontMetrics(labelMetrics)
             val labelHeight = labelMetrics.bottom - labelMetrics.top
             val labelWidth = labelPaint.measureText(key.text, 0, key.text.length)

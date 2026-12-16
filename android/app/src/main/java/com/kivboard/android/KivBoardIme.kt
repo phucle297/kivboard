@@ -215,7 +215,7 @@ class KivBoardIme : InputMethodService() {
         return android.widget.LinearLayout(this).apply {
             orientation = android.widget.LinearLayout.VERTICAL
             val barHeight = (48 * resources.displayMetrics.density).roundToInt()
-            addView(top, -1, barHeight)
+            addView(top, -1, -2)
             addView(resize, -1, barHeight)
             addView(bar, -1, -2)
             addView(keys, -1, -2)
