@@ -18,10 +18,16 @@ internal class TypingBar(
     showEmoji: () -> Unit,
     resize: () -> Unit,
     openSettings: () -> Unit,
+    hasHideKey: Boolean,
+    toggleHideKey: () -> Unit,
 ) : LinearLayout(context) {
     private val toggle = button("+", 24f, true)
     private val words = LinearLayout(context)
     private val tools = LinearLayout(context)
+    private val options = button("Dismiss key · ${if (hasHideKey) "On" else "Off"}", 14f, true).apply {
+        contentDescription = "Keyboard dismiss key, ${if (hasHideKey) "on" else "off"}"
+        setOnClickListener { toggleHideKey() }
+    }
     private val language = TextView(context).apply {
         gravity = Gravity.CENTER
         setTextColor(palette.ink)
@@ -34,11 +40,12 @@ internal class TypingBar(
     init {
         setBackgroundColor(palette.surface)
         gravity = Gravity.CENTER_VERTICAL
-        setPadding(dp(5), 0, dp(5), 0)
-        addView(toggle, LayoutParams(dp(44), dp(44)))
+        setPadding(dp(8), 0, dp(8), 0)
+        addView(toggle, LayoutParams(dp(48), dp(48)))
         addView(language, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
         addView(words, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
         addView(tools, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
+        addSlot(options)
         words.gravity = Gravity.CENTER_VERTICAL
         tools.gravity = Gravity.CENTER_VERTICAL
         words.addSlot(typed)
@@ -46,13 +53,20 @@ internal class TypingBar(
         tools.addSlot(emoji)
         tools.addSlot(button("Resize", 13f, true).apply { setOnClickListener { resize() } })
         tools.addSlot(button("Settings", 13f, true).apply { setOnClickListener { openSettings() } })
-        toggle.setOnClickListener { expand(tools.visibility != VISIBLE) }
+        tools.addView(button("⋯", 20f, true).apply {
+            contentDescription = "More keyboard options"
+            setOnClickListener {
+                tools.visibility = GONE
+                options.visibility = VISIBLE
+            }
+        }, LayoutParams(dp(48), dp(48)).apply { marginStart = dp(4) })
+        toggle.setOnClickListener { expand(tools.visibility != VISIBLE && options.visibility != VISIBLE) }
         correction.visibility = GONE
         expand(false)
     }
 
     fun showLanguage(inputLanguage: KeyboardLanguage, allowEmoji: Boolean) {
-        language.text = inputLanguage.title
+        language.text = if (allowEmoji) "${inputLanguage.title} · Start typing" else inputLanguage.title
         emoji.visibility = if (allowEmoji) VISIBLE else GONE
     }
 
@@ -66,6 +80,7 @@ internal class TypingBar(
     fun expand(open: Boolean) {
         toggle.text = if (open) "‹" else "+"
         toggle.contentDescription = if (open) "Hide keyboard tools" else "Show keyboard tools"
+        options.visibility = GONE
         tools.visibility = if (open) VISIBLE else GONE
         val hasWord = typed.text.isNotEmpty()
         words.visibility = if (!open && hasWord) VISIBLE else GONE
@@ -73,7 +88,7 @@ internal class TypingBar(
     }
 
     private fun LinearLayout.addSlot(button: Button) {
-        addView(button, LayoutParams(0, dp(44), 1f).apply { marginStart = dp(4) })
+        addView(button, LayoutParams(0, dp(48), 1f).apply { marginStart = dp(4) })
     }
 
     private fun button(label: String, size: Float, filled: Boolean = false) = Button(context).apply {

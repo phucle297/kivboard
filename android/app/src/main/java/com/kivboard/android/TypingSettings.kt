@@ -32,6 +32,10 @@ class TypingSettings : Activity() {
     private lateinit var languageList: LinearLayout
     private lateinit var editLanguages: Button
     private lateinit var addLanguage: Button
+    private lateinit var dismissKeySwitch: Switch
+    private val dismissKeyListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
+        if (key == "hide_keyboard_key") dismissKeySwitch.isChecked = prefs.getBoolean(key, false)
+    }
     private var editingLanguages = false
     private var downloadingVietnamese = false
     private var vietnameseAvailable = false
@@ -67,9 +71,9 @@ class TypingSettings : Activity() {
         }
     }
     private var packDownloader: SpeechRecognizer? = null
-    private val ink = 0xFF152F2B.toInt()
-    private val accent = 0xFF216C5F.toInt()
-    private val canvasColor = 0xFFF1F6F4.toInt()
+    private val ink = 0xFF20242C.toInt()
+    private val accent = 0xFF175DC7.toInt()
+    private val canvasColor = 0xFFF2F4F8.toInt()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -77,37 +81,42 @@ class TypingSettings : Activity() {
             orientation = LinearLayout.VERTICAL
             val inset = dp(16)
             setPadding(inset, inset, inset, inset)
-            if (Build.VERSION.SDK_INT >= 30) setOnApplyWindowInsetsListener { view, insets ->
-                val safe = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
-                view.setPadding(inset + safe.left, inset + safe.top, inset + safe.right, inset + safe.bottom)
-                insets
-            }
             isFocusableInTouchMode = true
             addView(LinearLayout(context).apply {
-                orientation = LinearLayout.VERTICAL
-                background = rounded(ink)
-                setPadding(dp(20), dp(16), dp(20), dp(18))
+                gravity = Gravity.CENTER_VERTICAL
+                background = rounded(-1)
+                setPadding(dp(16), dp(12), dp(16), dp(12))
+                addView(android.widget.ImageView(context).apply {
+                    setImageResource(R.mipmap.kivboard_icon)
+                }, LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginEnd = dp(12) })
                 addView(TextView(context).apply {
                     text = "KivBoard"
-                    textSize = 32f
+                    textSize = 24f
                     setTypeface(typeface, Typeface.BOLD)
-                    setTextColor(-1)
+                    setTextColor(ink)
                     setAccessibilityHeadingCompat()
                 })
-                addView(TextView(context).apply {
-                    text = "Keyboard settings"
-                    textSize = 14f
-                    setTextColor(0xFFBDE3D7.toInt())
-                })
             })
-            section("Keyboard size") { addSizeControl(this) }
+            section("Keyboard") {
+                addLayoutPicker(this)
+                addView(preferenceSwitch("Show suggestion bar", "show_typing_bar", true))
+                dismissKeySwitch = preferenceSwitch("Show dismiss key", "hide_keyboard_key")
+                addView(dismissKeySwitch)
+                addView(EditText(context).apply {
+                    hint = "Try the keyboard"
+                    setSingleLine(true)
+                    inputType = InputType.TYPE_CLASS_TEXT
+                    isSaveEnabled = false
+                    textSize = 16f
+                    backgroundTintList = ColorStateList.valueOf(accent)
+                })
+            }
             addLanguageSettings(this)
             section("Typing") {
             addView(preferenceSwitch("Autocorrect", "correction"))
-            addView(TextView(context).apply { text = "Correct English and Vietnamese dictionary words when you press Space or Enter. Off by default." })
+            addView(preferenceSwitch("Show key preview", "key_preview"))
             addView(preferenceSwitch("Auto-capitalization", "auto_capitalize", true))
             addView(preferenceSwitch("Double-space period", "double_space_period", true))
-            addView(preferenceSwitch("Show key preview", "key_preview"))
             addView(preferenceSwitch("English glide typing", "glide"))
             addView(TextView(context).apply { text = "Slide across letters in EN mode. Works offline with the starter dictionary." })
             }
@@ -161,25 +170,7 @@ class TypingSettings : Activity() {
                 addView(status)
             }
             }
-            section("Emoji") {
-            addView(preferenceSwitch("Save up to 16 recent emoji on this device", SAVE_RECENTS).apply {
-                setOnCheckedChangeListener { _, enabled ->
-                    preferences.edit().putBoolean(SAVE_RECENTS, enabled).apply {
-                        if (!enabled) remove(RECENTS)
-                    }.apply()
-                }
-            })
-            addView(TextView(context).apply {
-                text = "Open ☺ to browse or search in Vietnamese and English. Hold an emoji to see available skin tones."
-            })
-            addView(Button(context).apply {
-                text = "Clear recent emoji"
-                setOnClickListener {
-                    preferences.edit().remove(RECENTS).apply()
-                    android.widget.Toast.makeText(context, "Recent emoji cleared", android.widget.Toast.LENGTH_SHORT).show()
-                }
-            })
-            }
+            section("Keyboard size") { addSizeControl(this) }
             section("Keyboard theme") {
             addView(android.widget.RadioGroup(context).apply {
                 val choices = listOf("dark", "light", "system")
@@ -194,7 +185,6 @@ class TypingSettings : Activity() {
                 }
             })
             }
-            section("Letter layout") { addLayoutEditor(this) }
             section("Manage KivBoard") {
             addView(Button(context).apply {
                 text = "Android app info"
@@ -221,6 +211,11 @@ class TypingSettings : Activity() {
         setContentView(ScrollView(this).apply {
             setBackgroundColor(canvasColor)
             addView(panel)
+            if (Build.VERSION.SDK_INT >= 30) setOnApplyWindowInsetsListener { view, insets ->
+                val safe = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout() or WindowInsets.Type.ime())
+                view.setPadding(safe.left, safe.top, safe.right, safe.bottom)
+                insets
+            }
         })
         if (Build.VERSION.SDK_INT >= 30) {
             val lightStatusBar = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
@@ -231,6 +226,8 @@ class TypingSettings : Activity() {
 
     override fun onStart() {
         super.onStart()
+        dismissKeySwitch.isChecked = preferences.getBoolean("hide_keyboard_key", false)
+        preferences.registerOnSharedPreferenceChangeListener(dismissKeyListener)
         delivery.registerListener(packListener)
         renderLanguages()
         delivery.sessionStates.addOnSuccessListener(this) { sessions ->
@@ -243,6 +240,7 @@ class TypingSettings : Activity() {
     }
 
     override fun onStop() {
+        preferences.unregisterOnSharedPreferenceChangeListener(dismissKeyListener)
         delivery.unregisterListener(packListener)
         super.onStop()
     }
@@ -366,10 +364,10 @@ class TypingSettings : Activity() {
         val card = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             background = rounded(-1)
-            setPadding(dp(16), dp(14), dp(16), dp(14))
+            setPadding(dp(16), dp(12), dp(16), dp(12))
             val heading = TextView(context).apply {
                 text = title
-                textSize = 19f
+                textSize = 18f
                 setTypeface(typeface, Typeface.BOLD)
                 setTextColor(ink)
                 setAccessibilityHeadingCompat()
@@ -410,14 +408,6 @@ class TypingSettings : Activity() {
             setTextColor(ink)
         })
         addView(keycapSlider)
-        addView(EditText(context).apply {
-            hint = "Tap to open the keyboard"
-            setSingleLine(true)
-            inputType = InputType.TYPE_CLASS_TEXT
-            isSaveEnabled = false
-            textSize = 16f
-            backgroundTintList = ColorStateList.valueOf(accent)
-        })
     }
 
     override fun onDestroy() {
@@ -461,12 +451,57 @@ class TypingSettings : Activity() {
         }
     }
 
-    private fun addLayoutEditor(panel: LinearLayout) = with(panel) {
+    private fun addLayoutPicker(panel: LinearLayout) = with(panel) {
+        val modes = listOf("By language") + letterPresets.keys + "Custom"
+        val label = languageAction("").apply {
+            gravity = Gravity.START or Gravity.CENTER_VERTICAL
+            setPadding(0, 0, 0, 0)
+            textSize = 16f
+        }
+        fun selected() = preferences.getString(LETTER_LAYOUT_MODE, null)
+            ?: if (parseLetterRows(preferences.getString(LETTER_LAYOUT, null)) != null) "Custom" else modes.first()
+        fun refresh() { label.text = "Letter layout · ${selected()}  ›" }
+        refresh()
+        label.setOnClickListener {
+            AlertDialog.Builder(context).setTitle("Letter layout").setSingleChoiceItems(
+                modes.toTypedArray(), modes.indexOf(selected()),
+            ) { dialog, index ->
+                dialog.dismiss()
+                val mode = modes[index]
+                if (mode == "Custom") {
+                    val editor = LinearLayout(context).apply {
+                        orientation = LinearLayout.VERTICAL
+                        setPadding(dp(24), dp(8), dp(24), dp(8))
+                    }
+                    val fields = addLayoutEditor(editor)
+                    val custom = AlertDialog.Builder(context).setTitle("Custom letter layout")
+                        .setView(ScrollView(context).apply { addView(editor) })
+                        .setNegativeButton(android.R.string.cancel, null).setPositiveButton("Save", null).show()
+                    custom.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                        val encoded = fields.joinToString("\n") { it.text.toString().lowercase() }
+                        if (parseLetterRows(encoded) == null) {
+                            fields.first().error = "Use 10, 9 and 7 letters, with no repeats."
+                        } else {
+                            preferences.edit().putString(LETTER_LAYOUT, encoded).putString(LETTER_LAYOUT_MODE, mode).apply()
+                            refresh()
+                            custom.dismiss()
+                        }
+                    }
+                } else {
+                    preferences.edit().putString(LETTER_LAYOUT_MODE, mode).apply()
+                    refresh()
+                }
+            }.setNegativeButton(android.R.string.cancel, null).show()
+        }
+        addView(label)
+    }
+
+    private fun addLayoutEditor(panel: LinearLayout): List<EditText> = with(panel) {
         addView(TextView(context).apply {
             text = "Use every letter a–z once across three rows. Applies when you reopen the keyboard."
         })
         val rows = parseLetterRows(preferences.getString(LETTER_LAYOUT, null)) ?: qwertyRows
-        val fields = rows.mapIndexed { index, row ->
+        rows.mapIndexed { index, row ->
             val field = EditText(context).apply {
                 id = View.generateViewId()
                 setSingleLine(true)
@@ -480,33 +515,12 @@ class TypingSettings : Activity() {
             addView(field)
             field
         }
-        val status = TextView(context).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
-        addView(Button(context).apply {
-            text = "Save layout"
-            setOnClickListener {
-                val encoded = fields.joinToString("\n") { it.text.toString().lowercase() }
-                if (parseLetterRows(encoded) == null) {
-                    status.text = "Use 10, 9, and 7 letters in order, with no repeats."
-                } else {
-                    preferences.edit().putString(LETTER_LAYOUT, encoded).apply()
-                    status.text = "Layout saved"
-                }
-            }
-        })
-        addView(Button(context).apply {
-            text = "Restore QWERTY"
-            setOnClickListener {
-                preferences.edit().remove(LETTER_LAYOUT).apply()
-                fields.zip(qwertyRows).forEach { (field, default) -> field.setText(default) }
-                status.text = "QWERTY restored"
-            }
-        })
-        addView(status)
     }
 
     private fun preferenceSwitch(label: String, key: String, default: Boolean = false) = Switch(this).apply {
         text = label
-        minHeight = dp(50)
+        minHeight = dp(52)
+        textSize = 16f
         setTextColor(ink)
         thumbTintList = ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
             intArrayOf(accent, 0xFF7A8884.toInt()))

@@ -50,6 +50,7 @@ internal class KeyboardView(
     val letterRows: List<String>,
     val split: Boolean,
     val inputLanguage: KeyboardLanguage,
+    val hasHideKey: Boolean,
     onKey: (Int) -> Unit,
     openSettings: () -> Unit,
     private val glideEnabled: () -> Boolean,
@@ -92,7 +93,8 @@ internal class KeyboardView(
     } + listOf(
         listOf(Key("123", symbolsCode, 3, "Numbers and symbols"), Key("", EMOJI, description = "Emoji"),
             Key(",", ','.code), Key("VI", ' '.code, 8, "Space"), Key(".", '.'.code), Key("⏎", ENTER, 3, "Enter")),
-        listOf(Key("", LANGUAGE, 4), null, Key("", VOICE, 4)),
+        listOfNotNull(Key("", LANGUAGE, 4), Key("⌄", HIDE_KEYBOARD, 4, "Hide keyboard").takeIf { hasHideKey }) +
+            listOf(null, Key("", VOICE, 4)),
     )
     private lateinit var emoji: Button
     private lateinit var microphone: Button
@@ -111,7 +113,7 @@ internal class KeyboardView(
         // The bottom row straddles the gap with a shared, centered space bar.
         val widths = if (split && index == 3) listOf(3, 2, 2, 10, 2, 5) else row.mapIndexed { column, key ->
             key?.weight ?: when {
-                index == rows.lastIndex -> 12
+                index == rows.lastIndex -> if (hasHideKey) 8 else 12
                 split && column == if (index == 1) 6 else 5 -> 4
                 else -> 1
             }
@@ -216,7 +218,7 @@ internal class KeyboardView(
                 val cap = GradientDrawable().apply {
                     cornerRadius = dp(8).toFloat()
                     setColor(when (key.code) {
-                        LANGUAGE, VOICE -> palette.surface
+                        LANGUAGE, VOICE, HIDE_KEYBOARD -> palette.surface
                         ENTER -> palette.enter
                         in 'a'.code..'z'.code, ' '.code, EMOJI, ','.code, '.'.code -> palette.letter
                         else -> palette.action
@@ -504,6 +506,7 @@ internal class KeyboardView(
         }
         preview = PopupWindow(label, width, height, false).apply {
             isTouchable = false
+            animationStyle = 0
             elevation = dp(5).toFloat()
             showAsDropDown(key, (key.width - width) / 2, -key.height - height + dp(4))
         }

@@ -14,6 +14,7 @@ private const val COMMIT = -1
 internal const val BACKSPACE = -2
 internal const val ENTER = -3
 internal const val LANGUAGE = -4
+internal const val HIDE_KEYBOARD = -10
 
 class KivBoardIme : InputMethodService() {
     private var typingBar: TypingBar? = null
@@ -141,11 +142,15 @@ class KivBoardIme : InputMethodService() {
     private fun showKeyboard() {
         val rows = savedLetterRows()
         if (keyboard?.inputLanguage != activeLanguage || keyboard?.letterRows != rows ||
-            keyboard?.palette != currentTheme() || keyboard?.split != splitLandscape()) {
+            keyboard?.palette != currentTheme() || keyboard?.split != splitLandscape() ||
+            keyboard?.hasHideKey != preferences.getBoolean("hide_keyboard_key", false)) {
             setInputView(createKeyboard(rows))
         }
         keyboard?.showLanguage(nextLanguage)
         typingBar?.showLanguage(activeLanguage, canCompose)
+        if (resizeBar?.visibility != View.VISIBLE && emojis?.visibility != View.VISIBLE) {
+            typingBar?.visibility = typingBarVisibility()
+        }
         keyboard?.heightPercent = savedHeight()
         updateAutoShift()
     }
@@ -158,8 +163,9 @@ class KivBoardIme : InputMethodService() {
             night == android.content.res.Configuration.UI_MODE_NIGHT_YES)
     }
 
-    private fun savedLetterRows() = if (activeLanguage.hasDictionary)
-        parseLetterRows(preferences.getString(LETTER_LAYOUT, null)) ?: qwertyRows else activeLanguage.layout
+    private fun savedLetterRows() = preferences.letterRows(activeLanguage)
+
+    private fun typingBarVisibility() = if (preferences.getBoolean("show_typing_bar", true)) View.VISIBLE else View.GONE
 
     private fun isLandscape() = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
 
@@ -175,19 +181,24 @@ class KivBoardIme : InputMethodService() {
         emojis?.close()
         voice.cancel()
         val palette = currentTheme()
-        val top = TypingBar(this, palette, ::acceptWord, { type(EMOJI) }, ::beginResize, ::openSettings)
+        val hasHideKey = preferences.getBoolean("hide_keyboard_key", false)
+        val top = TypingBar(this, palette, ::acceptWord, { type(EMOJI) }, ::beginResize, ::openSettings, hasHideKey) {
+            preferences.edit().putBoolean("hide_keyboard_key", !hasHideKey).apply()
+            showKeyboard()
+        }
         typingBar = top
+        top.visibility = typingBarVisibility()
         top.showLanguage(activeLanguage, canCompose)
         updateWords(top)
         val bar = EmojiBar(this, preferences, palette, { open, search ->
-            top.visibility = if (open) View.GONE else View.VISIBLE
+            top.visibility = if (open) View.GONE else typingBarVisibility()
             keyboard?.visibility = if (open && !search) View.GONE else View.VISIBLE
             updateAutoShift()
         }) { text ->
             canCompose && isInputViewShown && insertText(text)
         }
         emojis = bar
-        val keys = KeyboardView(this, palette, rows, splitLandscape(), activeLanguage, ::type, ::openSettings, ::glideEnabled, ::typeGlide,
+        val keys = KeyboardView(this, palette, rows, splitLandscape(), activeLanguage, hasHideKey, ::type, ::openSettings, ::glideEnabled, ::typeGlide,
             ::cursorEnabled, ::moveCursor, ::deleteRepeatedly) { canCompose && preferences.getBoolean("key_preview", false) }
         keyboard = keys
         keys.heightPercent = savedHeight()
@@ -224,12 +235,12 @@ class KivBoardIme : InputMethodService() {
         if (resize.visibility != View.VISIBLE) return
         resize.end()
         keyboard?.resizing = false
-        typingBar?.visibility = View.VISIBLE
+        typingBar?.visibility = typingBarVisibility()
     }
 
     private fun updateWords(bar: TypingBar) {
         val word = composing.takeIf { canLearn }.orEmpty()
-        val replacement = if (activeLanguage.hasDictionary && word.length >= 3 && preferences.getBoolean("correction", false)) {
+        val replacement = if (activeLanguage.hasDictionary && word.length >= 3 && bar.visibility == View.VISIBLE) {
             val typed = edit(word, COMMIT, telex) ?: word
             correct(typed, telex, learnedWords().joinToString(" "), true)?.takeUnless { it == typed }
         } else null
@@ -321,6 +332,11 @@ class KivBoardIme : InputMethodService() {
             return
         }
         voice.cancel()
+        if (key == HIDE_KEYBOARD) {
+            commitComposition(connection)
+            requestHideSelf(0)
+            return
+        }
         if (key == LANGUAGE) {
             val next = nextLanguage
             if (next == null) {
