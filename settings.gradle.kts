@@ -16,3 +16,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "KivBoard"
 include(":android:app")
+include(":android:vietnamese")

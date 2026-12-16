@@ -4,11 +4,28 @@ use jni::sys::{JNI_TRUE, jboolean, jfloat, jfloatArray, jint, jintArray, jstring
 use kivboard_core::adaptive_hitbox::{adaptive_key, learn_bias};
 use kivboard_core::correction::correction;
 use kivboard_core::glide::decode_glide;
-use kivboard_core::language::{Language, starter_model};
+use kivboard_core::language::LanguageModel;
 use kivboard_core::layout::{KeyBounds, Layout};
 use kivboard_core::telex::handle_telex;
 use kivboard_core::touch::{Point, relative_position};
 use kivboard_core::{EditAction, KeyEvent, handle_key};
+use std::sync::{LazyLock, OnceLock};
+
+static ENGLISH: LazyLock<LanguageModel> =
+    LazyLock::new(|| LanguageModel::from_corpus(include_str!("../../../core/data/en.txt")));
+static VIETNAMESE: OnceLock<LanguageModel> = OnceLock::new();
+
+// SAFETY: This symbol matches the native method on KivBoardIme.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_kivboard_android_KivBoardIme_loadVietnamese(
+    mut env: JNIEnv<'_>,
+    _ime: JObject<'_>,
+    corpus: JString<'_>,
+) {
+    if let Ok(corpus) = env.get_string(&corpus).map(String::from) {
+        VIETNAMESE.get_or_init(|| LanguageModel::from_corpus(&corpus));
+    }
+}
 
 // SAFETY: This symbol matches the native method on KivBoardIme.
 #[unsafe(no_mangle)]
@@ -94,12 +111,11 @@ pub extern "system" fn Java_com_kivboard_android_KivBoardIme_correct(
 ) -> jstring {
     (|| {
         let typed = env.get_string(&typed).ok().map(String::from)?;
-        let language = if telex == JNI_TRUE {
-            Language::Vietnamese
+        let model = if telex == JNI_TRUE {
+            VIETNAMESE.get()?
         } else {
-            Language::English
+            &*ENGLISH
         };
-        let model = starter_model(language);
         let word = if model.frequency(&typed) > 0 {
             &typed
         } else if replace == JNI_TRUE {
@@ -127,7 +143,7 @@ pub extern "system" fn Java_com_kivboard_android_KivBoardIme_decodeGlide(
 ) -> jstring {
     (|| {
         let visits = env.get_string(&visits).ok().map(String::from)?;
-        let word = decode_glide(starter_model(Language::English), &visits)?;
+        let word = decode_glide(&ENGLISH, &visits)?;
         Some(env.new_string(word).ok()?.into_raw())
     })()
     .unwrap_or(std::ptr::null_mut())

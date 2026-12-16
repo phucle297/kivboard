@@ -25,7 +25,8 @@ class KivBoardIme : InputMethodService() {
     private var canCompose = false
     private var canLearn = false
     private val preferences by lazy { getSharedPreferences("typing", MODE_PRIVATE) }
-    private var telex = true
+    private var telex = false
+    private var vietnameseReady = false
     private var lastSpaceAt = 0L
     private var spaceCaret = -1
     private var keyboard: KeyboardView? = null
@@ -46,11 +47,20 @@ class KivBoardIme : InputMethodService() {
     private external fun edit(composing: String, key: Int, telex: Boolean): String?
     private external fun correct(typed: String, telex: Boolean, learned: String, replace: Boolean): String?
     private external fun decodeGlide(visits: String): String?
+    private external fun loadVietnamese(corpus: String)
 
     override fun onCreate() {
         super.onCreate()
         System.loadLibrary("kivboard_android")
-        telex = preferences.getBoolean("telex", true)
+        refreshLanguage()
+    }
+
+    private fun refreshLanguage() {
+        if (!vietnameseReady) vietnameseCorpus()?.let {
+            loadVietnamese(it)
+            vietnameseReady = true
+        }
+        telex = vietnameseReady && preferences.getBoolean(TYPING_LANGUAGE, false)
     }
 
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
@@ -114,11 +124,13 @@ class KivBoardIme : InputMethodService() {
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
-        telex = preferences.getBoolean("telex", true)
-        keyboard?.showLanguage(telex)
+        refreshLanguage()
+        keyboard?.showLanguage(telex, vietnameseReady)
         typingBar?.showLanguage(telex, canCompose)
         val rows = savedLetterRows()
-        if (keyboard?.letterRows != rows || keyboard?.palette != currentTheme()) setInputView(createKeyboard(rows))
+        if (keyboard?.letterRows != rows || keyboard?.palette != currentTheme() || keyboard?.split != splitLandscape()) {
+            setInputView(createKeyboard(rows))
+        }
         keyboard?.heightPercent = preferences.getInt(KEYBOARD_HEIGHT, DEFAULT_KEYBOARD_HEIGHT)
         updateAutoShift()
     }
@@ -132,6 +144,9 @@ class KivBoardIme : InputMethodService() {
     }
 
     private fun savedLetterRows() = parseLetterRows(preferences.getString(LETTER_LAYOUT, null)) ?: qwertyRows
+
+    private fun splitLandscape() = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE &&
+        preferences.getBoolean(SPLIT_LANDSCAPE, false)
 
     private fun createKeyboard(rows: List<String>): View {
         endResize()
@@ -150,12 +165,12 @@ class KivBoardIme : InputMethodService() {
             canCompose && isInputViewShown && insertText(text)
         }
         emojis = bar
-        val keys = KeyboardView(this, palette, rows, ::type, ::openSettings, ::glideEnabled, ::typeGlide,
+        val keys = KeyboardView(this, palette, rows, splitLandscape(), ::type, ::openSettings, ::glideEnabled, ::typeGlide,
             ::cursorEnabled, ::moveCursor, ::deleteRepeatedly) { canCompose && preferences.getBoolean("key_preview", false) }
         keyboard = keys
         keys.heightPercent = preferences.getInt(KEYBOARD_HEIGHT, DEFAULT_KEYBOARD_HEIGHT)
         keys.showListening(false)
-        keys.showLanguage(telex)
+        keys.showLanguage(telex, vietnameseReady)
         keys.resetTouch(canLearn, canCompose)
         val resize = ResizeBar(this, palette, keys) { percent ->
             endResize()
@@ -284,10 +299,14 @@ class KivBoardIme : InputMethodService() {
         }
         voice.cancel()
         if (key == LANGUAGE) {
+            if (!vietnameseReady) {
+                openSettings()
+                return
+            }
             if (!commitComposition(connection)) return
             telex = !telex
-            preferences.edit().putBoolean("telex", telex).apply()
-            keyboard?.showLanguage(telex)
+            preferences.edit().putBoolean(TYPING_LANGUAGE, telex).apply()
+            keyboard?.showLanguage(telex, vietnameseReady)
             typingBar?.showLanguage(telex, canCompose)
             return
         }

@@ -19,9 +19,44 @@ import android.widget.RadioButton
 import android.widget.RadioGroup
 import android.widget.Switch
 import android.widget.TextView
+import com.google.android.play.core.splitinstall.SplitInstallException
+import com.google.android.play.core.splitinstall.SplitInstallManagerFactory
+import com.google.android.play.core.splitinstall.SplitInstallRequest
+import com.google.android.play.core.splitinstall.SplitInstallStateUpdatedListener
+import com.google.android.play.core.splitinstall.model.SplitInstallErrorCode
+import com.google.android.play.core.splitinstall.model.SplitInstallSessionStatus
 
 class TypingSettings : Activity() {
     private val preferences by lazy { getSharedPreferences("typing", MODE_PRIVATE) }
+    private val delivery by lazy { SplitInstallManagerFactory.create(applicationContext) }
+    private lateinit var vietnameseButton: RadioButton
+    private lateinit var englishButton: RadioButton
+    private lateinit var packStatus: TextView
+    private lateinit var download: Button
+    private var confirmingSession = 0
+    private val packListener = SplitInstallStateUpdatedListener { state ->
+        if (VIETNAMESE_PACK !in state.moduleNames()) return@SplitInstallStateUpdatedListener
+        when (state.status()) {
+            SplitInstallSessionStatus.INSTALLED -> {
+                preferences.edit().putBoolean(TYPING_LANGUAGE, true).apply()
+                renderLanguages()
+            }
+            SplitInstallSessionStatus.FAILED -> showPackError(state.errorCode())
+            SplitInstallSessionStatus.CANCELED -> renderLanguages("Download canceled.")
+            SplitInstallSessionStatus.REQUIRES_USER_CONFIRMATION -> {
+                if (confirmingSession != state.sessionId()) {
+                    confirmingSession = state.sessionId()
+                    if (!delivery.startConfirmationDialogForResult(state, this, 17)) {
+                        renderLanguages("Google Play couldn't open the download confirmation.")
+                    }
+                }
+            }
+            else -> {
+                packStatus.text = "Downloading Vietnamese from Google Play…"
+                download.isEnabled = false
+            }
+        }
+    }
     private var packDownloader: SpeechRecognizer? = null
     private val ink = 0xFF152F2B.toInt()
     private val accent = 0xFF216C5F.toInt()
@@ -58,21 +93,33 @@ class TypingSettings : Activity() {
             })
             section("Keyboard size") { addSizeControl(this) }
             section("Languages") {
-                addView(TextView(context).apply { text = "Installed with KivBoard · Works offline. Reopen the keyboard to apply." })
                 addView(RadioGroup(context).apply {
-                    val vietnamese = preferences.getBoolean("telex", true)
+                    orientation = LinearLayout.VERTICAL
                     for ((label, useTelex) in listOf("Tiếng Việt (Telex)" to true, "English" to false)) {
-                        addView(RadioButton(context).apply {
+                        val choice = RadioButton(context).apply {
                             id = View.generateViewId()
                             text = label
                             minHeight = dp(48)
-                            isChecked = vietnamese == useTelex
                             setOnClickListener {
-                                preferences.edit().putBoolean("telex", useTelex).apply()
+                                preferences.edit().putBoolean(TYPING_LANGUAGE, useTelex).apply()
                             }
-                        })
+                        }
+                        if (useTelex) vietnameseButton = choice else englishButton = choice
+                        addView(choice)
                     }
                 })
+                packStatus = TextView(context).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
+                addView(packStatus)
+                download = Button(context).apply {
+                    text = "Download Vietnamese"
+                    setOnClickListener {
+                        isEnabled = false
+                        packStatus.text = "Requesting Vietnamese from Google Play…"
+                        delivery.startInstall(SplitInstallRequest.newBuilder().addModule(VIETNAMESE_PACK).build())
+                            .addOnFailureListener(this@TypingSettings) { showPackError((it as? SplitInstallException)?.errorCode) }
+                    }
+                }
+                addView(download)
             }
             section("Typing") {
             addView(preferenceSwitch("Autocorrect", "correction"))
@@ -180,7 +227,7 @@ class TypingSettings : Activity() {
                 setOnClickListener {
                     android.app.AlertDialog.Builder(context)
                         .setTitle("Reset KivBoard?")
-                        .setMessage("Restore VI, QWERTY, Light and standard size. Erase learned words, recent emoji and custom settings. Android microphone permission stays unchanged.")
+                        .setMessage("Restore English, QWERTY, Light and standard size. Erase learned words, recent emoji and custom settings. Downloaded languages and microphone permission stay unchanged.")
                         .setNegativeButton(android.R.string.cancel, null)
                         .setPositiveButton("Reset") { _, _ ->
                             preferences.edit().clear().apply()
@@ -199,6 +246,46 @@ class TypingSettings : Activity() {
             window.insetsController?.setSystemBarsAppearance(lightStatusBar, lightStatusBar)
         }
         panel.requestFocus()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        delivery.registerListener(packListener)
+        renderLanguages()
+        delivery.sessionStates.addOnSuccessListener(this) { sessions ->
+            sessions.firstOrNull {
+                VIETNAMESE_PACK in it.moduleNames() && (it.status() in
+                    SplitInstallSessionStatus.PENDING..SplitInstallSessionStatus.INSTALLING ||
+                    it.status() == SplitInstallSessionStatus.REQUIRES_USER_CONFIRMATION)
+            }?.let(packListener::onStateUpdate)
+        }
+    }
+
+    override fun onStop() {
+        delivery.unregisterListener(packListener)
+        super.onStop()
+    }
+
+    private fun renderLanguages(message: String? = null) {
+        val available = vietnameseCorpus() != null
+        vietnameseButton.isEnabled = available
+        val vietnamese = available && preferences.getBoolean(TYPING_LANGUAGE, false)
+        if (vietnamese) vietnameseButton.isChecked = true else englishButton.isChecked = true
+        download.visibility = if (available) View.GONE else View.VISIBLE
+        download.isEnabled = true
+        packStatus.text = message ?: if (available) "Both languages work offline. Reopen the keyboard to switch."
+            else "English is ready. Download Vietnamese once from Google Play to use Telex offline."
+    }
+
+    private fun showPackError(code: Int?) {
+        renderLanguages(when (code) {
+            SplitInstallErrorCode.APP_NOT_OWNED, SplitInstallErrorCode.API_NOT_AVAILABLE,
+            SplitInstallErrorCode.PLAY_STORE_NOT_FOUND, SplitInstallErrorCode.MODULE_UNAVAILABLE ->
+                "Install KivBoard from Google Play to download Vietnamese."
+            SplitInstallErrorCode.NETWORK_ERROR -> "Check your connection and try again."
+            SplitInstallErrorCode.INSUFFICIENT_STORAGE -> "Free up space and try again."
+            else -> "Couldn't download Vietnamese. Try again."
+        })
     }
 
     private fun dp(value: Int) = (value * resources.displayMetrics.density + 0.5f).toInt()
@@ -231,8 +318,9 @@ class TypingSettings : Activity() {
 
     private fun addSizeControl(panel: LinearLayout) = with(panel) {
         addView(TextView(context).apply {
-            text = "Open KivBoard, tap + → Resize, then drag the top edge up or down. Tap Done to save."
+            text = "Open KivBoard, tap + → Resize, then drag the top handle. Tap OK to save."
         })
+        addView(preferenceSwitch("Split keyboard in landscape", SPLIT_LANDSCAPE))
         addView(EditText(context).apply {
             hint = "Tap to open the keyboard"
             setSingleLine(true)

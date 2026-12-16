@@ -3,7 +3,9 @@ package com.kivboard.android
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.ColorStateList
+import android.content.res.Configuration
 import android.graphics.Canvas
+import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.InsetDrawable
@@ -26,13 +28,14 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 internal const val KEYBOARD_HEIGHT = "keyboard_height_percent"
+internal const val SPLIT_LANDSCAPE = "split_landscape"
 internal const val MIN_KEYBOARD_HEIGHT = 80
 internal const val MAX_KEYBOARD_HEIGHT = 125
 internal const val DEFAULT_KEYBOARD_HEIGHT = 100
 
-internal fun keyboardRowHeight(screenHeightDp: Int, percent: Int): Int {
-    val normal = (screenHeightDp / 8).coerceIn(35, 54)
-    val maximum = (screenHeightDp / 7).coerceAtLeast(normal)
+internal fun keyboardRowHeight(screenHeightDp: Int, percent: Int, landscape: Boolean = false): Int {
+    val normal = if (landscape) (screenHeightDp / 12).coerceIn(28, 42) else (screenHeightDp / 8).coerceIn(35, 54)
+    val maximum = (screenHeightDp / if (landscape) 10 else 7).coerceAtLeast(normal)
     return (normal * percent.coerceIn(MIN_KEYBOARD_HEIGHT, MAX_KEYBOARD_HEIGHT) / 100f)
         .roundToInt().coerceIn(28, maximum)
 }
@@ -41,6 +44,7 @@ internal class KeyboardView(
     context: Context,
     val palette: KeyboardTheme,
     val letterRows: List<String>,
+    val split: Boolean,
     onKey: (Int) -> Unit,
     openSettings: () -> Unit,
     private val glideEnabled: () -> Boolean,
@@ -85,10 +89,27 @@ internal class KeyboardView(
     private lateinit var shift: Button
     private lateinit var mode: Button
     private lateinit var space: Button
-    private val weights = rows.flatMapIndexed { index, row ->
-        (if (index == 0) emptyList() else listOf(0)) + row.map { it?.weight ?: if (index == rows.lastIndex) 12 else 1 }
+    private val splitAfter = listOf(5, 6, 5, 4)
+    private val cellsByRow = rows.mapIndexed { index, row ->
+        if (!split || index == rows.lastIndex) row else {
+            val at = splitAfter[index]
+            row.take(at) + listOf(null) + row.drop(at)
+        }
+    }
+    private val weights = cellsByRow.flatMapIndexed { index, row ->
+        val amounts = row.map { it?.weight ?: if (index == rows.lastIndex) 12 else 1 }
+        val widths = if (split && index != rows.lastIndex) {
+            val at = splitAfter[index]
+            val left = amounts.take(at)
+            val right = amounts.drop(at + 1)
+            val leftTotal = left.sum()
+            val rightTotal = right.sum()
+            // Both sides occupy 42% of the row; the remaining 16% is the gutter.
+            left.map { it * rightTotal * 21 } + listOf(leftTotal * rightTotal * 8) + right.map { it * leftTotal * 21 }
+        } else amounts
+        if (index == 0) widths else listOf(0) + widths
     }.toIntArray()
-    private val keyCells = rows.flatten().mapIndexedNotNull { index, key -> index.takeIf { key != null } }
+    private val keyCells = cellsByRow.flatten().mapIndexedNotNull { index, key -> index.takeIf { key != null } }
     private val keys = rows.flatten().filterNotNull()
     private val letters = keys.indices.filter { keys[it].code in 'a'.code..'z'.code }
     private var bounds: IntArray? = null
@@ -105,7 +126,13 @@ internal class KeyboardView(
             if (value) cancelKeyHolds()
             importantForAccessibility = if (value) IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
                 else IMPORTANT_FOR_ACCESSIBILITY_AUTO
+            invalidate()
         }
+    private val resizeOutline = Paint().apply {
+        color = RESIZE_ACCENT
+        style = Paint.Style.STROKE
+        strokeWidth = dp(2).toFloat()
+    }
     private var adapt = false
     private var bias = 0f
     private val visits = StringBuilder()
@@ -468,10 +495,10 @@ internal class KeyboardView(
         microphone.contentDescription = if (active) "Cancel dictation" else "Voice input"
     }
 
-    fun showLanguage(telex: Boolean) {
+    fun showLanguage(telex: Boolean, vietnameseReady: Boolean) {
         space.text = if (telex) "VI" else "EN"
         val action = if (telex) "Vietnamese. Switch to English" else "English. Switch to Vietnamese"
-        language.contentDescription = "$action. Hold for settings"
+        language.contentDescription = if (vietnameseReady) "$action. Hold for settings" else "Open language settings"
     }
 
     override fun onInterceptTouchEvent(event: MotionEvent): Boolean {
@@ -531,11 +558,14 @@ internal class KeyboardView(
         return null
     }
 
+    fun rowHeightPx(percent: Int): Int = resources.configuration.let {
+        dp(keyboardRowHeight(it.screenHeightDp, percent, it.orientation == Configuration.ORIENTATION_LANDSCAPE))
+    }
+
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val width = MeasureSpec.getSize(widthMeasureSpec)
         // Keep room for the editor on short displays, including landscape.
-        val rowHeight = keyboardRowHeight(resources.configuration.screenHeightDp, heightPercent)
-        val height = resolveSize(dp(rowHeight) * rows.size + paddingTop + paddingBottom, heightMeasureSpec)
+        val height = resolveSize(rowHeightPx(heightPercent) * rows.size + paddingTop + paddingBottom, heightMeasureSpec)
         val cells = fit(weights, width - paddingLeft - paddingRight, height - paddingTop - paddingBottom)
         bounds = cells
         letterBounds = cells?.let {
@@ -565,6 +595,12 @@ internal class KeyboardView(
             else child.layout(paddingLeft + cells[offset], paddingTop + cells[offset + 1],
                 paddingLeft + cells[offset + 2], paddingTop + cells[offset + 3])
         }
+    }
+
+    override fun dispatchDraw(canvas: Canvas) {
+        super.dispatchDraw(canvas)
+        if (resizing) canvas.drawRect(paddingLeft.toFloat(), 1f,
+            (width - paddingRight).toFloat(), (height - paddingBottom).toFloat(), resizeOutline)
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).roundToInt()

@@ -22,6 +22,7 @@ android {
     }
 
     sourceSets.getByName("main").jniLibs.srcDir(nativeLibs)
+    dynamicFeatures += ":android:vietnamese"
 
     if (m00JniLibs.isPresent) {
         buildTypes.getByName("debug").applicationIdSuffix = ".m00"
@@ -76,5 +77,6 @@ tasks.configureEach {
 }
 
 dependencies {
+    implementation("com.google.android.play:feature-delivery:2.1.0")
     testImplementation("junit:junit:4.13.2")
 }

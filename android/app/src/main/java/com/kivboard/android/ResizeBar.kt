@@ -1,7 +1,8 @@
 package com.kivboard.android
 
 import android.content.Context
-import android.content.res.ColorStateList
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.Gravity
 import android.view.MotionEvent
@@ -10,6 +11,8 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.Button
 import android.widget.LinearLayout
 import kotlin.math.roundToInt
+
+internal val RESIZE_ACCENT = 0xFF395BDE.toInt()
 
 internal class ResizeBar(
     context: Context,
@@ -20,6 +23,8 @@ internal class ResizeBar(
     private var original = DEFAULT_KEYBOARD_HEIGHT
     private val handle = button(palette, "").apply {
         contentDescription = "Keyboard height"
+        setTextColor(Color.WHITE)
+        (background as GradientDrawable).setColor(RESIZE_ACCENT)
         accessibilityDelegate = object : View.AccessibilityDelegate() {
             override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
                 super.onInitializeAccessibilityNodeInfo(host, info)
@@ -47,8 +52,7 @@ internal class ResizeBar(
                     startPercent = keyboard.heightPercent
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    val standard = keyboardRowHeight(resources.configuration.screenHeightDp, DEFAULT_KEYBOARD_HEIGHT) *
-                        resources.displayMetrics.density * 5
+                    val standard = keyboard.rowHeightPx(DEFAULT_KEYBOARD_HEIGHT) * 5
                     setHeightPercent(startPercent + ((startY - event.rawY) * 100 / standard).roundToInt())
                 }
                 MotionEvent.ACTION_UP -> performClick()
@@ -63,9 +67,12 @@ internal class ResizeBar(
         gravity = Gravity.CENTER_VERTICAL
         setBackgroundColor(palette.surface)
         val side = (72 * resources.displayMetrics.density).roundToInt()
-        addView(button(palette, "Reset").apply { setOnClickListener { setHeightPercent(DEFAULT_KEYBOARD_HEIGHT) } }, side, -1)
-        addView(handle, LayoutParams(0, -1, 1f))
-        addView(button(palette, "Done").apply { setOnClickListener { save(keyboard.heightPercent) } }, side, -1)
+        val height = (36 * resources.displayMetrics.density).roundToInt()
+        val gap = (8 * resources.displayMetrics.density).roundToInt()
+        setPadding(gap, 0, gap, 0)
+        addView(button(palette, "Reset").apply { setOnClickListener { setHeightPercent(DEFAULT_KEYBOARD_HEIGHT) } }, side, height)
+        addView(handle, LayoutParams(0, height, 1f).apply { setMargins(gap, 0, gap, 0) })
+        addView(button(palette, "OK").apply { setOnClickListener { save(keyboard.heightPercent) } }, side, height)
     }
 
     fun begin() {
@@ -82,12 +89,15 @@ internal class ResizeBar(
 
     private fun setHeightPercent(percent: Int) {
         keyboard.heightPercent = percent.coerceIn(MIN_KEYBOARD_HEIGHT, MAX_KEYBOARD_HEIGHT)
-        handle.text = "↕  Drag · ${keyboard.heightPercent}%"
+        handle.text = "↕  ${keyboard.heightPercent}%"
     }
 
     private fun button(palette: KeyboardTheme, label: String) = Button(context).apply {
         setTextColor(palette.ink)
-        backgroundTintList = ColorStateList.valueOf(palette.action)
+        background = GradientDrawable().apply {
+            cornerRadius = 16 * resources.displayMetrics.density
+            setColor(palette.action)
+        }
         setPadding(0, 0, 0, 0)
         minimumWidth = 0
         minWidth = 0
