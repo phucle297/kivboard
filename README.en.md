@@ -2,6 +2,10 @@
 
 [Tiếng Việt](README.md)
 
+**[Download the latest Android APK](https://github.com/phucle297/kivboard/releases/latest/download/KivBoard-release.apk)** · [All releases](https://github.com/phucle297/kivboard/releases)
+
+Open `KivBoard-release.apk` on Android 8.0 or later (arm64-v8a or x86_64) to install both Vietnamese and English. If you have a debug build signed with another key, back up any data you want to keep before uninstalling it.
+
 KivBoard is a Vietnamese-first keyboard project, starting with Android. The debug APK registers KivBoard as a system keyboard and includes a settings screen. Run `./gradlew -Pstandalone :android:app:assembleDebug` for a single APK with Vietnamese and English. The default build retains the separate Play language pack.
 
 - [`android/app/`](android/app/) contains the IME and UI; [`android/native/`](android/native/) connects Android to Rust over JNI.

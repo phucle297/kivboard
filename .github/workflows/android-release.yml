@@ -30,7 +30,7 @@ jobs:
           rustup override set 1.93.1
 
       - name: Build standalone Vietnamese and English APK
-        run: ./gradlew --no-daemon -Pstandalone :android:app:assembleRelease
+        run: ./gradlew --no-daemon -Pstandalone -PapkVersionCode="$((GITHUB_RUN_NUMBER + 1))" :android:app:assembleRelease
 
       - name: Sign and verify APK
         shell: bash
@@ -63,3 +63,34 @@ jobs:
           path: KivBoard-release.apk
           if-no-files-found: error
           retention-days: 30
+
+  publish:
+    needs: apk
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    concurrency: android-release-publish
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: KivBoard-release-${{ github.sha }}
+
+      - name: Publish signed APK to GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          tag="android-$GITHUB_RUN_NUMBER"
+          if [[ "$(gh api "repos/$GH_REPO/commits/main" --jq .sha)" != "$GITHUB_SHA" ]]; then
+            echo "Skipping superseded build."
+            exit 0
+          fi
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release $tag already exists."
+            exit 0
+          fi
+          gh release create "$tag" KivBoard-release.apk \
+            --target "$GITHUB_SHA" --latest \
+            --title "KivBoard Android · Build $GITHUB_RUN_NUMBER" \
+            --notes "Tải [KivBoard-release.apk](https://github.com/$GH_REPO/releases/download/$tag/KivBoard-release.apk) để cài trên Android 8.0 trở lên (arm64-v8a, x86_64). Bản này có sẵn tiếng Việt và tiếng Anh."

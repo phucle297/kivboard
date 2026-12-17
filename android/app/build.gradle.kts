@@ -23,7 +23,7 @@ android {
         applicationId = "com.kivboard.android"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
+        versionCode = providers.gradleProperty("apkVersionCode").orNull?.toInt() ?: 1
         versionName = "0.1.0"
     }
 
