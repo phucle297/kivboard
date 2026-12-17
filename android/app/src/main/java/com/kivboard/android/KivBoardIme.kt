@@ -88,8 +88,9 @@ class KivBoardIme : InputMethodService() {
         canCompose = (type and InputType.TYPE_MASK_CLASS) == InputType.TYPE_CLASS_TEXT &&
             variation in listOf(InputType.TYPE_TEXT_VARIATION_NORMAL,
                 InputType.TYPE_TEXT_VARIATION_SHORT_MESSAGE, InputType.TYPE_TEXT_VARIATION_LONG_MESSAGE,
-                InputType.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT)
-        canLearn = canCompose && (type and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS) == 0 &&
+                InputType.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT, InputType.TYPE_TEXT_VARIATION_FILTER)
+        canLearn = canCompose && variation != InputType.TYPE_TEXT_VARIATION_FILTER &&
+            (type and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS) == 0 &&
             attribute?.imeOptions?.and(EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) == 0
         keyboard?.resetTouch(canLearn, canCompose)
         typingBar?.expand(false)
