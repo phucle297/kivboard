@@ -7,6 +7,16 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class FeaturesTest {
+    @Test fun optionalNumbersLeaveAllLetterSlotsAvailableForSymbols() {
+        assertEquals("1234567890", DIGITS)
+        assertEquals(DIGITS, primarySymbols(false).take(10))
+        assertEquals(26, primarySymbols(false).length)
+        assertEquals(26, primarySymbols(true).length)
+        assertFalse(primarySymbols(true).any { it.isDigit() })
+        assertEquals(26, primarySymbols(true).toSet().size)
+        assertTrue(primarySymbols(false).drop(10).all { it in primarySymbols(true) })
+    }
+
     @Test fun predictionUsesOnlyCompletedWordsInTheCurrentSentence() {
         assertEquals("mua điện thoại", predictionContext("mua điện thoại "))
         assertEquals("hai ba bốn năm sáu bảy", predictionContext("một hai ba bốn năm sáu bảy "))

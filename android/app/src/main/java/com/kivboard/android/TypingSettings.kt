@@ -103,6 +103,7 @@ class TypingSettings : Activity() {
             section("Keyboard") {
                 addLayoutPicker(this)
                 addView(preferenceSwitch("Show suggestion bar", "show_typing_bar", true))
+                addView(preferenceSwitch(getString(R.string.number_row), NUMBER_ROW))
                 dismissKeySwitch = preferenceSwitch("Show dismiss key", "hide_keyboard_key")
                 addView(dismissKeySwitch)
                 addView(EditText(context).apply {

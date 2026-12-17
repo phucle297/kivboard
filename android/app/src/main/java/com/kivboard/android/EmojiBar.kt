@@ -2,8 +2,16 @@ package com.kivboard.android
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.content.res.ColorStateList
+import android.content.res.Configuration
 import android.graphics.Paint
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.InsetDrawable
+import android.graphics.drawable.RippleDrawable
+import android.graphics.drawable.StateListDrawable
 import android.os.Build
+import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -17,9 +25,19 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import kotlin.math.roundToInt
 
-private val categoryIcons = mapOf(
-    "Faces" to "😀", "People" to "👋", "Nature" to "🐻", "Food" to "🍎", "Travel" to "🚗",
-    "Activity" to "⚽", "Objects" to "💡", "Symbols" to "❤️", "Flags" to "🏁", "Recent" to "🕒",
+private data class Category(val icon: String, val title: Int)
+
+private val categories = mapOf(
+    "Faces" to Category("😀", R.string.emoji_faces),
+    "People" to Category("👋", R.string.emoji_people),
+    "Nature" to Category("🐻", R.string.emoji_nature),
+    "Food" to Category("🍎", R.string.emoji_food),
+    "Travel" to Category("🚗", R.string.emoji_travel),
+    "Activity" to Category("⚽", R.string.emoji_activity),
+    "Objects" to Category("💡", R.string.emoji_objects),
+    "Symbols" to Category("❤️", R.string.emoji_symbols),
+    "Flags" to Category("🏁", R.string.emoji_flags),
+    "Recent" to Category("🕒", R.string.emoji_recent),
 )
 
 // Constructed only by the IME with required callbacks, never inflated from XML.
@@ -44,7 +62,8 @@ internal class EmojiBar(
         numColumns = GridView.AUTO_FIT
         columnWidth = dp(44)
         stretchMode = GridView.STRETCH_COLUMN_WIDTH
-        setPadding(dp(4), 0, dp(4), 0)
+        setPadding(dp(6), 0, dp(6), 0)
+        isVerticalScrollBarEnabled = false
     }
     private val empty = TextView(context).apply {
         setTextColor(palette.ink)
@@ -52,24 +71,45 @@ internal class EmojiBar(
     }
     private val tabs = LinearLayout(context)
     private val categoryStrip = HorizontalScrollView(context).apply {
+        setBackgroundColor(palette.action)
+        setPadding(dp(4), 0, dp(4), 0)
         isHorizontalScrollBarEnabled = false
         isFillViewport = true
         addView(tabs)
     }
     private val header = TextView(context).apply {
         setTextColor(palette.ink)
-        gravity = android.view.Gravity.CENTER_VERTICAL
-        setPadding(dp(8), 0, dp(4), 0)
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(dp(16), 0, dp(6), 0)
+        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        textSize = 16f
         maxLines = 1
+        ellipsize = TextUtils.TruncateAt.END
     }
+    private fun chip(color: Int, inset: Int = 3): RippleDrawable {
+        val shape = GradientDrawable().apply {
+            cornerRadius = dp(12).toFloat()
+            setColor(color)
+        }
+        return RippleDrawable(ColorStateList.valueOf(palette.ripple),
+            InsetDrawable(shape, dp(inset), dp(5), dp(inset), dp(5)), null)
+    }
+
     private fun button() = Button(context).apply {
         setTextColor(palette.ink)
-        backgroundTintList = android.content.res.ColorStateList.valueOf(palette.action)
+        isAllCaps = false
+        textSize = 14f
+        minWidth = 0
+        minimumWidth = 0
+        stateListAnimator = null
+        backgroundTintList = null
+        background = chip(palette.letter)
         setPadding(0, 0, 0, 0)
     }
 
+    private val magnifier = context.getDrawable(R.drawable.key_search)?.mutate()?.apply { setTint(palette.ink) }
     private val search = button().apply {
-        text = context.getString(R.string.emoji_search)
+        setPadding(dp(12), 0, dp(10), 0)
         setOnClickListener {
             if (tones != null) tones = null else {
                 searching = !searching
@@ -90,13 +130,14 @@ internal class EmojiBar(
         }
         addView(LinearLayout(context).apply {
             addView(header, LayoutParams(0, -1, 1f))
-            addView(search, dp(80), -1)
+            setPadding(0, 0, dp(6), 0)
+            addView(search, dp(108), -1)
             addView(button().apply {
                 text = context.getString(R.string.abc)
-                contentDescription = "Return to letters"
+                contentDescription = context.getString(R.string.emoji_letters)
                 setOnClickListener { close() }
-            }, dp(52), -1)
-        }, -1, dp(44))
+            }, dp(58), -1)
+        }, -1, dp(48))
         addView(android.widget.FrameLayout(context).apply {
             addView(grid, -1, -1)
             addView(empty, -1, -1)
@@ -111,7 +152,8 @@ internal class EmojiBar(
                 val emoji = getItem(position)
                 return ((convertView as? TextView) ?: TextView(context).apply {
                     gravity = Gravity.CENTER
-                    textSize = 25f
+                    textSize = 27f
+                    includeFontPadding = false
                     layoutParams = AbsListView.LayoutParams(-1, dp(44))
                 }).apply {
                     text = emoji.glyph
@@ -162,7 +204,7 @@ internal class EmojiBar(
             onOpen(true, false)
         } else when (key) {
             BACKSPACE -> query = query.dropLast(1)
-            in 'a'.code..'z'.code, in 'A'.code..'Z'.code, ' '.code -> {
+            in 'a'.code..'z'.code, in 'A'.code..'Z'.code, in '0'.code..'9'.code, ' '.code -> {
                 tones = null
                 query = (query + key.toChar()).take(32)
             }
@@ -177,25 +219,47 @@ internal class EmojiBar(
 
     private fun render() {
         if (Build.VERSION.SDK_INT >= 30) rootWindowInsets?.let(::updateBottomInset)
-        header.text = if (tones != null) "Skin tones" else if (searching) query.ifEmpty { "Type to search emoji" } else group
-        search.text = if (tones != null) "Back" else if (searching) "Browse" else "Search"
-        (grid.parent as View).let { pane -> pane.layoutParams = pane.layoutParams.apply { height = dp(if (searching) 88 else 176) } }
+        header.text = when {
+            tones != null -> context.getString(R.string.emoji_tones)
+            searching -> query.ifEmpty { context.getString(R.string.emoji_prompt) }
+            else -> context.getString(categories.getValue(group).title)
+        }
+        search.setText(when {
+            tones != null -> R.string.emoji_back
+            searching -> R.string.emoji_browse
+            else -> R.string.emoji_search
+        })
+        search.setCompoundDrawablesRelativeWithIntrinsicBounds(if (tones == null && !searching) magnifier else null,
+            null, null, null)
+        val resultRows = when {
+            !searching -> 4
+            resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE -> 1
+            else -> 2
+        }
+        (grid.parent as View).let { pane ->
+            val height = dp(44) * resultRows
+            if (pane.layoutParams.height != height) pane.layoutParams = pane.layoutParams.apply { this.height = height }
+        }
         val save = allowHistory && prefs.getBoolean(SAVE_RECENTS, false)
         categoryStrip.visibility = if (searching || tones != null) GONE else VISIBLE
         if (tabs.childCount == 0) for (label in catalog.groups) tabs.addView(button().apply {
-            text = categoryIcons.getValue(label)
-            contentDescription = label
-            textSize = 17f
-            minWidth = 0
-            minimumWidth = 0
+            val category = categories.getValue(label)
+            text = category.icon
+            contentDescription = context.getString(category.title)
+            textSize = 20f
+            background = StateListDrawable().apply {
+                val selected = if (palette == KeyboardTheme.DARK) 0xFF30547C else 0xFFD3E4FF
+                addState(intArrayOf(android.R.attr.state_selected), chip(selected.toInt(), 1))
+                addState(intArrayOf(), chip(palette.action, 1))
+            }
             setOnClickListener { group = label; render() }
-        }, LayoutParams(dp(32), dp(44), 1f))
+        }, LayoutParams(dp(36), dp(44), 1f))
         for (index in 0 until tabs.childCount) (tabs.getChildAt(index) as Button).apply {
-            isSelected = contentDescription == group
-            alpha = if (isSelected) 1f else 0.7f
+            isSelected = catalog.groups[index] == group
+            alpha = if (isSelected) 1f else 0.72f
         }
         matches = (tones ?: catalog.search(query, group, if (save) recent() else emptyList())).filter(::hasGlyph)
-        empty.text = if (!searching && group == "Recent" && !save) "History off" else "No matches"
+        empty.setText(if (!searching && group == "Recent" && !save) R.string.emoji_history_off else R.string.emoji_empty)
         (grid.adapter as BaseAdapter).notifyDataSetChanged()
         grid.setSelection(0)
     }

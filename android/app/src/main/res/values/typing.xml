@@ -1,9 +1,27 @@
 <resources>
     <string name="emoji_search">Search</string>
+    <string name="emoji_tones">Skin tones</string>
+    <string name="emoji_prompt">Type to search</string>
+    <string name="emoji_back">Back</string>
+    <string name="emoji_browse">Browse</string>
+    <string name="emoji_history_off">History off</string>
+    <string name="emoji_empty">No matches</string>
     <string name="abc">ABC</string>
+    <string name="emoji_letters">Return to letters</string>
+    <string name="emoji_faces">Faces</string>
+    <string name="emoji_people">People</string>
+    <string name="emoji_nature">Nature</string>
+    <string name="emoji_food">Food</string>
+    <string name="emoji_travel">Travel</string>
+    <string name="emoji_activity">Activity</string>
+    <string name="emoji_objects">Objects</string>
+    <string name="emoji_symbols">Symbols</string>
+    <string name="emoji_flags">Flags</string>
+    <string name="emoji_recent">Recent</string>
     <string name="resize_percent">↕  %1$d%%</string>
     <string name="keyboard_height_percent">Keyboard height %1$d%%</string>
     <string name="app_title">KivBoard</string>
+    <string name="number_row">Show number row</string>
     <string name="glide_help">Slide across letters in English. Works offline.</string>
     <string name="clear_learned">Clear learned words</string>
     <string name="learning_help">Prioritize dictionary words and repeated word pairs in each language. Stays on this device and skips private and search fields. Turning this off clears learned data.</string>

@@ -31,6 +31,11 @@ import kotlin.math.roundToInt
 
 internal const val KEYBOARD_HEIGHT = "keyboard_height_percent"
 internal const val SPLIT_LANDSCAPE = "split_landscape"
+internal const val NUMBER_ROW = "number_row"
+internal const val DIGITS = "1234567890"
+internal fun primarySymbols(numberRow: Boolean) = if (numberRow) {
+    "!@#$%^&*()" + "-/:;[]{}\"" + "?'_+=<>"
+} else DIGITS + "-/:;()&@\"" + "?!'#+=*"
 internal const val MIN_KEYBOARD_HEIGHT = 80
 internal const val MAX_KEYBOARD_HEIGHT = 125
 internal const val DEFAULT_KEYBOARD_HEIGHT = 100
@@ -69,6 +74,7 @@ internal class KeyboardView(
     val split: Boolean,
     inputLanguage: KeyboardLanguage,
     val hasHideKey: Boolean,
+    val hasNumberRow: Boolean,
     onKey: (Int) -> Unit,
     openSettings: () -> Unit,
     private val glideEnabled: () -> Boolean,
@@ -94,11 +100,11 @@ internal class KeyboardView(
     private val shiftCode = -8
     private val symbolsCode = -9
     private val symbolKeys = listOf(
-        "1234567890" + "-/:;()&@\"" + "?!'#+=*",
+        primarySymbols(hasNumberRow),
         "[]{}#%^*+=" + "_\\|~<>€£¥" + "•©®™§°…",
     ) + if (inputLanguage.accents.isEmpty()) emptyList() else
         listOf(inputLanguage.accents, inputLanguage.accents.map { if (it == 'ß') 'ẞ' else it.uppercaseChar() }.joinToString("")).map { accents ->
-            (accents + "1234567890!?@+-/*=()[]").take(26)
+            (accents + if (hasNumberRow) primarySymbols(true) else "1234567890!?@+-/*=()[]").take(26)
         }
     private val symbolPageLabels = listOf("123", "#+=", "àé", "ÀÉ")
     private val symbolPageDescriptions = listOf("Numbers", "More symbols", "Accented letters", "Capital accented letters")
@@ -112,11 +118,12 @@ internal class KeyboardView(
     private var manualShift: Boolean? = null
     private val shifted get() = manualShift ?: autoShift
     private var symbols = false
-    private val rows = letterRows.mapIndexed { row, letters ->
+    private val numberRows = if (hasNumberRow) listOf(DIGITS.map { Key(it.toString(), it.code) }) else emptyList()
+    private val rows = numberRows + letterRows.mapIndexed { row, letters ->
         val keys = letters.map { Key(it.toString(), it.code) }
         when (row) {
             1 -> listOf(null) + keys + null // Half-key gutters stagger the home row.
-            2 -> listOf(Key("⇧", shiftCode, 3, "Shift")) + keys + Key("⌫", BACKSPACE, 3, "Backspace")
+            2 -> listOf(Key("", shiftCode, 3, "Shift")) + keys + Key("", BACKSPACE, 3, "Backspace")
             else -> keys
         }
     } + listOf(
@@ -131,19 +138,22 @@ internal class KeyboardView(
     private lateinit var shift: Button
     private lateinit var mode: Button
     private lateinit var space: Button
+    val rowCount get() = rows.size
+    private val spaceRow = numberRows.size + letterRows.size
+    private fun splitColumn(index: Int) = if (index == numberRows.size + 1) 6 else 5
     private val cellsByRow = if (split) rows.mapIndexed { index, row ->
-        if (index < 3) {
-            val at = if (index == 1) 6 else 5
+        if (index < spaceRow) {
+            val at = splitColumn(index)
             row.take(at) + listOf(null) + row.drop(at)
         } else row
     } else rows
     private val weights = cellsByRow.flatMapIndexed { index, row ->
         // Stagger the gap with the rows and keep every letter two units wide.
         // The bottom row straddles the gap with a shared, centered space bar.
-        val widths = if (split && index == 3) listOf(3, 2, 2, 10, 2, 5) else row.mapIndexed { column, key ->
+        val widths = if (split && index == spaceRow) listOf(3, 2, 2, 10, 2, 5) else row.mapIndexed { column, key ->
             key?.weight ?: when {
                 index == rows.lastIndex -> if (hasHideKey) 8 else 12
-                split && column == if (index == 1) 6 else 5 -> 4
+                split && column == splitColumn(index) -> 4
                 else -> 1
             }
         }
@@ -227,15 +237,23 @@ internal class KeyboardView(
                     return super.dispatchTouchEvent(event)
                 }
 
-                private val emojiIcon = if (key.code == EMOJI) context.getDrawable(R.drawable.key_emoji)
-                    ?.mutate()?.apply { setTint(palette.ink) } else null
+                private fun icon(id: Int) = context.getDrawable(id)?.mutate()?.apply { setTint(palette.ink) }
+                private val keyIcon = when (key.code) {
+                    EMOJI -> icon(R.drawable.key_emoji)
+                    BACKSPACE -> icon(R.drawable.key_backspace)
+                    shiftCode -> icon(R.drawable.key_shift)
+                    else -> null
+                }
+                private val activeShift = if (key.code == shiftCode) icon(R.drawable.key_shift_on) else null
 
                 override fun onDraw(canvas: Canvas) {
                     if (trackpad) return
                     super.onDraw(canvas)
-                    emojiIcon?.let { icon ->
+                    if (key.code == shiftCode && symbols) return
+                    val drawable = if (key.code == shiftCode && shifted) activeShift else keyIcon
+                    drawable?.let { icon ->
                         val cap = minOf(width - capInsetX * 2, height - capInsetY * 2)
-                        val size = (cap * 0.6f).roundToInt().coerceIn(0, icon.intrinsicWidth)
+                        val size = (cap * 0.76f).roundToInt().coerceIn(0, icon.intrinsicWidth)
                         val x = (width - size) / 2
                         val y = (height - size) / 2
                         icon.setBounds(x, y, x + size, y + size)
@@ -269,7 +287,7 @@ internal class KeyboardView(
                     setColor(when (key.code) {
                         LANGUAGE, VOICE, HIDE_KEYBOARD -> palette.surface
                         ENTER -> palette.enter
-                        in 'a'.code..'z'.code, ' '.code, EMOJI, ','.code, '.'.code -> palette.letter
+                        in 'a'.code..'z'.code, in '0'.code..'9'.code, ' '.code, EMOJI, ','.code, '.'.code -> palette.letter
                         else -> palette.action
                     })
                 }
@@ -335,7 +353,8 @@ internal class KeyboardView(
         }
         mode.text = if (symbols) "ABC" else "123"
         mode.contentDescription = if (symbols) "Letters" else "Numbers and symbols"
-        shift.text = if (symbols) symbolPageLabels[nextSymbolPage] else if (shifted) "⬆" else "⇧"
+        shift.text = if (symbols) symbolPageLabels[nextSymbolPage] else ""
+        shift.invalidate()
         shift.contentDescription = if (symbols) symbolPageDescriptions[nextSymbolPage]
             else if (shifted) "Shift on" else "Shift"
         requestLayout()
@@ -684,6 +703,7 @@ internal class KeyboardView(
             val h = if (cells == null) 0 else cells[offset + 3] - cells[offset + 1]
             val key = getChildAt(i) as Button
             val nominalSp = when (keys[i].code) {
+                in '0'.code..'9'.code -> 19f
                 ' '.code, symbolsCode -> 15f
                 shiftCode -> if (symbols) 13f else 22f
                 else -> 22f

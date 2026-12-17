@@ -53,7 +53,7 @@ internal class ResizeBar(
                     startPercent = keyboard.heightPercent
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    val standard = keyboard.rowHeightPx(DEFAULT_KEYBOARD_HEIGHT) * 5
+                    val standard = keyboard.rowHeightPx(DEFAULT_KEYBOARD_HEIGHT) * keyboard.rowCount
                     setHeightPercent(startPercent + ((startY - event.rawY) * 100 / standard).roundToInt())
                 }
                 MotionEvent.ACTION_UP -> performClick()

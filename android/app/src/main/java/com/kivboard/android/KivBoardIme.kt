@@ -71,7 +71,7 @@ class KivBoardIme : InputMethodService() {
             typingBar?.let { updateWords(it) }
         }
         if (key == KEYCAP_SIZE || key == null) keyboard?.keycapSize = preferences.savedKeycapSize()
-        if ((key == THEME || key == null) && isInputViewShown && keyboard?.palette != currentTheme()) {
+        if ((key == THEME || key == NUMBER_ROW || key == null) && isInputViewShown) {
             showKeyboard()
         }
     }
@@ -246,6 +246,7 @@ class KivBoardIme : InputMethodService() {
         val current = keyboard
         if (current == null || current.inputLanguage.accents != activeLanguage.accents || current.letterRows != rows ||
             keyboard?.palette != currentTheme() || keyboard?.split != splitLandscape() ||
+            keyboard?.hasNumberRow != preferences.getBoolean(NUMBER_ROW, false) ||
             keyboard?.hasHideKey != preferences.getBoolean("hide_keyboard_key", false)) {
             setInputView(createKeyboard(rows))
         } else if (current.inputLanguage != activeLanguage) {
@@ -307,7 +308,8 @@ class KivBoardIme : InputMethodService() {
             canCompose && isInputViewShown && insertText(text)
         }
         emojis = bar
-        val keys = KeyboardView(this, palette, rows, splitLandscape(), activeLanguage, hasHideKey, ::type, ::openSettings, ::glideEnabled, ::typeGlide,
+        val keys = KeyboardView(this, palette, rows, splitLandscape(), activeLanguage, hasHideKey,
+            preferences.getBoolean(NUMBER_ROW, false), ::type, ::openSettings, ::glideEnabled, ::typeGlide,
             ::cursorEnabled, ::moveCursor, ::deleteRepeatedly,
             { preferences.getBoolean("vibrate", true) }) { canCompose && preferences.getBoolean("key_preview", false) }
         keyboard = keys
