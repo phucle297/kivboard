@@ -1,4 +1,4 @@
-//! Offline unigram and bigram counts from KivBoard's small starter corpus.
+//! Offline unigram, bigram and trigram counts.
 
 use std::collections::BTreeMap;
 use std::sync::LazyLock;
@@ -23,23 +23,29 @@ impl LanguageModel {
     pub fn from_corpus(corpus: &str) -> Self {
         let mut model = Self::default();
         for sentence in corpus.split(['\n', '.', '!', '?', ',', ';', ':']) {
-            let mut previous = None;
+            let mut previous: Option<String> = None;
+            let mut older: Option<String> = None;
             for token in sentence.split_whitespace() {
                 let normalized: String = token.to_lowercase().nfc().collect();
                 if !normalized.chars().all(char::is_alphabetic) {
                     previous = None;
+                    older = None;
                     continue;
                 }
                 *model.words.entry(normalized.clone()).or_default() += 1;
-                if let Some(previous) = previous {
+                if let Some(prev) = &previous {
+                    if let Some(first) = &older {
+                        *model.followers.entry(format!("{first} {prev}"))
+                            .or_default().entry(normalized.clone()).or_default() += 1;
+                    }
                     *model
                         .followers
-                        .entry(previous)
+                        .entry(prev.clone())
                         .or_default()
                         .entry(normalized.clone())
                         .or_default() += 1;
                 }
-                previous = Some(normalized);
+                older = previous.replace(normalized);
             }
         }
         for word in model.words.keys() {
@@ -84,6 +90,29 @@ impl LanguageModel {
                 word.clone()
             }
         }).collect()
+    }
+
+    /// Prefer the last two tokens, then back off to the last token. Never
+    /// surface an unrelated global suggestion for an unknown context.
+    pub fn predict(&self, context: &str) -> Vec<&str> {
+        let normalized: String = context.to_lowercase().nfc().collect();
+        let Some(last) = normalized.split_whitespace().next_back() else {
+            return Vec::new();
+        };
+        let Some(options) = self.followers.get(last) else {
+            return Vec::new();
+        };
+        let specific = self.followers.get(&normalized);
+        let mut ranked: Vec<_> = options.iter().collect();
+        ranked.sort_unstable_by_key(|(word, count)| {
+            let exact = specific.and_then(|map| map.get(*word)).copied().unwrap_or(0);
+            (std::cmp::Reverse((exact, **count, self.frequency(word))), *word)
+        });
+        ranked.into_iter().take(3).map(|(word, _)| word.as_str()).collect()
+    }
+
+    pub(crate) fn lookup(&self, word: &str) -> Option<&str> {
+        self.words.get_key_value(word).map(|(key, _)| key.as_str())
     }
 
     /// Iterates over normalized dictionary entries in stable order.

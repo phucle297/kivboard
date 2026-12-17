@@ -5,6 +5,14 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class FeaturesTest {
+    @Test fun predictionUsesOnlyCompletedWordsInTheCurrentSentence() {
+        assertEquals("điện thoại", predictionContext("mua điện thoại "))
+        assertEquals("Xin chào", predictionContext("được rồi! Xin  chào  "))
+        assertEquals("mai", predictionContext("hôm nay\nmai "))
+        for (input in listOf(null, "", "xin", "xin. ", "xin\n", "xin! ", "123 ", "   "))
+            assertEquals("", predictionContext(input))
+    }
+
     private val emoji by lazy { EmojiCatalog(File("src/main/assets/emoji.tsv").inputStream()) }
 
     @Test fun searchMatchesBothLanguagesWithoutSplittingSequences() {

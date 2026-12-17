@@ -73,13 +73,14 @@ internal class TypingBar(
     }
 
     fun showWords(word: String, suggestions: List<String>) {
-        val replacement = suggestions.firstOrNull()
-        alternative.text = suggestions.getOrNull(1).orEmpty()
+        val predicting = word.isEmpty()
+        val replacement = suggestions.getOrNull(if (predicting) 1 else 0)
+        alternative.text = suggestions.getOrNull(if (predicting) 2 else 1).orEmpty()
         alternative.visibility = if (alternative.text.isEmpty()) GONE else VISIBLE
-        typed.text = word
+        typed.text = if (predicting) suggestions.firstOrNull().orEmpty() else word
         correction.text = replacement.orEmpty()
         correction.visibility = if (replacement == null) GONE else VISIBLE
-        expand(word.isEmpty() && tools.visibility == VISIBLE)
+        if (!predicting || options.visibility != VISIBLE) expand(predicting && tools.visibility == VISIBLE)
     }
 
     fun expand(open: Boolean) {

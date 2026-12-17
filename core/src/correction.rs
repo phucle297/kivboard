@@ -11,10 +11,33 @@ pub fn correction<'a>(model: &'a LanguageModel, typed: &str, learned: &[&str]) -
     if !(3..=32).contains(&input.len()) {
         return None;
     }
-    let mut candidates = model.words().filter(|word| {
-        let letters: Vec<_> = word.chars().collect();
-        likely_typo(&input, &letters)
-    });
+    // Probe only edits we permit, instead of scanning the entire dictionary.
+    let mut candidates = std::collections::BTreeSet::new();
+    let mut letters = input.clone();
+    let mut probe = |chars: &[char]| {
+        if let Some(word) = model.lookup(&chars.iter().collect::<String>()) {
+            candidates.insert(word);
+        }
+    };
+    for (i, &ch) in input.iter().enumerate() {
+        letters.insert(i, ch);
+        probe(&letters);
+        letters.remove(i);
+        if i == 0 {
+            continue;
+        }
+        let prev = input[i - 1];
+        if prev == ch {
+            letters.remove(i);
+            probe(&letters);
+            letters.insert(i, ch);
+        } else if (prev.is_ascii() && ch.is_ascii()) || !is_vowel(prev) || !is_vowel(ch) {
+            letters.swap(i - 1, i);
+            probe(&letters);
+            letters.swap(i - 1, i);
+        }
+    }
+    let mut candidates = candidates.into_iter();
     let first = candidates.next()?;
     let score = |word| model.frequency(word) + u32::from(learned.contains(&word));
     let mut best = (first, score(first));
@@ -30,25 +53,6 @@ pub fn correction<'a>(model: &'a LanguageModel, typed: &str, learned: &[&str]) -
         }
     }
     (!tied).then_some(best.0)
-}
-
-fn likely_typo<'a>(mut a: &'a [char], mut b: &'a [char]) -> bool {
-    if a.len() > b.len() {
-        std::mem::swap(&mut a, &mut b);
-    }
-    let first = a.iter().zip(b).position(|(a, b)| a != b).unwrap_or(a.len());
-    match b.len() - a.len() {
-        1 => first > 0 && b[first] == b[first - 1] && a[first..] == b[first + 1..],
-        0 if first + 1 < a.len() => {
-            let (left, right) = (a[first], a[first + 1]);
-            // Swapping accented vowels can turn one valid Vietnamese word into another.
-            left == b[first + 1]
-                && right == b[first]
-                && a[first + 2..] == b[first + 2..]
-                && ((left.is_ascii() && right.is_ascii()) || !is_vowel(left) || !is_vowel(right))
-        }
-        _ => false,
-    }
 }
 
 fn is_vowel(ch: char) -> bool {

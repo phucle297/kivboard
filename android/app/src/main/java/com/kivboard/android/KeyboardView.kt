@@ -49,7 +49,7 @@ internal class KeyboardView(
     val palette: KeyboardTheme,
     val letterRows: List<String>,
     val split: Boolean,
-    val inputLanguage: KeyboardLanguage,
+    inputLanguage: KeyboardLanguage,
     val hasHideKey: Boolean,
     onKey: (Int) -> Unit,
     openSettings: () -> Unit,
@@ -58,8 +58,19 @@ internal class KeyboardView(
     private val cursorEnabled: () -> Boolean,
     private val moveCursor: (key: Int, steps: Int, fromAccessibility: Boolean) -> Boolean,
     private val deleteRepeatedly: (byWord: Boolean) -> Unit,
+    private val vibrateEnabled: () -> Boolean,
     private val keyPreviewEnabled: () -> Boolean,
 ) : ViewGroup(context) {
+    var inputLanguage = inputLanguage
+        private set
+
+    fun switchLanguage(language: KeyboardLanguage, adapt: Boolean, allowEmoji: Boolean) {
+        // The caller reuses a layout only when its letters and accent pages match.
+        inputLanguage = language
+        resetLayer()
+        resetTouch(adapt, allowEmoji)
+    }
+
     private data class Key(val label: String, val code: Int, val weight: Int = 2, val description: String? = null)
 
     private val shiftCode = -8
@@ -138,7 +149,8 @@ internal class KeyboardView(
             field = size
             for (i in 0 until childCount) {
                 val key = getChildAt(i)
-                key.background = insetKeycap((key.background as InsetDrawable).drawable!!)
+                val cap = (key.background as? InsetDrawable)?.drawable ?: continue
+                key.background = insetKeycap(cap)
             }
             requestLayout()
         }
@@ -180,6 +192,13 @@ internal class KeyboardView(
         for ((index, key) in keys.withIndex()) {
             val letterIndex = letters.indexOf(index)
             addView(object : Button(context) {
+                override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+                    if (event.actionMasked == MotionEvent.ACTION_DOWN && isEnabled && vibrateEnabled()) {
+                        performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
+                    }
+                    return super.dispatchTouchEvent(event)
+                }
+
                 private val emojiIcon = if (key.code == EMOJI) context.getDrawable(R.drawable.key_emoji)
                     ?.mutate()?.apply { setTint(palette.ink) } else null
 
@@ -385,7 +404,7 @@ internal class KeyboardView(
                                     showTrackpad(true)
                                 }
                                 if (edgeKey != 0) moveCursor(edgeKey, 3, false)
-                                postDelayed(this, 70)
+                                if (cursorTick === this) postDelayed(this, 70)
                             }
                         }.also { postDelayed(it, ViewConfiguration.getLongPressTimeout().toLong()) }
                     }
@@ -445,7 +464,7 @@ internal class KeyboardView(
                             view.isPressed = false
                             val elapsed = SystemClock.uptimeMillis() - start
                             deleteRepeatedly(elapsed >= 1600)
-                            postDelayed(this, if (elapsed < 900) 120 else 65)
+                            if (deleteTick === this) postDelayed(this, if (elapsed < 900) 120 else 65)
                         }
                     }.also { postDelayed(it, ViewConfiguration.getLongPressTimeout().toLong()) }
                 }

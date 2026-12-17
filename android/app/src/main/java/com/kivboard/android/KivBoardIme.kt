@@ -17,11 +17,22 @@ internal const val ENTER = -3
 internal const val LANGUAGE = -4
 internal const val HIDE_KEYBOARD = -10
 
+// Keep only the last two complete words and never carry context past punctuation.
+internal fun predictionContext(before: CharSequence?): String {
+    if (before?.lastOrNull() != ' ') return ""
+    val tail = before.takeLast(64).toString().takeLastWhile {
+        it == ' ' || it.isLetter() || it.category == CharCategory.NON_SPACING_MARK
+    }
+    return tail.split(' ').filter { it.isNotEmpty() }.takeLast(2).joinToString(" ")
+}
+
 class KivBoardIme : InputMethodService() {
     private var typingBar: TypingBar? = null
+    private var contextWords = ""
     private var composing = ""
         set(value) {
             field = value
+            contextWords = ""
             typingBar?.let { updateWords(it) }
         }
     private var searchField = false
@@ -56,7 +67,7 @@ class KivBoardIme : InputMethodService() {
         super.onDestroy()
     }
 
-    private external fun complete(typed: String, telex: Boolean): String?
+    private external fun complete(typed: String, telex: Boolean, predict: Boolean): String?
     private external fun edit(composing: String, key: Int, telex: Boolean): String?
     private external fun correct(typed: String, telex: Boolean, learned: String, replace: Boolean): String?
     private external fun decodeGlide(visits: String): String?
@@ -79,6 +90,9 @@ class KivBoardIme : InputMethodService() {
     }
 
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
+        // Closing panels may refresh suggestions. Retire the old editor's
+        // permissions before any callbacks can see the new connection.
+        canLearn = false
         endResize()
         emojis?.close()
         voice.cancel()
@@ -106,6 +120,7 @@ class KivBoardIme : InputMethodService() {
     }
 
     override fun onFinishInput() {
+        searchField = false
         composing = ""
         canCompose = false
         canLearn = false
@@ -141,7 +156,7 @@ class KivBoardIme : InputMethodService() {
             composing = ""
             currentInputConnection?.finishComposingText()
         }
-        updateAutoShift()
+        updateAutoShift(newSelStart == newSelEnd && newSelStart >= 0)
     }
 
     override fun onEvaluateFullscreenMode(): Boolean = false
@@ -154,10 +169,15 @@ class KivBoardIme : InputMethodService() {
 
     private fun showKeyboard() {
         val rows = savedLetterRows()
-        if (keyboard?.inputLanguage != activeLanguage || keyboard?.letterRows != rows ||
+        val current = keyboard
+        if (current == null || current.inputLanguage.accents != activeLanguage.accents || current.letterRows != rows ||
             keyboard?.palette != currentTheme() || keyboard?.split != splitLandscape() ||
             keyboard?.hasHideKey != preferences.getBoolean("hide_keyboard_key", false)) {
             setInputView(createKeyboard(rows))
+        } else if (current.inputLanguage != activeLanguage) {
+            current.switchLanguage(activeLanguage, canLearn, canCompose)
+            contextWords = ""
+            typingBar?.let { updateWords(it) }
         }
         keyboard?.showLanguage(nextLanguage)
         typingBar?.showLanguage(activeLanguage, canCompose)
@@ -212,7 +232,8 @@ class KivBoardIme : InputMethodService() {
         }
         emojis = bar
         val keys = KeyboardView(this, palette, rows, splitLandscape(), activeLanguage, hasHideKey, ::type, ::openSettings, ::glideEnabled, ::typeGlide,
-            ::cursorEnabled, ::moveCursor, ::deleteRepeatedly) { canCompose && preferences.getBoolean("key_preview", false) }
+            ::cursorEnabled, ::moveCursor, ::deleteRepeatedly,
+            { preferences.getBoolean("vibrate", true) }) { canCompose && preferences.getBoolean("key_preview", false) }
         keyboard = keys
         keys.heightPercent = savedHeight()
         keys.keycapSize = preferences.getInt(KEYCAP_SIZE, 0)
@@ -257,24 +278,35 @@ class KivBoardIme : InputMethodService() {
             val typed = edit(word, COMMIT, telex) ?: word
             correct(typed, telex, learnedWords().joinToString(" "), true)?.takeUnless { it == typed }
         } else null
-        val suggestions = if (activeLanguage.hasDictionary && word.isNotEmpty() && bar.visibility == View.VISIBLE) {
-            (listOfNotNull(replacement) + complete(word, telex).orEmpty().split(' '))
-                .filter { it.isNotEmpty() && it != word }.distinct().take(2)
+        val input = word.ifEmpty { contextWords }
+        val suggestions = if (canLearn && activeLanguage.hasDictionary && input.isNotEmpty() && bar.visibility == View.VISIBLE) {
+            (listOfNotNull(replacement) + complete(input, telex, word.isEmpty()).orEmpty().split(' '))
+                .filter { it.isNotEmpty() && it != word }.distinct().take(if (word.isEmpty()) 3 else 2)
         } else emptyList()
         bar.showWords(word, suggestions)
     }
 
-    private fun updateAutoShift() {
-        val active = canLearn && composing.isEmpty() && emojis?.visibility != View.VISIBLE &&
-            preferences.getBoolean("auto_capitalize", true)
-        val before = if (active) currentInputConnection?.getTextBeforeCursor(64, 0) else null
-        keyboard?.showAutoShift(before != null && (before.isEmpty() ||
+    private fun updateAutoShift(collapsed: Boolean = true) {
+        val active = canLearn && composing.isEmpty() && emojis?.visibility != View.VISIBLE
+        val capitalize = active && preferences.getBoolean("auto_capitalize", true)
+        val predict = active && collapsed && activeLanguage.hasDictionary &&
+            typingBar?.visibility == View.VISIBLE && preferences.getBoolean("next_word", true)
+        val before = if (capitalize || predict) currentInputConnection?.getTextBeforeCursor(64, 0) else null
+        val nextContext = if (predict) predictionContext(before) else ""
+        if (nextContext != contextWords) {
+            contextWords = nextContext
+            typingBar?.let { updateWords(it) }
+        }
+        keyboard?.showAutoShift(capitalize && before != null && (before.isEmpty() ||
             before.trimEnd { it != '\n' && it.isWhitespace() }.let { it.isEmpty() || it.last() in ".!?\n" }))
     }
 
     private fun acceptWord(word: String) {
-        if (!canLearn || !isInputViewShown || composing.isEmpty()) return
+        if (!canLearn || !isInputViewShown || word.isEmpty()) return
         val connection = currentInputConnection ?: return
+        if (composing.isEmpty() && (contextWords.isEmpty() ||
+                !connection.getSelectedText(0).isNullOrEmpty() ||
+                predictionContext(connection.getTextBeforeCursor(64, 0)) != contextWords)) return
         voice.cancel()
         if (writeWord(connection, "$word ")) composing = ""
     }
@@ -298,7 +330,7 @@ class KivBoardIme : InputMethodService() {
         val move = Runnable {
             if (!cursorEnabled() || currentInputConnection !== connection) return@Runnable
             val vertical = key == KeyEvent.KEYCODE_DPAD_UP || key == KeyEvent.KEYCODE_DPAD_DOWN
-            if (vertical && (currentInputEditorInfo.inputType and InputType.TYPE_TEXT_FLAG_MULTI_LINE) == 0) return@Runnable
+            if (vertical && ((currentInputEditorInfo?.inputType ?: 0) and InputType.TYPE_TEXT_FLAG_MULTI_LINE) == 0) return@Runnable
             lastSpaceAt = 0L
             voice.cancel()
             if (!commitComposition(connection)) return@Runnable
@@ -477,7 +509,7 @@ class KivBoardIme : InputMethodService() {
         val learned = if (learn) learnedWords() else emptySet()
         val candidate = if (replace || learn) correct(typed, telex, learned.joinToString(" "), replace) else null
         val committed = writeWord(connection, candidate ?: typed)
-        composing = ""
+        if (committed) composing = ""
         if (committed && learn && candidate == typed && typed !in learned && learned.size < 128) {
             preferences.edit().putStringSet(storage, learned + typed).apply()
         }

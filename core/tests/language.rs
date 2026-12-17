@@ -33,3 +33,26 @@ fn completes_prefixes_with_case_accents_and_stable_ranking() {
     assert!(model.completions("tiếng").is_empty());
     assert!(model.completions("").is_empty());
 }
+
+#[test]
+fn predicts_specific_context_then_backs_off_without_crossing_sentences() {
+    let model = LanguageModel::from_corpus("đi học bài. đi học bài. tự học thêm. học nghề");
+    assert_eq!(model.predict("TỰ HỌC"), ["thêm", "bài", "nghề"]);
+    assert_eq!(model.predict("đang học")[0], "bài");
+    assert!(model.predict("bài").is_empty());
+    assert!(model.predict("").is_empty());
+    assert!(model.predict("nghề").is_empty());
+}
+
+#[test]
+fn predicts_common_vietnamese_phrases() {
+    let vi = starter_model(Language::Vietnamese);
+    assert!(vi.words().count() > 1000);
+    for (context, expected) in [
+        ("xin", "chào"), ("cảm", "ơn"), ("tiếng", "việt"),
+        ("bàn", "phím"), ("chúc mừng", "sinh"), ("đơn", "hàng"),
+        ("điện", "thoại"), ("thành phố", "hồ"), ("giao hàng", "miễn"),
+    ] {
+        assert!(vi.predict(context).contains(&expected), "{context}");
+    }
+}

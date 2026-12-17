@@ -114,6 +114,8 @@ class TypingSettings : Activity() {
             addLanguageSettings(this)
             section("Typing") {
             addView(preferenceSwitch("Autocorrect", "correction"))
+            addView(preferenceSwitch("Vibrate on keypress", "vibrate", true))
+            addView(preferenceSwitch("Predict next word", "next_word", true))
             addView(preferenceSwitch("Show key preview", "key_preview"))
             addView(preferenceSwitch("Auto-capitalization", "auto_capitalize", true))
             addView(preferenceSwitch("Double-space period", "double_space_period", true))

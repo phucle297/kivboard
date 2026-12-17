@@ -106,11 +106,17 @@ pub extern "system" fn Java_com_kivboard_android_KivBoardIme_complete(
     _ime: JObject<'_>,
     typed: JString<'_>,
     telex: jboolean,
+    predict: jboolean,
 ) -> jstring {
     (|| {
         let typed = String::from(env.get_string(&typed).ok()?);
         let model = if telex == JNI_TRUE { VIETNAMESE.get()? } else { &*ENGLISH };
-        Some(env.new_string(model.completions(&typed).join(" ")).ok()?.into_raw())
+        let words = if predict == JNI_TRUE {
+            model.predict(&typed).join(" ")
+        } else {
+            model.completions(&typed).join(" ")
+        };
+        Some(env.new_string(words).ok()?.into_raw())
     })()
     .unwrap_or(std::ptr::null_mut())
 }
