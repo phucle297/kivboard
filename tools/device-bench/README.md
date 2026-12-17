@@ -72,7 +72,56 @@ It does not isolate first-use loading or compare against c08e3ea.
 
 All rounds reported charging, zero charge change and unavailable energy.
 
-## Galaxy S25 Edge, Samsung Remote Test Lab, Hanoi
+## Galaxy S25 Edge, Hanoi, Tiny VI/EN update
+
+2026-12-17, Samsung Remote Test Lab SM-S937B-VN6, Android 16 (API 36),
+One UI 8.0, portrait. Both engines passed Smoke in KivLab-Next.apk
+(SHA-256 prefix `d67ee7b19cc5`). A is 5019f25. B includes the updated Tiny
+ranking and Vietnamese weights, before removing duplicate English counts
+and changing settings labels. The following ABBA run pools 16 Vietnamese
+and 16 English contexts. It measures the lab build only.
+
+| Round | PSS MiB | Native MiB | Next p50/p95 µs | Completion p50/p95 µs | CPU ms | Wall ms | Charge change µAh (start − end) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| A1 | 96.3 | 51.8 | 27.9/52.0 | 25.3/58.5 | 15764.2 | 15893 | 7760 |
+| B1 | 74.4 | 31.8 | 4.9/6.8 | 2.9/3.8 | 1976.4 | 1993 | 0 |
+| B2 | 75.4 | 32.1 | 5.0/6.9 | 3.0/3.8 | 2021.2 | 2036 | 0 |
+| A2 | 96.6 | 51.8 | 25.8/46.7 | 24.6/50.9 | 14194.8 | 14321 | 3880 |
+
+Mean process PSS fell from 96.45 to 74.90 MiB (22.3%) and mean worker
+CPU time from 14.98 to 2.00 seconds (86.7%) across two rounds per engine.
+All four rounds reported charging and unavailable energy counters. These
+readings cannot establish battery savings.
+
+### Editor and standalone checks
+
+After a practice attempt with moving key positions, we restarted KivLab
+and used the settled layout. In Search, Search URI and Filter, typing
+`tieengs vieetj xiusuu` and deleting twice left `Tiếng việt xíu` in Search
+and `tiếng việt xíu` in the other two fields. The cumulative UP → draw
+probe captured 53 samples from 69 taps (p50 14 ms, p95 32 ms). Separate
+outer-edge taps on Q and P produced `qp`. After deleting both and typing
+`tie`, selecting `tiếng` inserted it once.
+
+KivBoard-Tiny-Next-VI-EN.apk (SHA-256 prefix `6731bf1fd1e8`) produced
+`Test tiếng việt` in Normal by switching from EN to VI after `Test `.
+In VI, typing `test` and choosing `Test` alongside `Tét` also worked in
+Normal and Search. The bar showed `việt` for `vieetj`. Filter and Search
+URI passed the same Telex and deletion check with the standalone IME.
+
+During the first switch to the standalone IME, four immediate taps for
+`test` left Normal empty. In a later KivLab → KivBoard switch, Search
+and the bar both showed only `St`. In three repeat switches where the
+Telex bar was visible before the first tap, Search showed `Tét` and
+offered `Test` every time. RTL cannot establish whether the missing
+touches reached the new IME. A bar-only truncation remains unconfirmed.
+
+Shopee VN was absent from Applications. Opening `com.shopee.vn` led to
+Google Play sign-in. Neither native nor web Shopee search was tested.
+Samsung Keyboard was restored, both test packages were uninstalled and
+the device was returned.
+
+## Galaxy S25 Edge, Samsung Remote Test Lab, Hanoi (c08e3ea)
 
 2026-12-17, SM-S937B, Android 16 (API 36), One UI 8.0. Both engines passed
 the smoke test before one full ABBA run. A is 5019f25 and B is c08e3ea.
