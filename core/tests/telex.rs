@@ -18,6 +18,10 @@ fn enters_all_tones_and_vietnamese_letter_shapes() {
     for (keys, expected) in [
         ("ma", "ma"),
         ("mas", "má"),
+        ("Xiusuu", "Xíuuu"),
+        ("Xiuuus", "Xíuuu"),
+        ("Xisuuu", "Xíuuu"),
+        ("maifi", "màii"),
         ("maf", "mà"),
         ("mar", "mả"),
         ("max", "mã"),

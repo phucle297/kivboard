@@ -24,6 +24,8 @@ class KivBoardIme : InputMethodService() {
             field = value
             typingBar?.let { updateWords(it) }
         }
+    private var searchField = false
+    private val directTelex get() = searchField && telex
     private var canCompose = false
     private var canLearn = false
     private val preferences by lazy { getSharedPreferences("typing", MODE_PRIVATE) }
@@ -54,6 +56,7 @@ class KivBoardIme : InputMethodService() {
         super.onDestroy()
     }
 
+    private external fun complete(typed: String, telex: Boolean): String?
     private external fun edit(composing: String, key: Int, telex: Boolean): String?
     private external fun correct(typed: String, telex: Boolean, learned: String, replace: Boolean): String?
     private external fun decodeGlide(visits: String): String?
@@ -79,6 +82,7 @@ class KivBoardIme : InputMethodService() {
         endResize()
         emojis?.close()
         voice.cancel()
+        val pending = composing.takeIf { restarting && directTelex && it.isNotEmpty() }
         super.onStartInput(attribute, restarting)
         composing = ""
         lastSpaceAt = 0L
@@ -92,6 +96,10 @@ class KivBoardIme : InputMethodService() {
         canLearn = canCompose && variation != InputType.TYPE_TEXT_VARIATION_FILTER &&
             (type and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS) == 0 &&
             attribute?.imeOptions?.and(EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) == 0
+        searchField = canCompose && (variation == InputType.TYPE_TEXT_VARIATION_FILTER ||
+            attribute?.imeOptions?.and(EditorInfo.IME_MASK_ACTION) == EditorInfo.IME_ACTION_SEARCH)
+        if (directTelex && pending != null && currentInputConnection?.matchesSuffix(pending) == true)
+            composing = pending
         keyboard?.resetTouch(canLearn, canCompose)
         typingBar?.expand(false)
         typingBar?.showLanguage(activeLanguage, canCompose)
@@ -126,7 +134,10 @@ class KivBoardIme : InputMethodService() {
             if (newSelStart != newSelEnd || (spaceCaret != -1 && spaceCaret != newSelEnd)) lastSpaceAt = 0L
             else spaceCaret = newSelEnd
         }
-        if (composing.isNotEmpty() && (newSelStart != candidatesEnd || newSelEnd != candidatesEnd)) {
+        if (directTelex && composing.isNotEmpty()) {
+            if (newSelStart != newSelEnd || currentInputConnection?.matchesSuffix(composing) != true)
+                composing = ""
+        } else if (composing.isNotEmpty() && (newSelStart != candidatesEnd || newSelEnd != candidatesEnd)) {
             composing = ""
             currentInputConnection?.finishComposingText()
         }
@@ -246,7 +257,11 @@ class KivBoardIme : InputMethodService() {
             val typed = edit(word, COMMIT, telex) ?: word
             correct(typed, telex, learnedWords().joinToString(" "), true)?.takeUnless { it == typed }
         } else null
-        bar.showWords(word, replacement?.takeUnless { it == word })
+        val suggestions = if (activeLanguage.hasDictionary && word.isNotEmpty() && bar.visibility == View.VISIBLE) {
+            (listOfNotNull(replacement) + complete(word, telex).orEmpty().split(' '))
+                .filter { it.isNotEmpty() && it != word }.distinct().take(2)
+        } else emptyList()
+        bar.showWords(word, suggestions)
     }
 
     private fun updateAutoShift() {
@@ -261,7 +276,7 @@ class KivBoardIme : InputMethodService() {
         if (!canLearn || !isInputViewShown || composing.isEmpty()) return
         val connection = currentInputConnection ?: return
         voice.cancel()
-        if (connection.commitText("$word ", 1)) composing = ""
+        if (writeWord(connection, "$word ")) composing = ""
     }
 
     private fun openSettings() {
@@ -330,7 +345,7 @@ class KivBoardIme : InputMethodService() {
         val decoded = decodeGlide(visits) ?: return
         val word = if (capitalize) decoded.replaceFirstChar { it.uppercaseChar() } else decoded
         val text = if (composing.isEmpty()) "$word " else "$composing $word "
-        if (connection.commitText(text, 1)) composing = ""
+        if (writeWord(connection, text)) composing = ""
     }
 
     private fun type(key: Int) {
@@ -390,8 +405,37 @@ class KivBoardIme : InputMethodService() {
             return
         }
         val next = edit(composing, key, telex) ?: return
+        if (directTelex) {
+            composing = if (writeWord(connection, next)) next else ""
+            return
+        }
         composing = if (connection.setComposingText(next, 1)) next else ""
         if (next.isEmpty()) connection.finishComposingText()
+    }
+
+    private fun InputConnection.matchesSuffix(word: String) =
+        getSelectedText(0).isNullOrEmpty() && getTextBeforeCursor(word.length, 0)?.toString() == word
+
+    // Live search widgets may discard composing spans on each query update.
+    // Only replace the changed suffix of text this IME just inserted.
+    private fun writeWord(connection: InputConnection, text: String): Boolean {
+        if (!directTelex || composing.isEmpty()) return connection.commitText(text, 1)
+        if (text == composing) return true
+        val shared = composing.commonPrefixWith(text).length
+        if (shared == composing.length) return connection.commitText(text.substring(shared), 1)
+        connection.beginBatchEdit()
+        return try {
+            if (!connection.matchesSuffix(composing)) return false
+            val removed = composing.substring(shared)
+            if (!connection.deleteSurroundingText(removed.length, 0)) return false
+            if (shared == text.length || connection.commitText(text.substring(shared), 1)) true
+            else {
+                connection.commitText(removed, 1)
+                false
+            }
+        } finally {
+            connection.endBatchEdit()
+        }
     }
 
     private fun typeSpace(connection: InputConnection) {
@@ -432,8 +476,8 @@ class KivBoardIme : InputMethodService() {
         val storage = if (telex) "learned_vi" else "learned_en"
         val learned = if (learn) learnedWords() else emptySet()
         val candidate = if (replace || learn) correct(typed, telex, learned.joinToString(" "), replace) else null
+        val committed = writeWord(connection, candidate ?: typed)
         composing = ""
-        val committed = connection.commitText(candidate ?: typed, 1)
         if (committed && learn && candidate == typed && typed !in learned && learned.size < 128) {
             preferences.edit().putStringSet(storage, learned + typed).apply()
         }

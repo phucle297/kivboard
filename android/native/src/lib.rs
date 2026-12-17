@@ -101,6 +101,22 @@ pub extern "system" fn Java_com_kivboard_android_KeyboardView_fit(
 
 // SAFETY: This symbol matches the native method on KivBoardIme.
 #[unsafe(no_mangle)]
+pub extern "system" fn Java_com_kivboard_android_KivBoardIme_complete(
+    mut env: JNIEnv<'_>,
+    _ime: JObject<'_>,
+    typed: JString<'_>,
+    telex: jboolean,
+) -> jstring {
+    (|| {
+        let typed = String::from(env.get_string(&typed).ok()?);
+        let model = if telex == JNI_TRUE { VIETNAMESE.get()? } else { &*ENGLISH };
+        Some(env.new_string(model.completions(&typed).join(" ")).ok()?.into_raw())
+    })()
+    .unwrap_or(std::ptr::null_mut())
+}
+
+// SAFETY: This symbol matches the native method on KivBoardIme.
+#[unsafe(no_mangle)]
 pub extern "system" fn Java_com_kivboard_android_KivBoardIme_correct(
     mut env: JNIEnv<'_>,
     _ime: JObject<'_>,

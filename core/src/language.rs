@@ -13,6 +13,7 @@ pub enum Language {
 #[derive(Default)]
 pub struct LanguageModel {
     words: BTreeMap<String, u32>,
+    prefixes: BTreeMap<String, Vec<String>>,
     followers: BTreeMap<String, BTreeMap<String, u32>>,
 }
 
@@ -41,7 +42,48 @@ impl LanguageModel {
                 previous = Some(normalized);
             }
         }
+        for word in model.words.keys() {
+            let plain: String = word.nfd()
+                .filter(|&c| !unicode_normalization::char::is_combining_mark(c))
+                .map(|c| if c == 'đ' { 'd' } else { c })
+                .collect();
+            if plain != *word {
+                model.prefixes.entry(plain).or_default().push(word.clone());
+            }
+            model.prefixes.entry(word.clone()).or_default().push(word.clone());
+        }
         model
+    }
+
+    /// Return up to two completions, also matching unaccented Vietnamese input.
+    pub fn completions(&self, typed: &str) -> Vec<String> {
+        if typed.is_empty() || typed.len() > 96 {
+            return Vec::new();
+        }
+        let prefix = typed.to_lowercase();
+        let mut matches = Vec::new();
+        for (word, entries) in self.prefixes.range(prefix.clone()..) {
+            if !word.starts_with(&prefix) {
+                break;
+            }
+            for candidate in entries {
+                if *candidate != prefix {
+                    matches.push(candidate);
+                }
+            }
+        }
+        matches.sort_unstable_by_key(|word| (std::cmp::Reverse(self.frequency(word)), *word));
+        matches.dedup();
+        matches.into_iter().take(2).map(|word| {
+            if typed.chars().all(char::is_uppercase) && typed.chars().count() > 1 {
+                word.to_uppercase()
+            } else if typed.starts_with(char::is_uppercase) {
+                let mut chars = word.chars();
+                chars.next().unwrap().to_uppercase().chain(chars).collect()
+            } else {
+                word.clone()
+            }
+        }).collect()
     }
 
     /// Iterates over normalized dictionary entries in stable order.

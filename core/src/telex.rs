@@ -81,9 +81,14 @@ fn nucleus(word: &[char]) -> std::ops::Range<usize> {
 }
 
 fn place_tone(word: &mut [char], tone: usize) {
-    let range = nucleus(word);
+    let mut range = nucleus(word);
     if range.is_empty() || tone == 0 {
         return;
+    }
+    // A stretched ending (xíuuu) still has the nucleus of the original word.
+    let closed = range.end < word.len();
+    while range.len() > 1 && word[range.end - 1] == word[range.end - 2] {
+        range.end -= 1;
     }
     let first = range.start;
     let last = range.end - 1;
@@ -93,7 +98,7 @@ fn place_tone(word: &mut [char], tone: usize) {
         .find(|&i| matches!(word[i], 'ê' | 'ô' | 'ơ'));
     let target = preferred.unwrap_or(match range.len() {
         1 => first,
-        2 if range.end < word.len()
+        2 if closed
             || matches!((word[first], word[last]), ('o', 'a' | 'e') | ('u', 'y')) =>
         {
             last

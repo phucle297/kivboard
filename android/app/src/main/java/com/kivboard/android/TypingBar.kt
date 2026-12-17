@@ -35,6 +35,7 @@ internal class TypingBar(
     }
     private val typed = button("", 16f).apply { setOnClickListener { accept(text.toString()) } }
     private val correction = button("", 16f, true).apply { setOnClickListener { accept(text.toString()) } }
+    private val alternative = button("", 16f).apply { setOnClickListener { accept(text.toString()) } }
     private val emoji = button("Emoji", 13f, true).apply { setOnClickListener { showEmoji() } }
 
     init {
@@ -50,6 +51,7 @@ internal class TypingBar(
         tools.gravity = Gravity.CENTER_VERTICAL
         words.addSlot(typed)
         words.addSlot(correction)
+        words.addSlot(alternative)
         tools.addSlot(emoji)
         tools.addSlot(button("Resize", 13f, true).apply { setOnClickListener { resize() } })
         tools.addSlot(button("Settings", 13f, true).apply { setOnClickListener { openSettings() } })
@@ -70,7 +72,10 @@ internal class TypingBar(
         emoji.visibility = if (allowEmoji) VISIBLE else GONE
     }
 
-    fun showWords(word: String, replacement: String?) {
+    fun showWords(word: String, suggestions: List<String>) {
+        val replacement = suggestions.firstOrNull()
+        alternative.text = suggestions.getOrNull(1).orEmpty()
+        alternative.visibility = if (alternative.text.isEmpty()) GONE else VISIBLE
         typed.text = word
         correction.text = replacement.orEmpty()
         correction.visibility = if (replacement == null) GONE else VISIBLE

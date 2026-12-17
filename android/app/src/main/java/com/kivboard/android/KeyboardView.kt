@@ -537,6 +537,38 @@ internal class KeyboardView(
             else "Open language settings"
     }
 
+    // Route the staggered row's gutters and outer padding through normal Button
+    // dispatch. Preserve the central split, system insets and the drawn keycaps.
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        if (event.pointerCount != 1 || resizing) return super.dispatchTouchEvent(event)
+        val x = event.x
+        val y = event.y
+        // Most events are already inside the row. Avoid scanning every key
+        // on each move while gliding or using the space bar as a trackpad.
+        if (y >= paddingTop && x >= paddingLeft + width / 10f &&
+            x < width - paddingRight - width / 10f) return super.dispatchTouchEvent(event)
+        val pad = dp(4)
+        if (x < paddingLeft - pad || x >= width - paddingRight + pad || y < 0)
+            return super.dispatchTouchEvent(event)
+        val targetY = y.coerceAtLeast(paddingTop.toFloat())
+        val first = (0 until childCount).firstOrNull {
+            val key = getChildAt(it)
+            targetY >= key.top && targetY < key.bottom
+        } ?: return super.dispatchTouchEvent(event)
+        val left = getChildAt(first)
+        val right = getChildAt((childCount - 1 downTo first).first { getChildAt(it).top == left.top })
+        if (right.right <= left.left) return super.dispatchTouchEvent(event)
+        val targetX = x.coerceIn(left.left.toFloat(), right.right - 1f)
+        if (x == targetX && y == targetY) return super.dispatchTouchEvent(event)
+        val adjusted = MotionEvent.obtain(event)
+        return try {
+            adjusted.setLocation(targetX, targetY)
+            super.dispatchTouchEvent(adjusted)
+        } finally {
+            adjusted.recycle()
+        }
+    }
+
     override fun onInterceptTouchEvent(event: MotionEvent): Boolean {
         if (resizing) return true
         when (event.actionMasked) {
