@@ -114,9 +114,9 @@ internal class KeyboardView(
     private var trackpad = false
     private var cursorTick: Runnable? = null
     private var deleteTick: Runnable? = null
-    private var autoShift = false
-    private var manualShift: Boolean? = null
-    private val shifted get() = manualShift ?: autoShift
+    private val shiftState = ShiftState(ViewConfiguration.getDoubleTapTimeout().toLong())
+    private val shifted get() = shiftState.shifted
+    val capsLocked get() = shiftState.locked
     private var symbols = false
     private val numberRows = if (hasNumberRow) listOf(DIGITS.map { Key(it.toString(), it.code) }) else emptyList()
     private val rows = numberRows + letterRows.mapIndexed { row, letters ->
@@ -245,12 +245,18 @@ internal class KeyboardView(
                     else -> null
                 }
                 private val activeShift = if (key.code == shiftCode) icon(R.drawable.key_shift_on) else null
+                private val lockedShift = if (key.code == shiftCode) icon(R.drawable.key_caps_lock) else null
 
                 override fun onDraw(canvas: Canvas) {
                     if (trackpad) return
                     super.onDraw(canvas)
                     if (key.code == shiftCode && symbols) return
-                    val drawable = if (key.code == shiftCode && shifted) activeShift else keyIcon
+                    val drawable = when {
+                        key.code != shiftCode -> keyIcon
+                        capsLocked -> lockedShift
+                        shifted -> activeShift
+                        else -> keyIcon
+                    }
                     drawable?.let { icon ->
                         val cap = minOf(width - capInsetX * 2, height - capInsetY * 2)
                         val size = (cap * 0.76f).roundToInt().coerceIn(0, icon.intrinsicWidth)
@@ -296,15 +302,16 @@ internal class KeyboardView(
                 if (key.code == ' '.code) enableCursorDrag(this)
                 if (key.code == BACKSPACE) enableDeleteRepeat(this)
                 setOnClickListener {
+                    if (key.code != shiftCode) shiftState.interruptDoubleTap()
                     if (key.code == symbolsCode) {
                         symbols = !symbols
                         symbolPage = 0
-                        manualShift = null
+                        shiftState.clearManual()
                         updateKeys()
                         return@setOnClickListener
                     }
                     if (key.code == shiftCode) {
-                        if (symbols) symbolPage = nextSymbolPage else manualShift = !shifted
+                        if (symbols) symbolPage = nextSymbolPage else shiftState.tap(SystemClock.uptimeMillis())
                         updateKeys()
                         return@setOnClickListener
                     }
@@ -355,34 +362,32 @@ internal class KeyboardView(
         mode.contentDescription = if (symbols) "Letters" else "Numbers and symbols"
         shift.text = if (symbols) symbolPageLabels[nextSymbolPage] else ""
         shift.invalidate()
-        shift.contentDescription = if (symbols) symbolPageDescriptions[nextSymbolPage]
-            else if (shifted) "Shift on" else "Shift"
+        shift.contentDescription = when {
+            symbols -> symbolPageDescriptions[nextSymbolPage]
+            capsLocked -> context.getString(R.string.caps_lock_on)
+            shifted -> "Shift on"
+            else -> "Shift"
+        }
         requestLayout()
     }
 
     fun showAutoShift(active: Boolean) {
-        if (autoShift != active) {
-            autoShift = active
-            manualShift = null
-            updateKeys()
-        }
+        val previous = shifted
+        shiftState.setAutomatic(active)
+        if (previous != shifted) updateKeys()
     }
 
     private fun consumeShift() {
-        if (autoShift || manualShift != null) {
-            autoShift = false
-            manualShift = null
-            updateKeys()
-        }
+        val previous = shifted
+        shiftState.consume()
+        if (previous != shifted) updateKeys()
     }
 
-    fun resetLayer() {
-        if (symbols || autoShift || manualShift != null) {
-            symbols = false
-            autoShift = false
-            manualShift = null
-            updateKeys()
-        }
+    fun resetLayer(keepCapsLock: Boolean = false) {
+        val refresh = symbols || shifted
+        symbols = false
+        if (keepCapsLock) shiftState.consume() else shiftState.reset()
+        if (refresh) updateKeys()
     }
 
     @SuppressLint("ClickableViewAccessibility") // Button still owns taps and ACTION_CLICK.
@@ -410,8 +415,6 @@ internal class KeyboardView(
         val stepY = dp(24)
         val edge = dp(24)
         val slop = ViewConfiguration.get(context).scaledTouchSlop
-        var downX = 0f
-        var downY = 0f
         var anchorX = 0f
         var anchorY = 0f
         var edgeKey = 0
@@ -421,10 +424,8 @@ internal class KeyboardView(
                 MotionEvent.ACTION_DOWN -> {
                     stopCursorHold()
                     consumed = false
-                    downX = event.x
-                    downY = event.y
-                    anchorX = downX
-                    anchorY = downY
+                    anchorX = event.x
+                    anchorY = event.y
                     edgeKey = 0
                     if (cursorEnabled()) {
                         cursorTick = object : Runnable {
@@ -442,25 +443,27 @@ internal class KeyboardView(
                                 if (edgeKey != 0) moveCursor(edgeKey, 3, false)
                                 if (cursorTick === this) postDelayed(this, 70)
                             }
-                        }.also { postDelayed(it, ViewConfiguration.getLongPressTimeout().toLong()) }
+                        }.also {
+                            val deadline = event.downTime + ViewConfiguration.getLongPressTimeout()
+                            postDelayed(it, (deadline - SystemClock.uptimeMillis()).coerceAtLeast(0L))
+                        }
                     }
                 }
-                MotionEvent.ACTION_MOVE -> {
+                // Fast releases can deliver the last displacement only on UP.
+                MotionEvent.ACTION_MOVE, MotionEvent.ACTION_UP -> {
                     if (trackpad && cursorEnabled()) {
                         val dx = event.x - anchorX
                         val dy = event.y - anchorY
                         val x = event.x + view.left
                         if (x in edge.toFloat()..(width - edge).toFloat()) edgeKey = 0
                         // Follow the dominant axis and discard drift on the other one.
-                        if (abs(dy) > abs(dx)) {
+                        if (abs(dy) >= stepY && abs(dy) > abs(dx)) {
                             val steps = (dy / stepY).toInt().coerceIn(-32, 32)
-                            if (steps != 0) {
-                                anchorY += steps * stepY
-                                anchorX = event.x
-                                edgeKey = 0
-                                moveCursor(if (steps < 0) KeyEvent.KEYCODE_DPAD_UP else KeyEvent.KEYCODE_DPAD_DOWN,
-                                    abs(steps), false)
-                            }
+                            anchorY += steps * stepY
+                            anchorX = event.x
+                            edgeKey = 0
+                            moveCursor(if (steps < 0) KeyEvent.KEYCODE_DPAD_UP else KeyEvent.KEYCODE_DPAD_DOWN,
+                                abs(steps), false)
                         } else {
                             val steps = (dx / stepX).toInt().coerceIn(-32, 32)
                             if (steps != 0) {
@@ -475,11 +478,20 @@ internal class KeyboardView(
                                     abs(steps), false)
                             }
                         }
-                    } else if (abs(event.x - downX) > slop || abs(event.y - downY) > slop) {
-                        stopCursorHold()
+                    } else if (!trackpad && cursorTick != null) {
+                        // Rolling a thumb inside Space must not cancel a pending hold.
+                        // Begin tracking at the activation point, without an initial jump.
+                        if (event.x < -slop || event.x >= view.width + slop ||
+                            event.y < -slop || event.y >= view.height + slop) {
+                            stopCursorHold()
+                        } else {
+                            anchorX = event.x
+                            anchorY = event.y
+                        }
                     }
+                    if (event.actionMasked == MotionEvent.ACTION_UP) stopCursorHold()
                 }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_POINTER_DOWN -> stopCursorHold()
+                MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_POINTER_DOWN -> stopCursorHold()
             }
             consumed
         }
@@ -629,7 +641,7 @@ internal class KeyboardView(
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 visits.clear()
-                if (!symbols && manualShift != true && glideEnabled()) letterAt(event.x, event.y, false)?.let { visits.append(it) }
+                if (!symbols && !shiftState.singleShift && glideEnabled()) letterAt(event.x, event.y, false)?.let { visits.append(it) }
             }
             MotionEvent.ACTION_MOVE -> if (visits.isNotEmpty()) {
                 recordMove(event)

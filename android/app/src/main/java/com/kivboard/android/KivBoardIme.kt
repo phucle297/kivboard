@@ -175,7 +175,7 @@ class KivBoardIme : InputMethodService() {
         composing = ""
         lastSpaceAt = 0L
         val type = attribute?.inputType ?: InputType.TYPE_NULL
-        keyboard?.resetLayer()
+        keyboard?.resetLayer(keepCapsLock = restarting)
         val policy = editorPolicy(type, attribute?.imeOptions ?: 0)
         emailField = isEmailField(type, attribute?.hintText)
         canCompose = policy.compose
@@ -434,7 +434,7 @@ class KivBoardIme : InputMethodService() {
     private fun glideEnabled() = canLearn && emojis?.visibility != View.VISIBLE &&
         activeLanguage == KeyboardLanguage.EN && preferences.getBoolean("glide", false)
 
-    private fun cursorEnabled() = canLearn && isInputViewShown && emojis?.visibility != View.VISIBLE
+    private fun cursorEnabled() = canCompose && isInputViewShown && emojis?.visibility != View.VISIBLE
 
     private fun moveCursor(key: Int, steps: Int, fromAccessibility: Boolean): Boolean {
         if (!cursorEnabled()) return false
@@ -442,7 +442,8 @@ class KivBoardIme : InputMethodService() {
         val move = Runnable {
             if (!cursorEnabled() || currentInputConnection !== connection) return@Runnable
             val vertical = key == KeyEvent.KEYCODE_DPAD_UP || key == KeyEvent.KEYCODE_DPAD_DOWN
-            if (vertical && ((currentInputEditorInfo?.inputType ?: 0) and InputType.TYPE_TEXT_FLAG_MULTI_LINE) == 0) return@Runnable
+            if (vertical && (!canLearn ||
+                (currentInputEditorInfo?.inputType ?: 0) and InputType.TYPE_TEXT_FLAG_MULTI_LINE == 0)) return@Runnable
             lastSpaceAt = 0L
             voice.cancel()
             if (!commitComposition(connection)) return@Runnable
@@ -467,7 +468,7 @@ class KivBoardIme : InputMethodService() {
 
     private fun deleteRepeatedly(byWord: Boolean) {
         if (!isInputViewShown) return
-        if (!byWord || !cursorEnabled() || composing.isNotEmpty()) {
+        if (!byWord || !canLearn || !cursorEnabled() || composing.isNotEmpty()) {
             type(BACKSPACE)
             return
         }
@@ -487,7 +488,11 @@ class KivBoardIme : InputMethodService() {
         if (!glideEnabled()) return
         val connection = currentInputConnection ?: return
         val decoded = decodeGlide(visits) ?: return
-        val word = if (capitalize) decoded.replaceFirstChar { it.uppercaseChar() } else decoded
+        val word = when {
+            keyboard?.capsLocked == true -> decoded.uppercase()
+            capitalize -> decoded.replaceFirstChar { it.uppercaseChar() }
+            else -> decoded
+        }
         val text = if (composing.isEmpty()) "$word " else "$composing $word "
         if (writeWord(connection, text)) composing = ""
     }

@@ -22,6 +22,7 @@
     <string name="keyboard_height_percent">Keyboard height %1$d%%</string>
     <string name="app_title">KivBoard</string>
     <string name="number_row">Show number row</string>
+    <string name="caps_lock_on">Caps Lock on</string>
     <string name="glide_help">Slide across letters in English. Works offline.</string>
     <string name="clear_learned">Clear learned words</string>
     <string name="learning_help">Prioritize dictionary words and repeated word pairs in each language. Stays on this device and skips private and search fields. Turning this off clears learned data.</string>

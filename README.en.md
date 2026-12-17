@@ -33,6 +33,8 @@ To try KivBoard on an emulator, install the debug APK, enable KivBoard in Androi
 
 Turn on **Keyboard → Show number row** to add `1–0` above the letters. This setting is off by default.
 
+Double-tap **Shift** to turn on Caps Lock. A line appears under the arrow. Tap Shift once to unlock. Hold **Space** until the key labels disappear, then drag to move the cursor. Lift your finger to resume typing. A quick tap still inserts a space.
+
 Tap the globe to switch VI/EN or hold it to open settings. Tap **123** for numbers and symbols or **Shift** to capitalize the next letter. In ordinary text fields, tap the mic after granting permission and installing an on-device speech pack (Android 12+). Tap × to cancel. Tap the smiley to open the emoji picker. Choose a category along the bottom or tap **Search** and type `developer`. Hold a supported emoji to choose a skin tone. Enable history in settings to keep up to 16 recent emoji. The mic and emoji keys are disabled in private fields.
 
 Dark, Light and System apply to both the keyboard and settings. The new 100% default uses 90% of the previous row height. Key size defaults to 4/5. Choose 5/5 for narrower gaps. Email address fields stay lowercase after a period. Tap Shift to capitalize manually.

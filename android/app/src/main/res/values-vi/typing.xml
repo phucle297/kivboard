@@ -22,6 +22,7 @@
     <string name="keyboard_height_percent">Chiều cao bàn phím %1$d%%</string>
     <string name="app_title">KivBoard</string>
     <string name="number_row">Hiện hàng phím số</string>
+    <string name="caps_lock_on">Đang khóa chữ hoa</string>
     <string name="glide_help">Vuốt qua các chữ cái khi gõ tiếng Anh. Có thể dùng ngoại tuyến.</string>
     <string name="clear_learned">Xóa từ đã học</string>
     <string name="learning_help">Ưu tiên từ trong từ điển và cặp từ hay dùng theo từng ngôn ngữ. Chỉ lưu trên thiết bị và bỏ qua ô riêng tư, ô tìm kiếm. Tắt để xóa dữ liệu đã học.</string>

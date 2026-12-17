@@ -7,6 +7,44 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class FeaturesTest {
+    @Test fun capsLockSurvivesLettersAndSentenceBoundariesUntilOneTap() {
+        for (initial in listOf(true, false)) {
+            val shift = ShiftState(300)
+            shift.setAutomatic(initial)
+            shift.tap(500)
+            assertEquals(!initial, shift.shifted)
+            shift.tap(700)
+            assertTrue(shift.locked)
+            repeat(3) {
+                shift.consume()
+                shift.setAutomatic(it == 1)
+                assertTrue(shift.shifted)
+            }
+            shift.tap(800)
+            assertFalse(shift.locked)
+            assertFalse(shift.shifted)
+        }
+    }
+
+    @Test fun singleShiftExpiresAndOnlyConsecutiveQuickTapsLock() {
+        val shift = ShiftState(300)
+        shift.tap(100)
+        shift.consume()
+        assertFalse(shift.shifted)
+        shift.tap(200)
+        assertTrue(shift.singleShift)
+        shift.tap(501)
+        assertFalse(shift.locked)
+        shift.interruptDoubleTap()
+        shift.tap(600)
+        assertFalse(shift.locked)
+        shift.tap(700)
+        assertTrue(shift.locked)
+        shift.reset()
+        assertFalse(shift.shifted)
+        assertFalse(shift.locked)
+    }
+
     @Test fun optionalNumbersLeaveAllLetterSlotsAvailableForSymbols() {
         assertEquals("1234567890", DIGITS)
         assertEquals(DIGITS, primarySymbols(false).take(10))
