@@ -17,22 +17,30 @@ internal const val ENTER = -3
 internal const val LANGUAGE = -4
 internal const val HIDE_KEYBOARD = -10
 
-// Keep only the last two complete words and never carry context past punctuation.
+// Only complete tokens in the current sentence enter the attention window.
 internal fun predictionContext(before: CharSequence?): String {
     if (before?.lastOrNull() != ' ') return ""
     val tail = before.takeLast(64).toString().takeLastWhile {
         it == ' ' || it.isLetter() || it.category == CharCategory.NON_SPACING_MARK
     }
-    return tail.split(' ').filter { it.isNotEmpty() }.takeLast(2).joinToString(" ")
+    return tail.split(' ').filter { it.isNotEmpty() }.takeLast(6).joinToString(" ")
 }
 
 class KivBoardIme : InputMethodService() {
     private var typingBar: TypingBar? = null
     private var contextWords = ""
+    private var cachedPredictions = ""
+    private var previousConfirmed: String? = null
+    private val profiles = mutableMapOf<String, Habits>()
+    private val handler by lazy { android.os.Handler(android.os.Looper.getMainLooper()) }
+    private val flushHistory = Runnable { saveHistory() }
     private var composing = ""
         set(value) {
             field = value
-            if (value.isEmpty()) contextWords = ""
+            if (value.isEmpty()) {
+                contextWords = ""
+                cachedPredictions = ""
+            }
             typingBar?.let { updateWords(it) }
         }
     private var searchField = false
@@ -41,6 +49,12 @@ class KivBoardIme : InputMethodService() {
     private var canLearn = false
     private val preferences by lazy { getSharedPreferences("typing", MODE_PRIVATE) }
     private val keycapListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == null || key == "history_reset" || key == "personalization") {
+            profiles.clear()
+            previousConfirmed = null
+            cachedPredictions = ""
+            handler.removeCallbacks(flushHistory)
+        }
         if (key == KEYCAP_SIZE || key == null) keyboard?.keycapSize = preferences.getInt(KEYCAP_SIZE, 0)
     }
     private var activeLanguage = KeyboardLanguage.EN
@@ -61,14 +75,15 @@ class KivBoardIme : InputMethodService() {
     }
 
     override fun onDestroy() {
+        saveHistory()
         preferences.unregisterOnSharedPreferenceChangeListener(keycapListener)
         emojis?.close()
         voice.cancel()
         super.onDestroy()
     }
 
-    private external fun complete(typed: String, telex: Boolean, predict: Boolean, context: String): String?
-    private external fun expandDictionary(corpus: String?, counts: String?)
+    private external fun complete(typed: String, telex: Boolean, predict: Boolean, predictions: String): String?
+    private external fun expandDictionary(corpus: String?, counts: String?, weights: ByteArray?)
     private external fun edit(composing: String, key: Int, telex: Boolean): String?
     private external fun correct(typed: String, telex: Boolean, learned: String, replace: Boolean): String?
     private external fun decodeGlide(visits: String): String?
@@ -78,7 +93,7 @@ class KivBoardIme : InputMethodService() {
         super.onCreate()
         System.loadLibrary("kivboard_android")
         kotlin.concurrent.thread(name = "KivBoard-EN", priority = Thread.MIN_PRIORITY) {
-            expandDictionary(null, null)
+            expandDictionary(null, null, null)
         }
         preferences.registerOnSharedPreferenceChangeListener(keycapListener)
         refreshLanguage()
@@ -92,7 +107,10 @@ class KivBoardIme : InputMethodService() {
             kotlin.concurrent.thread(name = "KivBoard-VI", priority = Thread.MIN_PRIORITY) {
                 try {
                     val data = app.assets.open("vi.counts").bufferedReader().use { reader -> reader.readText() }
-                    expandDictionary(seed, data)
+                    val weights = try {
+                        app.assets.open("vi.kvt").use { stream -> stream.readBytes() }
+                    } catch (_: java.io.IOException) { null }
+                    expandDictionary(seed, data, weights)
                 } catch (_: java.io.IOException) {
                     // Older language packs still have the built-in seed corpus.
                 }
@@ -104,6 +122,7 @@ class KivBoardIme : InputMethodService() {
     }
 
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
+        previousConfirmed = null
         // Closing panels may refresh suggestions. Retire the old editor's
         // permissions before any callbacks can see the new connection.
         canLearn = false
@@ -134,6 +153,8 @@ class KivBoardIme : InputMethodService() {
     }
 
     override fun onFinishInput() {
+        previousConfirmed = null
+        saveHistory()
         searchField = false
         composing = ""
         canCompose = false
@@ -145,6 +166,8 @@ class KivBoardIme : InputMethodService() {
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
+        previousConfirmed = null
+        saveHistory()
         lastSpaceAt = 0L
         endResize()
         keyboard?.cancelKeyHolds()
@@ -191,6 +214,7 @@ class KivBoardIme : InputMethodService() {
         } else if (current.inputLanguage != activeLanguage) {
             current.switchLanguage(activeLanguage, canLearn, canCompose)
             contextWords = ""
+            cachedPredictions = ""
             typingBar?.let { updateWords(it) }
         }
         keyboard?.showLanguage(nextLanguage)
@@ -294,8 +318,13 @@ class KivBoardIme : InputMethodService() {
         } else null
         val input = word.ifEmpty { contextWords }
         val suggestions = if (canLearn && activeLanguage.hasDictionary && input.isNotEmpty() && bar.visibility == View.VISIBLE) {
-            (listOfNotNull(replacement) + complete(input, telex, word.isEmpty(), contextWords).orEmpty().split(' '))
-                .filter { it.isNotEmpty() && it != word }.distinct().take(if (word.isEmpty()) 3 else 2)
+            val options = complete(input, telex, word.isEmpty(), cachedPredictions)
+                .orEmpty().split(' ').filter { it.isNotEmpty() && it != word }
+            if (word.isEmpty()) {
+                val ranked = habits()?.rank(input, options) ?: options
+                cachedPredictions = ranked.joinToString(" ")
+                ranked
+            } else (listOfNotNull(replacement) + options).distinct().take(2)
         } else emptyList()
         bar.showWords(word, suggestions)
     }
@@ -312,6 +341,8 @@ class KivBoardIme : InputMethodService() {
             else -> ""
         }
         if (nextContext != contextWords) {
+            cachedPredictions = ""
+            if (nextContext.substringAfterLast(' ').lowercase() != previousConfirmed) previousConfirmed = null
             contextWords = nextContext
             typingBar?.let { updateWords(it) }
         }
@@ -326,7 +357,10 @@ class KivBoardIme : InputMethodService() {
                 !connection.getSelectedText(0).isNullOrEmpty() ||
                 predictionContext(connection.getTextBeforeCursor(64, 0)) != contextWords)) return
         voice.cancel()
-        if (writeWord(connection, "$word ")) composing = ""
+        if (writeWord(connection, "$word ")) {
+            remember(word)
+            composing = ""
+        }
     }
 
     private fun openSettings() {
@@ -423,6 +457,7 @@ class KivBoardIme : InputMethodService() {
                 return
             }
             if (!commitComposition(connection)) return
+            previousConfirmed = null
             activeLanguage = next
             preferences.edit().putString(ACTIVE_LANGUAGE, next.tag).apply()
             showKeyboard()
@@ -513,7 +548,38 @@ class KivBoardIme : InputMethodService() {
         return commitComposition(connection) && connection.commitText(text, 1)
     }
 
-    private fun learnedWords() = if (preferences.getBoolean("personalization", false)) {
+    private fun habits(): Habits? {
+        if (!canLearn || searchField || !activeLanguage.hasDictionary ||
+            !preferences.getBoolean("personalization", false)) return null
+        val key = if (telex) "habits_vi" else "habits_en"
+        return profiles.getOrPut(key) { Habits(preferences.getString(key, null).orEmpty()) }
+    }
+
+    private fun remember(word: String) {
+        val profile = habits() ?: return
+        val previous = previousConfirmed
+        previousConfirmed = null
+        if (word.length !in 1..24) return
+        val lower = word.lowercase()
+        if (correct(lower, telex, "", false) != lower) return
+        previousConfirmed = lower
+        // Only learn adjacent words confirmed in this editor and language.
+        if (previous == null || previous != contextWords.substringAfterLast(' ').lowercase()) return
+        profile.record(contextWords, lower)
+        handler.removeCallbacks(flushHistory)
+        handler.postDelayed(flushHistory, 5000)
+    }
+
+    private fun saveHistory() {
+        handler.removeCallbacks(flushHistory)
+        if (!preferences.getBoolean("personalization", false)) return
+        for ((key, profile) in profiles) if (profile.dirty) {
+            preferences.edit().putString(key, profile.snapshot()).apply()
+            profile.markSaved()
+        }
+    }
+
+    private fun learnedWords() = if (!searchField && preferences.getBoolean("personalization", false)) {
         preferences.getStringSet(if (telex) "learned_vi" else "learned_en", emptySet()).orEmpty()
     } else emptySet()
 
@@ -522,12 +588,15 @@ class KivBoardIme : InputMethodService() {
         val typed = edit(composing, COMMIT, telex) ?: return false
         val useDictionary = applyCorrection && canLearn && activeLanguage.hasDictionary
         val replace = useDictionary && preferences.getBoolean("correction", false)
-        val learn = useDictionary && preferences.getBoolean("personalization", false)
+        val learn = useDictionary && !searchField && preferences.getBoolean("personalization", false)
         val storage = if (telex) "learned_vi" else "learned_en"
         val learned = if (learn) learnedWords() else emptySet()
         val candidate = if (replace || learn) correct(typed, telex, learned.joinToString(" "), replace) else null
         val committed = writeWord(connection, candidate ?: typed)
-        if (committed) composing = ""
+        if (committed) {
+            if (learn && (candidate == null || candidate == typed)) remember(typed)
+            composing = ""
+        }
         if (committed && learn && candidate == typed && typed !in learned && learned.size < 128) {
             preferences.edit().putStringSet(storage, learned + typed).apply()
         }

@@ -1,5 +1,5 @@
 use jni::JNIEnv;
-use jni::objects::{JIntArray, JObject, JString};
+use jni::objects::{JByteArray, JIntArray, JObject, JString};
 use jni::sys::{JNI_TRUE, jboolean, jfloat, jfloatArray, jint, jintArray, jstring};
 use kivboard_core::adaptive_hitbox::{adaptive_key, learn_bias};
 use kivboard_core::correction::correction;
@@ -32,6 +32,7 @@ pub extern "system" fn Java_com_kivboard_android_KivBoardIme_expandDictionary(
     _ime: JObject<'_>,
     corpus: JString<'_>,
     counts: JString<'_>,
+    weights: JByteArray<'_>,
 ) {
     if corpus.is_null() {
         LARGE_EN.get_or_init(|| {
@@ -39,6 +40,7 @@ pub extern "system" fn Java_com_kivboard_android_KivBoardIme_expandDictionary(
                 include_str!("../../../core/data/en.txt"),
                 include_str!("../../../core/data/en.counts"),
             )
+            .with_tiny(include_bytes!("../../../core/data/en.kvt"))
         });
     } else if !counts.is_null() {
         LARGE_VI.get_or_init(|| {
@@ -50,7 +52,14 @@ pub extern "system" fn Java_com_kivboard_android_KivBoardIme_expandDictionary(
                 .get_string(&counts)
                 .map(String::from)
                 .unwrap_or_default();
-            LanguageModel::with_counts(&seed, &data)
+            let model = LanguageModel::with_counts(&seed, &data);
+            if !weights.is_null()
+                && let Ok(bytes) = env.convert_byte_array(&weights)
+            {
+                model.with_tiny(&bytes)
+            } else {
+                model
+            }
         });
     }
 }
@@ -147,7 +156,7 @@ pub extern "system" fn Java_com_kivboard_android_KivBoardIme_complete(
     typed: JString<'_>,
     telex: jboolean,
     predict: jboolean,
-    context: JString<'_>,
+    previous_predictions: JString<'_>,
 ) -> jstring {
     (|| {
         let typed = String::from(env.get_string(&typed).ok()?);
@@ -155,8 +164,9 @@ pub extern "system" fn Java_com_kivboard_android_KivBoardIme_complete(
         let words = if predict == JNI_TRUE {
             model.predict(&typed).join(" ")
         } else {
-            let context = String::from(env.get_string(&context).ok()?);
-            model.complete_after(&typed, &context).join(" ")
+            let cached = String::from(env.get_string(&previous_predictions).ok()?);
+            let likely: Vec<_> = cached.split_whitespace().take(3).collect();
+            model.complete_using(&typed, &likely).join(" ")
         };
         Some(env.new_string(words).ok()?.into_raw())
     })()

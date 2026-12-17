@@ -4,11 +4,11 @@
 
 KivBoard counts unigrams, bigrams and trigrams offline, separately for English and Vietnamese. Each model uses sentences and phrases written for the project in `core/data/`, versioned with Git. The Vietnamese model counts space-separated syllables. Rust normalizes to lowercase NFC. Punctuation and line breaks separate examples.
 
-After a space, the keyboard considers the last two complete tokens in the sentence. For example, typing `xin ` and choosing `chào` suggests `bạn`. Ranking prefers trigrams, then bigrams and overall frequency. An unknown last token produces no predictions. The bar shows up to three choices. While typing a token, it shows the current text alongside completions or corrections.
+After a space, the offline [Tiny Transformer](tiny.md) considers up to six tokens from the same sentence. It ranks candidates from the dictionary and fills empty slots. Completions reuse the resulting shortlist. The bar shows at most three choices.
 
-Under **Typing**, **Predict next word** works independently of **Learn typed words**. Prediction context is never saved to the dictionary. Predictions skip password and filter fields and editors that disable suggestions or personalized learning. **Vibrate on keypress** uses Android haptics and respects system settings.
+Under **Typing**, **Predict next word** works independently of **Learn typed words**. Opting in promotes repeated pairs after two confirmations. Each language stores at most 128 pairs as a digest of the previous word, a dictionary word and its count. Disabling learning or selecting **Clear learned words** clears both profiles. Predictions skip password and filter fields and editors that disable suggestions or personalized learning. Learning also skips search fields. **Vibrate on keypress** respects Android haptic settings.
 
-## Reproduction
+## Reproducing the n-gram baseline
 
 The bundled counts use [Tatoeba detailed text exports](https://tatoeba.org/en/downloads) dated 2026-12-12. The [credits shipped with the app](../android/app/src/main/assets/tatoeba.txt) list contributors, URLs, SHA-256 hashes and [CC BY 2.0 FR](https://creativecommons.org/licenses/by/2.0/fr/). Credits are available under Manage KivBoard. No ESDB or Wiktionary data is bundled.
 

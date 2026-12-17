@@ -15,10 +15,25 @@ pub struct LanguageModel {
     words: BTreeMap<String, u32>,
     prefixes: BTreeMap<String, Vec<String>>,
     short: BTreeMap<String, Vec<String>>,
-    followers: BTreeMap<String, BTreeMap<String, u32>>,
+    followers: BTreeMap<String, Vec<(String, u32)>>,
+    tiny: Option<crate::tiny::Tiny>,
 }
 
 impl LanguageModel {
+    pub fn with_tiny(mut self, bytes: &[u8]) -> Self {
+        self.tiny = crate::tiny::Tiny::load(bytes);
+        self
+    }
+
+    fn transition(&mut self, key: String, word: &str) -> &mut u32 {
+        let list = self.followers.entry(key).or_default();
+        let idx = list.iter().position(|(w, _)| w == word).unwrap_or_else(|| {
+            list.push((word.to_owned(), 0));
+            list.len() - 1
+        });
+        &mut list[idx].1
+    }
+
     /// Builds counts from NFC lowercase alphabetic tokens, with no context
     /// across punctuation or lines. Vietnamese counts space-delimited syllables.
     pub fn from_corpus(corpus: &str) -> Self {
@@ -41,19 +56,9 @@ impl LanguageModel {
                 *model.words.entry(normalized.clone()).or_default() += 1;
                 if let Some(prev) = &previous {
                     if let Some(first) = &older {
-                        *model
-                            .followers
-                            .entry(format!("{first} {prev}"))
-                            .or_default()
-                            .entry(normalized.clone())
-                            .or_default() += 1;
+                        *model.transition(format!("{first} {prev}"), &normalized) += 1;
                     }
-                    *model
-                        .followers
-                        .entry(prev.clone())
-                        .or_default()
-                        .entry(normalized.clone())
-                        .or_default() += 1;
+                    *model.transition(prev.clone(), &normalized) += 1;
                 }
                 older = previous.replace(normalized);
             }
@@ -63,7 +68,7 @@ impl LanguageModel {
                 *count *= 20;
             }
             for options in model.followers.values_mut() {
-                for count in options.values_mut() {
+                for (_, count) in options.iter_mut() {
                     *count *= 25;
                 }
             }
@@ -77,12 +82,7 @@ impl LanguageModel {
                 continue;
             }
             let target = match phrase.rsplit_once(' ') {
-                Some((key, word)) if !word.is_empty() => model
-                    .followers
-                    .entry(key.to_owned())
-                    .or_default()
-                    .entry(word.to_owned())
-                    .or_default(),
+                Some((key, word)) if !word.is_empty() => model.transition(key.to_owned(), word),
                 None => model.words.entry(phrase.to_owned()).or_default(),
                 _ => continue,
             };
@@ -97,14 +97,15 @@ impl LanguageModel {
             if plain != *word {
                 model.prefixes.entry(plain).or_default().push(word.clone());
             }
-            model
-                .prefixes
-                .entry(word.clone())
-                .or_default()
-                .push(word.clone());
         }
-        // Bound first-keystroke work even for very common prefixes.
-        for (key, words) in &model.prefixes {
+        for list in model.followers.values_mut() {
+            list.shrink_to_fit();
+        }
+        // Index only accent aliases separately. The main dictionary already
+        // supports ordered prefix lookups and owns every original spelling.
+        let originals = model.words.keys().map(|w| (w, std::slice::from_ref(w)));
+        let aliases = model.prefixes.iter().map(|(k, v)| (k, v.as_slice()));
+        for (key, words) in originals.chain(aliases) {
             let mut prefix = String::new();
             for c in key.chars().take(2) {
                 prefix.push(c);
@@ -136,6 +137,10 @@ impl LanguageModel {
     }
 
     pub fn complete_after(&self, typed: &str, context: &str) -> Vec<String> {
+        self.complete_using(typed, &self.predict(context))
+    }
+
+    pub fn complete_using(&self, typed: &str, likely: &[&str]) -> Vec<String> {
         if typed.is_empty() || typed.len() > 96 {
             return Vec::new();
         }
@@ -144,6 +149,23 @@ impl LanguageModel {
         if let Some(best) = self.short.get(&prefix) {
             matches.extend(best.iter().map(String::as_str));
         } else {
+            // Only two regular spellings can win. Keep their counts from
+            // the range scan instead of sorting and looking up every match.
+            let mut best = [("", 0u32); 2];
+            for (word, &count) in self.words.range(prefix.clone()..) {
+                if !word.starts_with(&prefix) {
+                    break;
+                }
+                if *word != prefix && count > best[1].1 {
+                    if count > best[0].1 {
+                        best[1] = best[0];
+                        best[0] = (word.as_str(), count);
+                    } else {
+                        best[1] = (word.as_str(), count);
+                    }
+                }
+            }
+            matches.extend(best.into_iter().filter(|(_, n)| *n > 0).map(|(w, _)| w));
             for (word, entries) in self.prefixes.range(prefix.clone()..) {
                 if !word.starts_with(&prefix) {
                     break;
@@ -155,16 +177,16 @@ impl LanguageModel {
                 }
             }
         }
-        let likely = self.predict(context);
-        for &word in &likely {
+        for &word in likely {
             if word != prefix
                 && (word.starts_with(&prefix)
-                    || word
-                        .nfd()
-                        .filter(|&c| !unicode_normalization::char::is_combining_mark(c))
-                        .map(|c| if c == 'đ' { 'd' } else { c })
-                        .collect::<String>()
-                        .starts_with(&prefix))
+                    || (!word.is_ascii()
+                        && word
+                            .nfd()
+                            .filter(|&c| !unicode_normalization::char::is_combining_mark(c))
+                            .map(|c| if c == 'đ' { 'd' } else { c })
+                            .collect::<String>()
+                            .starts_with(&prefix)))
             {
                 matches.push(word);
             }
@@ -197,29 +219,64 @@ impl LanguageModel {
     /// surface an unrelated global suggestion for an unknown context.
     pub fn predict(&self, context: &str) -> Vec<&str> {
         let normalized: String = context.to_lowercase().nfc().collect();
-        let Some(last) = normalized.split_whitespace().next_back() else {
-            return Vec::new();
+        let mut tokens = normalized.split_whitespace().rev();
+        let Some(last) = tokens.next() else {
+            return vec![];
         };
-        let options = self.followers.get(last);
-        let specific = self.followers.get(&normalized);
-        let mut ranked: Vec<_> = options
-            .into_iter()
-            .chain(specific)
-            .flat_map(|map| map.keys())
-            .collect();
-        ranked.sort_unstable_by_key(|word| {
-            let exact = specific
-                .and_then(|map| map.get(*word))
-                .copied()
-                .unwrap_or(0);
-            let pair = options.and_then(|map| map.get(*word)).copied().unwrap_or(0);
-            (
-                std::cmp::Reverse((exact, pair, self.frequency(word))),
-                *word,
-            )
+        let previous = tokens.next();
+        let options = self.followers.get(last).map_or(&[][..], Vec::as_slice);
+        let specific = previous
+            .and_then(|p| self.followers.get(&format!("{p} {last}")))
+            .map_or(&[][..], Vec::as_slice);
+        let mut candidates = Vec::with_capacity(options.len() + specific.len());
+        for (w, n) in options {
+            candidates.push((w.as_str(), *n, 0));
+        }
+        for (w, n) in specific {
+            if let Some(item) = candidates.iter_mut().find(|item| item.0 == w) {
+                item.2 = *n;
+            } else {
+                candidates.push((w.as_str(), 0, *n));
+            }
+        }
+        if let Some(net) = self
+            .tiny
+            .as_ref()
+            .filter(|_| previous.is_some() && self.words.contains_key(last))
+        {
+            let h = net.encode(&normalized);
+            // Preserve reliable local phrases. Use attention to break close
+            // races, correcting for the classifier's common-word bias.
+            let mut ranked: Vec<_> = candidates
+                .iter()
+                .map(|&(word, pair, exact)| {
+                    let freq = self.frequency(word);
+                    let neural = net.logit(&h, word).map_or(0., |logit| {
+                        (logit - (freq as f32 + 1.).ln() + 5.).clamp(-4., 4.)
+                    });
+                    let score = (pair as f32 + 1.).ln() + 0.2 * neural;
+                    (word, exact, score, freq)
+                })
+                .collect();
+            ranked.sort_unstable_by(|a, b| {
+                b.1.cmp(&a.1)
+                    .then(b.2.total_cmp(&a.2))
+                    .then(b.3.cmp(&a.3))
+                    .then(a.0.cmp(b.0))
+            });
+            let mut result: Vec<_> = ranked.into_iter().take(3).map(|item| item.0).collect();
+            if result.len() < 3 {
+                net.fill(&h, &mut result);
+            }
+            return result;
+        }
+        candidates.sort_unstable_by(|a, b| {
+            b.2.cmp(&a.2)
+                .then(b.1.cmp(&a.1))
+                .then_with(|| self.frequency(b.0).cmp(&self.frequency(a.0)))
+                .then(a.0.cmp(b.0))
         });
-        ranked.dedup();
-        ranked.into_iter().take(3).map(String::as_str).collect()
+        candidates.into_iter().take(3).map(|c| c.0).collect()
     }
 
     pub(crate) fn lookup(&self, word: &str) -> Option<&str> {
@@ -247,8 +304,8 @@ impl LanguageModel {
     pub fn score(&self, previous: Option<&str>, word: &str) -> u64 {
         let pair = previous
             .and_then(|prev| self.followers.get(prev))
-            .and_then(|followers| followers.get(word))
-            .copied()
+            .and_then(|followers| followers.iter().find(|(w, _)| w == word))
+            .map(|(_, n)| *n)
             .unwrap_or(0);
         u64::from(self.frequency(word)) + 4 * u64::from(pair)
     }

@@ -4,11 +4,11 @@
 
 KivBoard đếm cụm một, hai và ba tiếng trên thiết bị, tách riêng tiếng Anh và tiếng Việt. Dữ liệu trong `core/data/` gồm câu và cụm từ viết cho dự án, được quản lý phiên bản bằng Git. Rust chuẩn hóa chữ thường và NFC. Mỗi dấu câu hoặc xuống dòng phân tách các ví dụ.
 
-Sau dấu cách, bàn phím xét tối đa hai tiếng vừa nhập trong cùng câu. Ví dụ, gõ `xin ` rồi chọn `chào` sẽ gợi ý `bạn`. Mô hình ưu tiên cụm ba tiếng, sau đó xét cặp tiếng và tần suất chung. Nếu chưa gặp tiếng cuối, bàn phím không đoán. Thanh gợi ý hiển thị tối đa ba lựa chọn. Khi đang gõ một tiếng, thanh này hiển thị chữ đang gõ cùng các phương án hoàn thành hoặc sửa lỗi.
+Sau dấu cách, bàn phím xét tối đa sáu tiếng trong cùng câu. [Tiny Transformer](tiny.md) chạy trên thiết bị, xếp hạng lại ứng viên từ từ điển và bổ sung gợi ý khi cần. Kết quả được dùng lại khi gõ dở từ. Thanh gợi ý hiển thị tối đa ba lựa chọn.
 
-Trong **Typing**, tùy chọn **Predict next word** bật hoặc tắt dự đoán độc lập với **Learn typed words**. Ngữ cảnh dự đoán không được lưu vào từ điển. Bàn phím bỏ qua ô mật khẩu, ô lọc và các ô yêu cầu tắt gợi ý hoặc tắt học cá nhân. **Vibrate on keypress** dùng phản hồi xúc giác của Android và tuân theo cài đặt hệ thống.
+Trong **Typing**, **Predict next word** hoạt động độc lập với **Learn typed words**. Bật học cá nhân để ưu tiên cặp từ đã xác nhận ít nhất hai lần. KivBoard giữ tối đa 128 cặp cho mỗi ngôn ngữ, gồm mã băm của từ trước, từ sau và số lần dùng. Cả hai hồ sơ được xóa khi tắt học hoặc chọn **Clear learned words**. Bàn phím bỏ qua ô mật khẩu, ô lọc và các ô yêu cầu tắt gợi ý hoặc học cá nhân. Học cá nhân cũng bỏ qua ô tìm kiếm. **Vibrate on keypress** dùng phản hồi xúc giác của Android và tuân theo cài đặt hệ thống.
 
-## Nguồn và cách đo
+## Nguồn và cách đo mô hình n-gram
 
 KivBoard kết hợp câu tự soạn với thống kê từ [Tatoeba](https://tatoeba.org/en/downloads) ngày 12-12-2026. Bản xuất chi tiết gồm câu và tên người đóng góp. Tên tác giả, đường dẫn, SHA-256 và [CC BY 2.0 FR](https://creativecommons.org/licenses/by/2.0/fr/) có trong [tatoeba.txt](../android/app/src/main/assets/tatoeba.txt) và phần Manage KivBoard. Không đóng gói câu gốc. Dự án không dùng ESDB hoặc Wiktionary trong bản này.
 

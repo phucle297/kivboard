@@ -6,11 +6,31 @@ import org.junit.Test
 
 class FeaturesTest {
     @Test fun predictionUsesOnlyCompletedWordsInTheCurrentSentence() {
-        assertEquals("điện thoại", predictionContext("mua điện thoại "))
+        assertEquals("mua điện thoại", predictionContext("mua điện thoại "))
+        assertEquals("hai ba bốn năm sáu bảy", predictionContext("một hai ba bốn năm sáu bảy "))
         assertEquals("Xin chào", predictionContext("được rồi! Xin  chào  "))
         assertEquals("mai", predictionContext("hôm nay\nmai "))
         for (input in listOf(null, "", "xin", "xin. ", "xin\n", "xin! ", "123 ", "   "))
             assertEquals("", predictionContext(input))
+    }
+
+    @Test fun repeatedConfirmedChoicesAreLocalAndBounded() {
+        val vi = Habits()
+        val choices = listOf("chào", "lỗi", "hãy")
+        vi.record("Xin", "phép")
+        assertEquals(choices, vi.rank("xin", choices))
+        vi.record("cho mình xin", "phép")
+        assertEquals(listOf("phép", "chào", "lỗi"), Habits(vi.snapshot()).rank("xin", choices))
+        assertFalse(vi.snapshot().contains("xin"))
+        assertEquals(choices, vi.rank("hẹn", choices))
+        val en = Habits()
+        repeat(2) { en.record("good", "evening") }
+        assertEquals("evening", en.rank("good", listOf("morning")).first())
+        assertTrue(en.rank("xin", emptyList()).isEmpty())
+        repeat(150) { vi.record("xin", "a".repeat(it / 10 + 1) + ('a' + it % 10)) }
+        assertEquals(128, vi.snapshot().lines().size)
+        assertEquals(choices, vi.rank("xin", choices))
+        assertTrue(Habits("broken").snapshot().isEmpty())
     }
 
     private val emoji by lazy { EmojiCatalog(File("src/main/assets/emoji.tsv").inputStream()) }

@@ -95,7 +95,8 @@ def build(lang):
     if "--eval" in sys.argv:
         (SOURCE / (tag + ".eval")).write_text("".join(examples), encoding="utf8")
 
-for language in HASHES:
-    build(language)
-(ROOT.parents[1] / "android/app/src/main/assets/tatoeba.txt").write_text(
-    "\n".join(credits) + "\n", encoding="utf8", newline="\n")
+if __name__ == "__main__":
+    for language in HASHES:
+        build(language)
+    (ROOT.parents[1] / "android/app/src/main/assets/tatoeba.txt").write_text(
+        "\n".join(credits) + "\n", encoding="utf8", newline="\n")

@@ -6,7 +6,7 @@
     <string name="app_title">KivBoard</string>
     <string name="glide_help">Vuốt qua các chữ cái khi gõ tiếng Anh. Có thể dùng ngoại tuyến.</string>
     <string name="clear_learned">Xóa từ đã học</string>
-    <string name="learning_help">Ưu tiên các từ trong từ điển bạn đã gõ. Chỉ lưu trên thiết bị và bỏ qua các ô riêng tư.</string>
+    <string name="learning_help">Ưu tiên từ trong từ điển và cặp từ hay dùng theo từng ngôn ngữ. Chỉ lưu trên thiết bị và bỏ qua ô riêng tư, ô tìm kiếm. Tắt để xóa dữ liệu đã học.</string>
     <string name="voice_help">Nhận dạng giọng nói trên thiết bị Android. Nhấn mic để bắt đầu hoặc × để hủy. KivBoard không lưu âm thanh hay bản chép lời. Quản lý quyền trong cài đặt Android.</string>
     <string name="download_pack">Tải gói giọng nói %1$s</string>
     <string name="app_info">Thông tin ứng dụng Android</string>

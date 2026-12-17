@@ -127,14 +127,14 @@ class TypingSettings : Activity() {
                 text = getString(R.string.clear_learned)
                 isEnabled = preferences.getBoolean("personalization", false)
                 setOnClickListener {
-                    preferences.edit().remove("learned_vi").remove("learned_en").apply()
+                    preferences.edit().clearTypingHistory().apply()
                     android.widget.Toast.makeText(context, "Learned words cleared", android.widget.Toast.LENGTH_SHORT).show()
                 }
             }
             addView(preferenceSwitch("Learn typed words", "personalization").apply {
                 setOnCheckedChangeListener { _, checked ->
                     preferences.edit().putBoolean("personalization", checked).apply {
-                        if (!checked) remove("learned_vi").remove("learned_en")
+                        if (!checked) clearTypingHistory()
                     }.apply()
                     clear.isEnabled = checked
                 }
