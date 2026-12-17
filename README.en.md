@@ -21,6 +21,8 @@ cargo test --workspace --locked
 
 On Windows, use `gradlew.bat` instead of `./gradlew`. The debug APK is at `android/app/build/outputs/apk/debug/app-debug.apk`. GitLab CI runs both command groups; there is no release job yet.
 
+Each push to `main` runs [Android release APK](https://github.com/phucle297/kivboard/actions/workflows/android-release.yml) to build a standalone Vietnamese and English APK. Download `KivBoard-release-<SHA>` under **Artifacts** on a successful run within 30 days. The workflow verifies the APK signature and checks the certificate fingerprint before upload. It requires `ANDROID_KEYSTORE_BASE64` (PKCS12), `ANDROID_KEYSTORE_PASSWORD` (shared by the key and keystore) and `ANDROID_KEY_ALIAS`.
+
 To try KivBoard on an emulator, install the debug APK, enable KivBoard in Android's keyboard settings, and choose it in the input method picker. Type in another app to test it; the default APK excludes the M00 probe.
 
 ## Trying M16–M20

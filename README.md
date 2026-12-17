@@ -21,6 +21,8 @@ cargo test --workspace --locked
 
 Trên Windows, dùng `gradlew.bat` thay cho `./gradlew`. APK debug nằm ở `android/app/build/outputs/apk/debug/app-debug.apk`. GitLab CI chạy hai nhóm lệnh trên; chưa có job phát hành.
 
+Mỗi lần push lên `main`, [Android release APK](https://github.com/phucle297/kivboard/actions/workflows/android-release.yml) build một APK release gộp tiếng Việt và tiếng Anh. Mở lần chạy thành công và tải `KivBoard-release-<SHA>` trong mục **Artifacts** trong vòng 30 ngày. Workflow chỉ tải APK lên sau khi xác minh chữ ký và đối chiếu chứng chỉ. Các secret bắt buộc gồm `ANDROID_KEYSTORE_BASE64` (PKCS12), `ANDROID_KEYSTORE_PASSWORD` (dùng chung cho khóa và keystore) và `ANDROID_KEY_ALIAS`.
+
 Để thử trên giả lập, cài APK debug, bật KivBoard trong danh sách bàn phím Android, rồi chọn KivBoard từ bộ chọn phương thức nhập. Nhập vào một ứng dụng khác để kiểm tra; mã thử nghiệm M00 không có trong APK mặc định.
 
 ## Dùng thử M16–M20
