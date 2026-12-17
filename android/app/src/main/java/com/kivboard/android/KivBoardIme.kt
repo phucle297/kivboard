@@ -57,6 +57,7 @@ class KivBoardIme : InputMethodService() {
             typingBar?.let { updateWords(it) }
         }
     private var searchField = false
+    private var emailField = false
     private val directTelex get() = searchField && telex
     private var canCompose = false
     private var canLearn = false
@@ -69,7 +70,10 @@ class KivBoardIme : InputMethodService() {
             handler.removeCallbacks(flushHistory)
             typingBar?.let { updateWords(it) }
         }
-        if (key == KEYCAP_SIZE || key == null) keyboard?.keycapSize = preferences.getInt(KEYCAP_SIZE, 0)
+        if (key == KEYCAP_SIZE || key == null) keyboard?.keycapSize = preferences.savedKeycapSize()
+        if ((key == THEME || key == null) && isInputViewShown && keyboard?.palette != currentTheme()) {
+            showKeyboard()
+        }
     }
     private var activeLanguage = KeyboardLanguage.EN
     private var languages = listOf(KeyboardLanguage.EN)
@@ -173,6 +177,7 @@ class KivBoardIme : InputMethodService() {
         val type = attribute?.inputType ?: InputType.TYPE_NULL
         keyboard?.resetLayer()
         val policy = editorPolicy(type, attribute?.imeOptions ?: 0)
+        emailField = isEmailField(type, attribute?.hintText)
         canCompose = policy.compose
         canLearn = policy.suggest
         searchField = policy.search
@@ -255,16 +260,13 @@ class KivBoardIme : InputMethodService() {
             typingBar?.visibility = typingBarVisibility()
         }
         keyboard?.heightPercent = savedHeight()
+        keyboard?.keycapSize = preferences.savedKeycapSize()
         updateAutoShift()
     }
 
     override fun onCreateInputView(): View = createKeyboard(savedLetterRows())
 
-    private fun currentTheme(): KeyboardTheme {
-        val night = resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK
-        return resolveTheme(preferences.getString(THEME, null),
-            night == android.content.res.Configuration.UI_MODE_NIGHT_YES)
-    }
+    private fun currentTheme() = keyboardTheme(preferences)
 
     private fun savedLetterRows() = preferences.letterRows(activeLanguage)
 
@@ -276,8 +278,12 @@ class KivBoardIme : InputMethodService() {
 
     private fun heightPreference() = if (isLandscape()) "${KEYBOARD_HEIGHT}_landscape" else "${KEYBOARD_HEIGHT}_portrait"
 
-    private fun savedHeight() = preferences.getInt(heightPreference(),
-        preferences.getInt(KEYBOARD_HEIGHT, DEFAULT_KEYBOARD_HEIGHT))
+    private fun savedHeight(): Int {
+        val key = heightPreference()
+        if (preferences.contains("${key}_v2")) return preferences.getInt("${key}_v2", DEFAULT_KEYBOARD_HEIGHT)
+        val old = preferences.getInt(key, preferences.getInt(KEYBOARD_HEIGHT, 0))
+        return if (old == 0) DEFAULT_KEYBOARD_HEIGHT else rescaleLegacyHeight(old)
+    }
 
     private fun createKeyboard(rows: List<String>): View {
         endResize()
@@ -306,13 +312,13 @@ class KivBoardIme : InputMethodService() {
             { preferences.getBoolean("vibrate", true) }) { canCompose && preferences.getBoolean("key_preview", false) }
         keyboard = keys
         keys.heightPercent = savedHeight()
-        keys.keycapSize = preferences.getInt(KEYCAP_SIZE, 0)
+        keys.keycapSize = preferences.savedKeycapSize()
         keys.showListening(false)
         keys.showLanguage(nextLanguage)
         keys.resetTouch(canLearn, canCompose)
         val resize = ResizeBar(this, palette, keys) { percent ->
             endResize()
-            preferences.edit().putInt(heightPreference(), percent).apply()
+            preferences.edit().putInt("${heightPreference()}_v2", percent).apply()
             keys.heightPercent = percent
         }
         resizeBar = resize
@@ -384,7 +390,7 @@ class KivBoardIme : InputMethodService() {
 
     private fun updateAutoShift(collapsed: Boolean = true) {
         val active = canLearn && composing.isEmpty() && emojis?.visibility != View.VISIBLE
-        val capitalize = active && preferences.getBoolean("auto_capitalize", true)
+        val capitalize = active && !emailField && preferences.getBoolean("auto_capitalize", true)
         val predict = active && collapsed && activeLanguage.hasDictionary &&
             typingBar?.visibility == View.VISIBLE && preferences.getBoolean("next_word", true)
         val before = if (capitalize || predict) currentInputConnection?.getTextBeforeCursor(64, 0) else null
@@ -399,8 +405,7 @@ class KivBoardIme : InputMethodService() {
             contextWords = nextContext
             typingBar?.let { updateWords(it) }
         }
-        keyboard?.showAutoShift(capitalize && before != null && (before.isEmpty() ||
-            before.trimEnd { it != '\n' && it.isWhitespace() }.let { it.isEmpty() || it.last() in ".!?\n" }))
+        keyboard?.showAutoShift(capitalize && sentenceStart(before))
     }
 
     private fun acceptWord(word: String) {

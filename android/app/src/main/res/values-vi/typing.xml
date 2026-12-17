@@ -12,7 +12,7 @@
     <string name="app_info">Thông tin ứng dụng Android</string>
     <string name="reset_settings">Đặt lại cài đặt bàn phím</string>
     <string name="resize_help">Mở KivBoard, nhấn + → Resize, rồi kéo thanh phía trên. Nhấn OK để lưu cho hướng màn hình hiện tại.</string>
-    <string name="key_size_help">Cỡ phím · Kéo sang phải để giảm khoảng cách</string>
+    <string name="key_size_help">Cỡ phím %1$d/%2$d · Kéo sang phải để thu hẹp khe phím</string>
     <string name="speech_failed">Không thể yêu cầu gói giọng nói %1$s</string>
     <string name="layout_label">Bố cục chữ · %1$s  ›</string>
     <string name="custom_help">Dùng mỗi chữ cái a–z một lần trên ba hàng. Áp dụng khi mở lại bàn phím.</string>

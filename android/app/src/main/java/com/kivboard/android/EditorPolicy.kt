@@ -5,6 +5,27 @@ import android.view.inputmethod.EditorInfo
 
 internal data class EditorPolicy(val compose: Boolean, val suggest: Boolean, val search: Boolean)
 
+private val emailHint = Regex("""\be[ -]?mail\b""", RegexOption.IGNORE_CASE)
+
+internal fun isEmailField(type: Int, hint: CharSequence?): Boolean {
+    if (type and InputType.TYPE_MASK_CLASS != InputType.TYPE_CLASS_TEXT) return false
+    return when (type and InputType.TYPE_MASK_VARIATION) {
+        InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS, InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS -> true
+        InputType.TYPE_TEXT_VARIATION_NORMAL, InputType.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT ->
+            hint != null && emailHint.containsMatchIn(hint)
+        else -> false
+    }
+}
+
+internal fun sentenceStart(before: CharSequence?): Boolean {
+    val text = before?.trimEnd { it != '\n' && it.isWhitespace() } ?: return false
+    if (text.isEmpty()) return true
+    // A dot inside an address can also occur in a normal message editor.
+    if (text.last() == '.' && text.length == before.length &&
+        '@' in text.takeLastWhile { !it.isWhitespace() }) return false
+    return text.last() in ".!?\n"
+}
+
 internal fun editorPolicy(type: Int, options: Int): EditorPolicy {
     val variation = type and InputType.TYPE_MASK_VARIATION
     val actionSearch = options and EditorInfo.IME_MASK_ACTION == EditorInfo.IME_ACTION_SEARCH

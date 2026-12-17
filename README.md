@@ -33,4 +33,6 @@ Mỗi lần push lên `main`, [Android release APK](https://github.com/phucle297
 
 Chạm biểu tượng quả địa cầu để đổi VI/EN; giữ để mở cài đặt. Chạm **123** để nhập số và ký hiệu, hoặc **Shift** để viết hoa chữ tiếp theo. Trong ô văn bản thông thường, nhấn biểu tượng mic sau khi cấp quyền và cài gói giọng nói trên thiết bị (Android 12+). Nhấn × để hủy. Chạm biểu tượng emoji, gõ `lap trinh` rồi chọn 👩🏽‍💻. Chạm tên nhóm để chuyển nhóm. Muốn lưu tối đa 16 emoji gần đây, bật tùy chọn trong cài đặt. Mic và emoji bị vô hiệu hóa trong trường riêng tư.
 
-Chọn Dark, Light hoặc System rồi mở lại bàn phím. Đặt lại cài đặt sẽ xóa bố cục tùy chỉnh, từ đã học và emoji gần đây sau khi xác nhận. Quyền micro do Android quản lý riêng.
+Dark, Light và System áp dụng cho cả bàn phím và màn hình cài đặt. Chiều cao mặc định mới hiển thị 100%, tương đương 90% chiều cao hàng phím trước đây. Cỡ phím mặc định là 4/5. Chọn 5/5 để các phím sát nhau hơn. Trong ô địa chỉ email, bàn phím giữ chữ thường sau dấu chấm. Bạn vẫn có thể nhấn Shift để viết hoa.
+
+Đặt lại cài đặt sẽ xóa bố cục tùy chỉnh, từ đã học và emoji gần đây sau khi xác nhận. Quyền micro do Android quản lý riêng.

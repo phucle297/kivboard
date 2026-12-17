@@ -33,4 +33,6 @@ To try KivBoard on an emulator, install the debug APK, enable KivBoard in Androi
 
 Tap the globe to switch VI/EN or hold it to open settings. Tap **123** for numbers and symbols or **Shift** to capitalize the next letter. In ordinary text fields, tap the mic after granting permission and installing an on-device speech pack (Android 12+). Tap × to cancel. Tap the emoji icon, type `developer` and select 👩🏽‍💻. Tap the category label to cycle groups. Enable history in settings to keep up to 16 recent emoji. The mic and emoji keys are disabled in private fields.
 
-Select Dark, Light or System and reopen the keyboard. Confirming a reset removes custom layout, learned words and recent emoji. Android manages microphone permission separately.
+Dark, Light and System apply to both the keyboard and settings. The new 100% default uses 90% of the previous row height. Key size defaults to 4/5. Choose 5/5 for narrower gaps. Email address fields stay lowercase after a period. Tap Shift to capitalize manually.
+
+Confirming a reset removes custom layout, learned words and recent emoji. Android manages microphone permission separately.

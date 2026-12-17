@@ -34,13 +34,29 @@ internal const val SPLIT_LANDSCAPE = "split_landscape"
 internal const val MIN_KEYBOARD_HEIGHT = 80
 internal const val MAX_KEYBOARD_HEIGHT = 125
 internal const val DEFAULT_KEYBOARD_HEIGHT = 100
+private const val HEIGHT_SCALE = 0.90f
+
+internal fun rescaleLegacyHeight(percent: Int) =
+    (percent / HEIGHT_SCALE).roundToInt().coerceIn(MIN_KEYBOARD_HEIGHT, MAX_KEYBOARD_HEIGHT)
+
 internal const val KEYCAP_SIZE = "keycap_size"
-internal const val MAX_KEYCAP_SIZE = 4
+// Preserve saved levels 1–4. The retired level 0 maps to the first stop.
+internal const val MIN_KEYCAP_SIZE = 1
+internal const val DEFAULT_KEYCAP_SIZE = 4
+internal const val MAX_KEYCAP_SIZE = 5
+
+internal fun android.content.SharedPreferences.savedKeycapSize() =
+    getInt(KEYCAP_SIZE, DEFAULT_KEYCAP_SIZE).coerceIn(MIN_KEYCAP_SIZE, MAX_KEYCAP_SIZE)
+
+internal fun keycapInsetX(size: Int) = if (size == MAX_KEYCAP_SIZE) 1 else 4 - size / 2
+
+internal fun keycapInsetY(size: Int, landscape: Boolean) =
+    if (landscape) (6 - size) / 2f else (6 - size).toFloat()
 
 internal fun keyboardRowHeight(screenHeightDp: Int, percent: Int, landscape: Boolean = false): Int {
     val normal = if (landscape) (screenHeightDp / 12).coerceIn(28, 42) else (screenHeightDp / 8).coerceIn(35, 54)
     val maximum = (screenHeightDp / if (landscape) 10 else 7).coerceAtLeast(normal)
-    return (normal * percent.coerceIn(MIN_KEYBOARD_HEIGHT, MAX_KEYBOARD_HEIGHT) / 100f)
+    return (normal * HEIGHT_SCALE * percent.coerceIn(MIN_KEYBOARD_HEIGHT, MAX_KEYBOARD_HEIGHT) / 100f)
         .roundToInt().coerceIn(28, maximum)
 }
 
@@ -144,9 +160,9 @@ internal class KeyboardView(
             field = value
             requestLayout()
         }
-    var keycapSize = 0
+    var keycapSize = DEFAULT_KEYCAP_SIZE
         set(value) {
-            val size = value.coerceIn(0, MAX_KEYCAP_SIZE)
+            val size = value.coerceIn(MIN_KEYCAP_SIZE, MAX_KEYCAP_SIZE)
             if (field == size) return
             field = size
             for (i in 0 until childCount) {
@@ -156,9 +172,9 @@ internal class KeyboardView(
             }
             requestLayout()
         }
-    private val capInsetX get() = dp(4 - keycapSize / 2)
-    private val capInsetY get() = dp(if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE)
-        3 - keycapSize / 2 else 6 - keycapSize)
+    private val capInsetX get() = dp(keycapInsetX(keycapSize))
+    private val capInsetY get() = (resources.displayMetrics.density * keycapInsetY(keycapSize,
+        resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE)).roundToInt().coerceAtLeast(1)
     var resizing = false
         set(value) {
             field = value

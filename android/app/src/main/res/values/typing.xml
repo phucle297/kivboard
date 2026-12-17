@@ -12,7 +12,7 @@
     <string name="app_info">Android app info</string>
     <string name="reset_settings">Reset keyboard settings</string>
     <string name="resize_help">Open KivBoard, tap + → Resize, then drag the top handle. Tap OK to save for the current orientation.</string>
-    <string name="key_size_help">Key size · Slide right for smaller gaps</string>
+    <string name="key_size_help">Key size %1$d/%2$d · Slide right for smaller gaps</string>
     <string name="speech_failed">Could not request the %1$s speech pack</string>
     <string name="layout_label">Letter layout · %1$s  ›</string>
     <string name="custom_help">Use every letter a–z once across three rows. Applies when you reopen the keyboard.</string>

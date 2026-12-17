@@ -1,6 +1,15 @@
 package com.kivboard.android
 
+import android.content.Context
+import android.content.SharedPreferences
+import android.content.res.Configuration
+
 internal const val THEME = "keyboard_theme"
+
+internal fun Context.keyboardTheme(preferences: SharedPreferences): KeyboardTheme {
+    val night = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+    return resolveTheme(preferences.getString(THEME, null), night == Configuration.UI_MODE_NIGHT_YES)
+}
 
 internal enum class KeyboardTheme(
     val surface: Int, val letter: Int, val action: Int, val enter: Int, val ink: Int, val ripple: Int,

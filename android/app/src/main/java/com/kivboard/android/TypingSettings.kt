@@ -71,11 +71,14 @@ class TypingSettings : Activity() {
         }
     }
     private var packDownloader: SpeechRecognizer? = null
-    private val ink = 0xFF20242C.toInt()
-    private val accent = 0xFF175DC7.toInt()
-    private val canvasColor = 0xFFF2F4F8.toInt()
+    private val dark by lazy { keyboardTheme(preferences) == KeyboardTheme.DARK }
+    private val cardColor get() = if (dark) KeyboardTheme.DARK.surface else -1
+    private val ink get() = if (dark) 0xFFF1F4F8.toInt() else 0xFF20242C.toInt()
+    private val accent get() = if (dark) 0xFF9CC5FF.toInt() else 0xFF175DC7.toInt()
+    private val canvasColor get() = if (dark) 0xFF10151B.toInt() else 0xFFF2F4F8.toInt()
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        if (dark) setTheme(android.R.style.Theme_Material_NoActionBar)
         super.onCreate(savedInstanceState)
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -84,7 +87,7 @@ class TypingSettings : Activity() {
             isFocusableInTouchMode = true
             addView(LinearLayout(context).apply {
                 gravity = Gravity.CENTER_VERTICAL
-                background = rounded(-1)
+                background = rounded(cardColor)
                 setPadding(dp(16), dp(12), dp(16), dp(12))
                 addView(android.widget.ImageView(context).apply {
                     setImageResource(R.mipmap.kivboard_icon)
@@ -181,7 +184,12 @@ class TypingSettings : Activity() {
                         id = View.generateViewId()
                         text = choice.replaceFirstChar { it.uppercase() }
                         isChecked = choice == selected
-                        setOnClickListener { preferences.edit().putString(THEME, choice).apply() }
+                        setOnClickListener {
+                            if (choice != selected) {
+                                preferences.edit().putString(THEME, choice).apply()
+                                recreate()
+                            }
+                        }
                     })
                 }
             })
@@ -221,6 +229,7 @@ class TypingSettings : Activity() {
             }
         }
         setContentView(ScrollView(this).apply {
+            id = android.R.id.list
             setBackgroundColor(canvasColor)
             addView(panel)
             if (Build.VERSION.SDK_INT >= 30) setOnApplyWindowInsetsListener { view, insets ->
@@ -230,8 +239,9 @@ class TypingSettings : Activity() {
             }
         })
         if (Build.VERSION.SDK_INT >= 30) {
-            val lightStatusBar = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
-            window.insetsController?.setSystemBarsAppearance(lightStatusBar, lightStatusBar)
+            val lightBars = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
+                android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+            window.insetsController?.setSystemBarsAppearance(if (dark) 0 else lightBars, lightBars)
         }
         panel.requestFocus()
     }
@@ -275,7 +285,7 @@ class TypingSettings : Activity() {
                     minHeight = dp(48)
                 }, LinearLayout.LayoutParams(0, -2, 1f))
                 if (editingLanguages && enabled.size > 1) addView(languageAction("Remove").apply {
-                    setTextColor(0xFF9C302A.toInt())
+                    setTextColor(if (dark) 0xFFFFB4AB.toInt() else 0xFF9C302A.toInt())
                     contentDescription = "Remove ${language.title}"
                     setOnClickListener { updateLanguage(language, add = false) }
                 })
@@ -311,7 +321,7 @@ class TypingSettings : Activity() {
         text = label
         isAllCaps = false
         setTextColor(ColorStateList(arrayOf(intArrayOf(android.R.attr.state_enabled), intArrayOf()),
-            intArrayOf(accent, 0xFF667672.toInt())))
+            intArrayOf(accent, if (dark) 0xFF9BA8B8.toInt() else 0xFF667672.toInt())))
         minHeight = dp(48)
     }
 
@@ -375,7 +385,7 @@ class TypingSettings : Activity() {
     private fun LinearLayout.section(title: String, action: View? = null, content: LinearLayout.() -> Unit) {
         val card = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            background = rounded(-1)
+            background = rounded(cardColor)
             setPadding(dp(16), dp(12), dp(16), dp(12))
             val heading = TextView(context).apply {
                 text = title
@@ -399,26 +409,36 @@ class TypingSettings : Activity() {
             text = getString(R.string.resize_help)
         })
         addView(preferenceSwitch("Split keyboard in landscape", SPLIT_LANDSCAPE))
+        val sizeLabel = TextView(context).apply { setTextColor(ink) }
+        fun showLevel(level: Int) {
+            sizeLabel.text = getString(R.string.key_size_help, level, MAX_KEYCAP_SIZE)
+        }
         val keycapSlider = android.widget.SeekBar(context).apply {
             id = View.generateViewId()
+            min = MIN_KEYCAP_SIZE
             max = MAX_KEYCAP_SIZE
-            progress = preferences.getInt(KEYCAP_SIZE, 0)
+            progress = preferences.savedKeycapSize()
+            keyProgressIncrement = 1
+            tickMark = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(accent)
+                setSize(dp(5), dp(5))
+            }
             progressTintList = ColorStateList.valueOf(accent)
             thumbTintList = ColorStateList.valueOf(accent)
             minimumHeight = dp(48)
             setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(bar: android.widget.SeekBar, progress: Int, fromUser: Boolean) {
+                    showLevel(progress)
                     if (fromUser) preferences.edit().putInt(KEYCAP_SIZE, progress).apply()
                 }
                 override fun onStartTrackingTouch(bar: android.widget.SeekBar) = Unit
                 override fun onStopTrackingTouch(bar: android.widget.SeekBar) = Unit
             })
         }
-        addView(TextView(context).apply {
-            text = getString(R.string.key_size_help)
-            labelFor = keycapSlider.id
-            setTextColor(ink)
-        })
+        showLevel(keycapSlider.progress)
+        sizeLabel.labelFor = keycapSlider.id
+        addView(sizeLabel)
         addView(keycapSlider)
     }
 
@@ -554,7 +574,8 @@ class TypingSettings : Activity() {
             }
         }
         trackTintList = ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
-            intArrayOf(0xFFB6CEF3.toInt(), 0xFFD1D7DF.toInt()))
+            if (dark) intArrayOf(0xFF355787.toInt(), 0xFF414B55.toInt())
+            else intArrayOf(0xFFB6CEF3.toInt(), 0xFFD1D7DF.toInt()))
         thumbTintList = ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
             intArrayOf(accent, 0xFF7A8884.toInt()))
         isChecked = preferences.getBoolean(key, default)

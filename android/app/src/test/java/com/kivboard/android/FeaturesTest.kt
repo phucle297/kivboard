@@ -130,11 +130,46 @@ class FeaturesTest {
         assertEquals(6, verticalCaret("🙂b\n🙂", 2, 1))
     }
 
+    @Test fun emailFieldsAndInlineAddressesAvoidSentenceShift() {
+        val text = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+        assertTrue(isEmailField(text or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS, null))
+        assertTrue(isEmailField(text or InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS, null))
+        assertTrue(isEmailField(text, "Địa chỉ email"))
+        assertTrue(isEmailField(text or InputType.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT, "E-mail address"))
+        assertFalse(isEmailField(InputType.TYPE_CLASS_NUMBER, "Email"))
+        assertFalse(isEmailField(text, "Message"))
+        assertFalse(sentenceStart("Contact me@example."))
+        assertFalse(sentenceStart("name@sub.example."))
+        assertTrue(sentenceStart("name@example.com. "))
+        assertTrue(sentenceStart("Hello."))
+        assertTrue(sentenceStart("Hi! "))
+        assertTrue(sentenceStart(""))
+        assertFalse(sentenceStart(null))
+    }
+
+    @Test fun fiveKeycapStopsEndWithSmallerGapsThanTheDefault() {
+        val stops = MIN_KEYCAP_SIZE..MAX_KEYCAP_SIZE
+        assertEquals(5, stops.count())
+        assertEquals(DEFAULT_KEYCAP_SIZE, stops.elementAt(3))
+        for (landscape in listOf(false, true)) {
+            for ((a, b) in stops.zipWithNext()) {
+                assertTrue(keycapInsetX(a) >= keycapInsetX(b))
+                assertTrue(keycapInsetY(a, landscape) > keycapInsetY(b, landscape))
+            }
+        }
+        assertEquals(2, keycapInsetX(DEFAULT_KEYCAP_SIZE))
+        assertEquals(1, keycapInsetX(MAX_KEYCAP_SIZE))
+    }
+
     @Test fun keyboardHeightScalesFromStandardWithoutCrowdingShortScreens() {
-        assertEquals(54, keyboardRowHeight(900, DEFAULT_KEYBOARD_HEIGHT))
-        assertEquals(43, keyboardRowHeight(900, MIN_KEYBOARD_HEIGHT))
-        assertEquals(68, keyboardRowHeight(900, MAX_KEYBOARD_HEIGHT))
+        assertEquals(100, DEFAULT_KEYBOARD_HEIGHT)
+        assertEquals(49, keyboardRowHeight(900, DEFAULT_KEYBOARD_HEIGHT))
+        assertEquals(38, keyboardRowHeight(600, 100, landscape = true))
+        assertEquals(100, rescaleLegacyHeight(90))
+        assertEquals(54, keyboardRowHeight(900, rescaleLegacyHeight(100)))
+        assertEquals(39, keyboardRowHeight(900, MIN_KEYBOARD_HEIGHT))
+        assertEquals(61, keyboardRowHeight(900, MAX_KEYBOARD_HEIGHT))
         assertEquals(42, keyboardRowHeight(300, MAX_KEYBOARD_HEIGHT))
-        assertEquals(43, keyboardRowHeight(900, 0))
+        assertEquals(39, keyboardRowHeight(900, 0))
     }
 }
