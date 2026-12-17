@@ -268,7 +268,7 @@ class TypingSettings : Activity() {
             languageList.addView(LinearLayout(this).apply {
                 gravity = Gravity.CENTER_VERTICAL
                 addView(TextView(context).apply {
-                    text = language.title
+                    text = if (language == KeyboardLanguage.VI) getString(R.string.vietnamese_pack_title) else language.title
                     textSize = 16f
                     setTextColor(ink)
                     gravity = Gravity.CENTER_VERTICAL

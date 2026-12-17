@@ -1,5 +1,7 @@
 package com.kivboard.android
 
+import android.text.InputType
+import android.view.inputmethod.EditorInfo
 import java.io.File
 import org.junit.Assert.*
 import org.junit.Test
@@ -27,10 +29,42 @@ class FeaturesTest {
         repeat(2) { en.record("good", "evening") }
         assertEquals("evening", en.rank("good", listOf("morning")).first())
         assertTrue(en.rank("xin", emptyList()).isEmpty())
-        repeat(150) { vi.record("xin", "a".repeat(it / 10 + 1) + ('a' + it % 10)) }
-        assertEquals(128, vi.snapshot().lines().size)
+        repeat(280) { vi.record("xin", "a".repeat(it / 20 + 1) + ('a' + it % 20)) }
+        assertEquals(256, vi.snapshot().lines().size)
         assertEquals(choices, vi.rank("xin", choices))
         assertTrue(Habits("broken").snapshot().isEmpty())
+    }
+
+    @Test fun longerConfirmedContextBeatsFrequentPair() {
+        val profile = Habits()
+        repeat(5) { profile.record("đi", "học") }
+        repeat(2) { profile.record("mai đi", "làm", "mai đi") }
+        val saved = Habits(profile.snapshot())
+        assertEquals("làm", saved.rank("ngày mai đi", emptyList()).first())
+        assertEquals("học", saved.rank("đang đi", emptyList()).first())
+        assertFalse(profile.snapshot().contains("mai"))
+    }
+
+    @Test fun searchUriSupportsOnlyComposition() {
+        val uri = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+        val search = EditorInfo.IME_ACTION_SEARCH
+        assertEquals(EditorPolicy(true, false, true), editorPolicy(uri, search or EditorInfo.IME_FLAG_NO_EXTRACT_UI))
+        assertFalse(editorPolicy(uri, EditorInfo.IME_ACTION_GO).compose)
+        for (variation in listOf(InputType.TYPE_TEXT_VARIATION_PASSWORD,
+            InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD, InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS)) {
+            assertFalse(editorPolicy(InputType.TYPE_CLASS_TEXT or variation, search).compose)
+        }
+        assertFalse(editorPolicy(InputType.TYPE_CLASS_NUMBER, search).compose)
+        assertFalse(editorPolicy(InputType.TYPE_CLASS_TEXT, search or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING).suggest)
+    }
+
+    @Test fun literalSpellingIsBoundedAndResetsOnEdit() {
+        var raw = ""
+        for (key in "test") raw = literalKeys(raw, raw.isEmpty(), key.code)
+        assertEquals("test", raw)
+        assertEquals("", literalKeys(raw, false, BACKSPACE))
+        assertEquals("", literalKeys("", false, 'a'.code))
+        assertEquals("", literalKeys("a".repeat(32), false, 'a'.code))
     }
 
     private val emoji by lazy { EmojiCatalog(File("src/main/assets/emoji.tsv").inputStream()) }

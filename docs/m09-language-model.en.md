@@ -6,7 +6,7 @@ KivBoard counts unigrams, bigrams and trigrams offline, separately for English a
 
 After a space, the offline [Tiny Transformer](tiny.md) considers up to six tokens from the same sentence. It ranks candidates from the dictionary and fills empty slots. Completions reuse the resulting shortlist. The bar shows at most three choices.
 
-Under **Typing**, **Predict next word** works independently of **Learn typed words**. Opting in promotes repeated pairs after two confirmations. Each language stores at most 128 pairs as a digest of the previous word, a dictionary word and its count. Disabling learning or selecting **Clear learned words** clears both profiles. Predictions skip password and filter fields and editors that disable suggestions or personalized learning. Learning also skips search fields. **Vibrate on keypress** respects Android haptic settings.
+Under **Typing**, **Predict next word** works independently of **Learn typed words**. Opting in promotes pairs and triples after two confirmations. Each language stores at most 256 entries as a digest of one or two previous words, a dictionary word and its count. Disabling learning or selecting **Clear learned words** clears both profiles. Predictions skip password and filter fields and editors that disable suggestions or personalized learning. Learning also skips search fields. **Vibrate on keypress** respects Android haptic settings.
 
 ## Reproducing the n-gram baseline
 

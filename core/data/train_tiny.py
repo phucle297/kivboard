@@ -51,6 +51,13 @@ def samples(lang, vocab):
                     history.append(word if test else vocab.get(word, 1))
                     if len(history) > WINDOW:
                         history.pop(0)
+    if vi:
+        # Project-authored chat turns, independent of the Tatoeba split.
+        for turn in (ROOT / "vi.chat").read_text(encoding="utf8").splitlines():
+            ids = [vocab.get(word, 1) for word in turn.split()]
+            for i in range(1, len(ids)):
+                if ids[i] != 1:
+                    rows.extend(([0] * WINDOW + ids[:i + 1])[-WINDOW - 1:] * 8)
     (SOURCE / (lang + ".long")).write_text("".join(evaluation), encoding="utf8")
     return torch.from_numpy(np.frombuffer(rows, dtype=np.uint16).reshape(-1, WINDOW + 1)).long()
 
@@ -117,5 +124,6 @@ def train(lang):
     model.export(lang, words)
 
 
-for tag in sys.argv[2:] or ["vi", "en"]:
-    train(tag)
+if __name__ == "__main__":
+    for tag in sys.argv[2:] or ["vi", "en"]:
+        train(tag)

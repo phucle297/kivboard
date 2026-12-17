@@ -157,6 +157,10 @@ impl Tiny {
         residual(h, project(&self.down, &up))
     }
 
+    pub(crate) fn knows(&self, token: &str) -> bool {
+        self.ids.contains_key(token)
+    }
+
     pub(crate) fn logit(&self, hidden: &Row, word: &str) -> Option<f32> {
         let i = *self.ids.get(word)?;
         Some(dot(hidden, &self.head.row(i)) + self.bias[i])
@@ -197,7 +201,7 @@ mod tests {
                 include_bytes!("../data/vi.kvt").as_slice(),
                 "tôi đang học",
                 "tiếng",
-                7.481512,
+                6.958688,
             ),
             (
                 include_bytes!("../data/en.kvt").as_slice(),

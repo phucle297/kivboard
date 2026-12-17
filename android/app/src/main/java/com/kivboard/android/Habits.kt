@@ -3,7 +3,7 @@ package com.kivboard.android
 import android.content.SharedPreferences
 import java.security.MessageDigest
 
-// Each entry holds a digest of the previous word and a confirmed dictionary
+// Each entry holds a digest of one or two previous words and a confirmed dictionary
 // suggestion. No sentence, editor identifier or cursor history is persisted.
 internal class Habits(saved: String = "") {
     private val counts = linkedMapOf<String, Int>()
@@ -11,7 +11,7 @@ internal class Habits(saved: String = "") {
         private set
 
     init {
-        saved.lineSequence().take(128).forEach { line ->
+        saved.lineSequence().take(256).forEach { line ->
             val count = line.substringAfterLast(' ').toIntOrNull() ?: return@forEach
             val key = line.substringBeforeLast(' ')
             if (count in 1..15 && key.indexOf(' ') == 32 && valid(key.substringAfter(' ')))
@@ -21,9 +21,7 @@ internal class Habits(saved: String = "") {
 
     private fun valid(word: String) = word.length in 1..24 && word.all { it.isLetter() }
 
-    private fun prefix(context: String): String? {
-        val word = context.substringAfterLast(' ').lowercase()
-        if (!valid(word)) return null
+    private fun prefix(word: String): String {
         val bytes = MessageDigest.getInstance("SHA-256").digest(word.toByteArray())
         val digits = "0123456789abcdef"
         return buildString(33) {
@@ -36,18 +34,34 @@ internal class Habits(saved: String = "") {
         }
     }
 
-    fun record(context: String, knownWord: String) {
+    fun record(context: String, knownWord: String, confirmedPair: String? = null) {
         val word = knownWord.lowercase()
         if (!valid(word)) return
-        val key = (prefix(context) ?: return) + word
+        val last = context.substringAfterLast(' ').lowercase()
+        if (!valid(last)) return
+        bump(prefix(last) + word)
+        if (confirmedPair != null && confirmedPair.endsWith(" " + last) &&
+            confirmedPair.split(' ').let { it.size == 2 && it.all(::valid) }) {
+            bump(prefix(confirmedPair) + word)
+        }
+    }
+
+    private fun bump(key: String) {
         counts[key] = ((counts.remove(key) ?: 0) + 1).coerceAtMost(15)
-        if (counts.size > 128) counts.remove(counts.keys.first())
+        if (counts.size > 256) counts.remove(counts.keys.first())
         dirty = true
     }
 
     fun rank(context: String, options: List<String>): List<String> {
         if (counts.isEmpty()) return options
-        val start = prefix(context) ?: return options
+        val tail = context.lowercase().split(' ').takeLast(2)
+        if (!valid(tail.last())) return options
+        val pair = if (tail.size == 2 && tail.all(::valid)) favorite(prefix(tail.joinToString(" "))) else null
+        val word = pair ?: favorite(prefix(tail.last())) ?: return options
+        return (listOf(word) + options.filterNot { it.equals(word, true) }).take(3)
+    }
+
+    private fun favorite(start: String): String? {
         var best = 1
         var favorite: String? = null
         for ((key, count) in counts) {
@@ -56,8 +70,7 @@ internal class Habits(saved: String = "") {
                 favorite = key.substringAfter(' ')
             }
         }
-        val word = favorite ?: return options
-        return (listOf(word) + options.filterNot { it.equals(word, true) }).take(3)
+        return favorite
     }
 
     fun snapshot(): String = counts.entries.joinToString("\n") { "${it.key} ${it.value}" }

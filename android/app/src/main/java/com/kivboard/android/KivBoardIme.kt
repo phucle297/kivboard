@@ -30,14 +30,27 @@ class KivBoardIme : InputMethodService() {
     private var typingBar: TypingBar? = null
     private var contextWords = ""
     private var cachedPredictions = ""
+    private var confirmedPair: String? = null
     private var previousConfirmed: String? = null
+        set(value) {
+            field = value
+            if (value == null) confirmedPair = null
+        }
     private val profiles = mutableMapOf<String, Habits>()
     private val handler by lazy { android.os.Handler(android.os.Looper.getMainLooper()) }
     private val flushHistory = Runnable { saveHistory() }
+    private var literal = ""
+    private lateinit var worker: android.os.HandlerThread
+    private lateinit var suggestions: android.os.Handler
+    private var revision = 0L
+    private var destroyed = false
+    private var englishStarted = false
+    private var vietnameseStarted = false
     private var composing = ""
         set(value) {
             field = value
             if (value.isEmpty()) {
+                literal = ""
                 contextWords = ""
                 cachedPredictions = ""
             }
@@ -54,6 +67,7 @@ class KivBoardIme : InputMethodService() {
             previousConfirmed = null
             cachedPredictions = ""
             handler.removeCallbacks(flushHistory)
+            typingBar?.let { updateWords(it) }
         }
         if (key == KEYCAP_SIZE || key == null) keyboard?.keycapSize = preferences.getInt(KEYCAP_SIZE, 0)
     }
@@ -75,6 +89,9 @@ class KivBoardIme : InputMethodService() {
     }
 
     override fun onDestroy() {
+        destroyed = true
+        revision++
+        worker.quit()
         saveHistory()
         preferences.unregisterOnSharedPreferenceChangeListener(keycapListener)
         emojis?.close()
@@ -84,6 +101,7 @@ class KivBoardIme : InputMethodService() {
 
     private external fun complete(typed: String, telex: Boolean, predict: Boolean, predictions: String): String?
     private external fun expandDictionary(corpus: String?, counts: String?, weights: ByteArray?)
+    private external fun englishLiteral(input: String): Boolean
     private external fun edit(composing: String, key: Int, telex: Boolean): String?
     private external fun correct(typed: String, telex: Boolean, learned: String, replace: Boolean): String?
     private external fun decodeGlide(visits: String): String?
@@ -92,33 +110,52 @@ class KivBoardIme : InputMethodService() {
     override fun onCreate() {
         super.onCreate()
         System.loadLibrary("kivboard_android")
-        kotlin.concurrent.thread(name = "KivBoard-EN", priority = Thread.MIN_PRIORITY) {
-            expandDictionary(null, null, null)
-        }
+        worker = android.os.HandlerThread("KivBoard-suggestions").apply { start() }
+        suggestions = android.os.Handler(worker.looper)
         preferences.registerOnSharedPreferenceChangeListener(keycapListener)
         refreshLanguage()
     }
 
     private fun refreshLanguage() {
-        if (!vietnameseReady) vietnameseCorpus()?.let {
-            loadVietnamese(it)
-            val seed = it
-            val app = applicationContext
-            kotlin.concurrent.thread(name = "KivBoard-VI", priority = Thread.MIN_PRIORITY) {
-                try {
-                    val data = app.assets.open("vi.counts").bufferedReader().use { reader -> reader.readText() }
-                    val weights = try {
-                        app.assets.open("vi.kvt").use { stream -> stream.readBytes() }
-                    } catch (_: java.io.IOException) { null }
-                    expandDictionary(seed, data, weights)
-                } catch (_: java.io.IOException) {
-                    // Older language packs still have the built-in seed corpus.
-                }
-            }
-            vietnameseReady = true
+        if (!vietnameseReady && preferences.getStringSet(ENABLED_LANGUAGES, null)?.contains("vi") != false) {
+            vietnameseReady = try {
+                assets.open("vi.txt").use { true }
+            } catch (_: java.io.IOException) { false }
         }
         languages = preferences.enabledLanguages(vietnameseReady)
         activeLanguage = preferences.activeLanguage(languages)
+    }
+
+    // Native models are process singletons. Only start a loader on first use.
+    private fun loadActiveDictionary() {
+        val language = activeLanguage
+        when (language) {
+            KeyboardLanguage.EN -> if (englishStarted) return else englishStarted = true
+            KeyboardLanguage.VI -> if (vietnameseStarted) return else vietnameseStarted = true
+            else -> return
+        }
+        val app = applicationContext
+        kotlin.concurrent.thread(name = "KivBoard-" + language.tag) {
+            if (language == KeyboardLanguage.EN) {
+                expandDictionary(null, null, null)
+            } else {
+                val seed = app.vietnameseCorpus() ?: return@thread
+                loadVietnamese(seed)
+                try {
+                    val data = app.assets.open("vi.counts").bufferedReader().use { it.readText() }
+                    val weights = try {
+                        app.assets.open("vi.kvt").use { it.readBytes() }
+                    } catch (_: java.io.IOException) { null }
+                    expandDictionary(seed, data, weights)
+                } catch (_: java.io.IOException) {
+                    // Older language packs only have the seed corpus.
+                }
+            }
+            handler.post {
+                if (!destroyed && language == activeLanguage && isInputViewShown)
+                    typingBar?.let { updateWords(it) }
+            }
+        }
     }
 
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
@@ -135,16 +172,10 @@ class KivBoardIme : InputMethodService() {
         lastSpaceAt = 0L
         val type = attribute?.inputType ?: InputType.TYPE_NULL
         keyboard?.resetLayer()
-        val variation = type and InputType.TYPE_MASK_VARIATION
-        canCompose = (type and InputType.TYPE_MASK_CLASS) == InputType.TYPE_CLASS_TEXT &&
-            variation in listOf(InputType.TYPE_TEXT_VARIATION_NORMAL,
-                InputType.TYPE_TEXT_VARIATION_SHORT_MESSAGE, InputType.TYPE_TEXT_VARIATION_LONG_MESSAGE,
-                InputType.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT, InputType.TYPE_TEXT_VARIATION_FILTER)
-        canLearn = canCompose && variation != InputType.TYPE_TEXT_VARIATION_FILTER &&
-            (type and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS) == 0 &&
-            attribute?.imeOptions?.and(EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) == 0
-        searchField = canCompose && (variation == InputType.TYPE_TEXT_VARIATION_FILTER ||
-            attribute?.imeOptions?.and(EditorInfo.IME_MASK_ACTION) == EditorInfo.IME_ACTION_SEARCH)
+        val policy = editorPolicy(type, attribute?.imeOptions ?: 0)
+        canCompose = policy.compose
+        canLearn = policy.suggest
+        searchField = policy.search
         if (directTelex && pending != null && currentInputConnection?.matchesSuffix(pending) == true)
             composing = pending
         keyboard?.resetTouch(canLearn, canCompose)
@@ -205,6 +236,7 @@ class KivBoardIme : InputMethodService() {
     }
 
     private fun showKeyboard() {
+        loadActiveDictionary()
         val rows = savedLetterRows()
         val current = keyboard
         if (current == null || current.inputLanguage.accents != activeLanguage.accents || current.letterRows != rows ||
@@ -311,22 +343,43 @@ class KivBoardIme : InputMethodService() {
     }
 
     private fun updateWords(bar: TypingBar) {
+        val request = ++revision
+        suggestions.removeCallbacksAndMessages(null)
         val word = composing.takeIf { canLearn }.orEmpty()
-        val replacement = if (activeLanguage.hasDictionary && word.length >= 3 && bar.visibility == View.VISIBLE) {
-            val typed = edit(word, COMMIT, telex) ?: word
-            correct(typed, telex, learnedWords().joinToString(" "), true)?.takeUnless { it == typed }
-        } else null
         val input = word.ifEmpty { contextWords }
-        val suggestions = if (canLearn && activeLanguage.hasDictionary && input.isNotEmpty() && bar.visibility == View.VISIBLE) {
-            val options = complete(input, telex, word.isEmpty(), cachedPredictions)
+        // Retire tappable stale choices immediately. Only the latest task
+        // may publish, even if another editor happens to contain the same text.
+        bar.showWords(word, emptyList())
+        if (!canLearn || !activeLanguage.hasDictionary || input.isEmpty() ||
+            bar.visibility != View.VISIBLE || destroyed) return
+        val vi = telex
+        val cached = cachedPredictions
+        val learned = if (word.length >= 3) learnedWords() else emptySet()
+        val original = literal.takeIf { vi && it.length >= 3 && it != word &&
+            KeyboardLanguage.EN in languages }
+        suggestions.post {
+            val english = original?.takeIf { englishLiteral(it) }
+            val replacement = if (word.length >= 3) {
+                val typed = edit(word, COMMIT, vi) ?: word
+                correct(typed, vi, learned.joinToString(" "), true)?.takeUnless { it == typed }
+            } else null
+            val options = complete(input, vi, word.isEmpty(), cached)
                 .orEmpty().split(' ').filter { it.isNotEmpty() && it != word }
-            if (word.isEmpty()) {
-                val ranked = habits()?.rank(input, options) ?: options
-                cachedPredictions = ranked.joinToString(" ")
-                ranked
-            } else (listOfNotNull(replacement) + options).distinct().take(2)
-        } else emptyList()
-        bar.showWords(word, suggestions)
+            handler.post publish@{
+                if (request != revision || bar !== typingBar || !canLearn || vi != telex ||
+                    destroyed || bar.visibility != View.VISIBLE) return@publish
+                val ranked = if (word.isEmpty()) {
+                    val ordered = habits()?.rank(input, options) ?: options
+                    cachedPredictions = ordered.joinToString(" ")
+                    ordered
+                } else {
+                    val candidates = (listOfNotNull(replacement) + options).distinct()
+                    if (english == null) candidates.take(2)
+                    else (candidates.filterNot { it == english }.take(1) + english)
+                }
+                bar.showWords(word, ranked)
+            }
+        }
     }
 
     private fun updateAutoShift(collapsed: Boolean = true) {
@@ -490,6 +543,7 @@ class KivBoardIme : InputMethodService() {
             return
         }
         val next = edit(composing, key, telex) ?: return
+        literal = if (telex && canLearn) literalKeys(literal, composing.isEmpty(), key) else ""
         if (directTelex) {
             composing = if (writeWord(connection, next)) next else ""
             return
@@ -557,6 +611,7 @@ class KivBoardIme : InputMethodService() {
 
     private fun remember(word: String) {
         val profile = habits() ?: return
+        val pair = confirmedPair
         val previous = previousConfirmed
         previousConfirmed = null
         if (word.length !in 1..24) return
@@ -565,7 +620,9 @@ class KivBoardIme : InputMethodService() {
         previousConfirmed = lower
         // Only learn adjacent words confirmed in this editor and language.
         if (previous == null || previous != contextWords.substringAfterLast(' ').lowercase()) return
-        profile.record(contextWords, lower)
+        val tail = contextWords.lowercase().split(' ').takeLast(2).joinToString(" ")
+        profile.record(contextWords, lower, pair?.takeIf { it == tail })
+        confirmedPair = "$previous $lower"
         handler.removeCallbacks(flushHistory)
         handler.postDelayed(flushHistory, 5000)
     }

@@ -92,3 +92,13 @@ fn trigram_candidates_survive_pruning_of_their_bigram() {
     assert_eq!(model.predict("i am"), ["ready", "here"]);
     assert_eq!(model.predict("am"), ["here"]);
 }
+
+#[test]
+fn full_accent_match_yields_to_context_but_not_popularity() {
+    let model = LanguageModel::from_corpus("tiếng tiếng tiếng tiến tiến tiện");
+    assert_eq!(model.completions("tien")[0], "tiến");
+    assert_eq!(model.complete_using("tien", &["tiếng"])[0], "tiếng");
+    let rare =
+        LanguageModel::from_corpus("zzzzz xylophonezz").with_tiny(include_bytes!("../data/vi.kvt"));
+    assert!(rare.predict("zzzzz xylophonezz").is_empty());
+}

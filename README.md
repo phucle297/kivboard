@@ -2,7 +2,7 @@
 
 [English](README.en.md)
 
-KivBoard là dự án bàn phím ưu tiên tiếng Việt, phát triển Android trước. APK debug đăng ký KivBoard làm bàn phím hệ thống; không có màn hình mở từ launcher. Bản hiện tại dành cho kiểm tra trên giả lập.
+KivBoard là dự án bàn phím ưu tiên tiếng Việt, phát triển Android trước. APK debug đăng ký KivBoard làm bàn phím hệ thống và có màn hình cài đặt. Để cài trực tiếp cả tiếng Việt và tiếng Anh trong một APK, chạy `./gradlew -Pstandalone :android:app:assembleDebug`. Bản mặc định vẫn tách gói tiếng Việt để phân phối qua Play.
 
 - [`android/app/`](android/app/) chứa IME và giao diện; [`android/native/`](android/native/) nối Android với Rust qua JNI.
 - [`core/`](core/) chứa logic nhập liệu và tính vị trí phím dùng chung.

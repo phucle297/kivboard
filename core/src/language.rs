@@ -191,9 +191,17 @@ impl LanguageModel {
                 matches.push(word);
             }
         }
+        // Prefer a complete accent restoration over a longer unrelated word.
+        // Contextual matches still take priority.
+        let exact = if prefix.len() >= 3 && prefix.is_ascii() && !self.prefixes.is_empty() {
+            self.prefixes.get(&prefix)
+        } else {
+            None
+        };
         matches.sort_unstable_by_key(|word| {
             (
                 likely.iter().position(|w| w == word).unwrap_or(3),
+                !exact.is_some_and(|entries| entries.iter().any(|w| w == word)),
                 std::cmp::Reverse(self.frequency(word)),
                 *word,
             )
@@ -244,6 +252,17 @@ impl LanguageModel {
             .as_ref()
             .filter(|_| previous.is_some() && self.words.contains_key(last))
         {
+            // A dictionary-only token maps to UNK. Without any observed
+            // follower the classifier would be guessing from a generic tail.
+            if candidates.is_empty()
+                && !normalized
+                    .split_whitespace()
+                    .rev()
+                    .take(6)
+                    .any(|w| net.knows(w))
+            {
+                return vec![];
+            }
             let h = net.encode(&normalized);
             // Preserve reliable local phrases. Use attention to break close
             // races, correcting for the classifier's common-word bias.
@@ -254,7 +273,7 @@ impl LanguageModel {
                     let neural = net.logit(&h, word).map_or(0., |logit| {
                         (logit - (freq as f32 + 1.).ln() + 5.).clamp(-4., 4.)
                     });
-                    let score = (pair as f32 + 1.).ln() + 0.2 * neural;
+                    let score = (pair as f32 + 1.).ln() + 0.35 * neural;
                     (word, exact, score, freq)
                 })
                 .collect();

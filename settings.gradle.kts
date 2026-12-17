@@ -16,4 +16,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "KivBoard"
 include(":android:app")
-include(":android:vietnamese")
+if (!providers.gradleProperty("standalone").isPresent) include(":android:vietnamese")

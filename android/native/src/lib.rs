@@ -11,6 +11,7 @@ use kivboard_core::touch::{Point, relative_position};
 use kivboard_core::{EditAction, KeyEvent, handle_key};
 use std::sync::{LazyLock, OnceLock};
 
+static EN_COUNTS: &str = include_str!("../../../core/data/en.counts");
 static ENGLISH: LazyLock<LanguageModel> =
     LazyLock::new(|| LanguageModel::from_corpus(include_str!("../../../core/data/en.txt")));
 static VIETNAMESE: OnceLock<LanguageModel> = OnceLock::new();
@@ -36,11 +37,8 @@ pub extern "system" fn Java_com_kivboard_android_KivBoardIme_expandDictionary(
 ) {
     if corpus.is_null() {
         LARGE_EN.get_or_init(|| {
-            LanguageModel::with_counts(
-                include_str!("../../../core/data/en.txt"),
-                include_str!("../../../core/data/en.counts"),
-            )
-            .with_tiny(include_bytes!("../../../core/data/en.kvt"))
+            LanguageModel::with_counts(include_str!("../../../core/data/en.txt"), EN_COUNTS)
+                .with_tiny(include_bytes!("../../../core/data/en.kvt"))
         });
     } else if !counts.is_null() {
         LARGE_VI.get_or_init(|| {
@@ -262,4 +260,43 @@ pub extern "system" fn Java_com_kivboard_android_KeyboardView_adaptTap(
         Some(output.into_raw())
     })()
     .unwrap_or(std::ptr::null_mut())
+}
+
+// English unigrams precede the n-grams in the bundled counts. Borrow their
+// spellings so bilingual typing need not initialize the entire English model.
+fn english_literal(input: &str) -> bool {
+    static WORDS: LazyLock<Vec<&str>> = LazyLock::new(|| {
+        EN_COUNTS
+            .lines()
+            .filter_map(|line| line.split_once('\t').map(|(word, _)| word))
+            .take_while(|word| !word.contains(' '))
+            .collect()
+    });
+    WORDS
+        .binary_search(&input.to_ascii_lowercase().as_str())
+        .is_ok()
+}
+
+// SAFETY: This symbol matches the native method on KivBoardIme.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_kivboard_android_KivBoardIme_englishLiteral(
+    mut env: JNIEnv<'_>,
+    _ime: JObject<'_>,
+    input: JString<'_>,
+) -> jboolean {
+    env.get_string(&input)
+        .is_ok_and(|value| english_literal(&String::from(value))) as jboolean
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn literal_english_words_exclude_telex_sequences_and_phrases() {
+        for word in ["Test", "HELLO", "world", "online"] {
+            assert!(super::english_literal(word));
+        }
+        for keys in ["tieengs", "vieetj", "do that"] {
+            assert!(!super::english_literal(keys));
+        }
+    }
 }

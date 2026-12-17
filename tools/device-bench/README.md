@@ -9,7 +9,7 @@ set -eu
 lab=$(mktemp -d)
 mkdir "$lab/old" "$lab/new"
 git archive 5019f25 | tar -xC "$lab/old"
-git archive c08e3ea | tar -xC "$lab/new"
+git archive HEAD | tar -xC "$lab/new"
 (
   cd "$lab/old"
   sed -i 's/Java_com_kivboard_android_KivBoardIme_/Java_com_kivboard_android_BaseEngine_/g' android/native/src/lib.rs
@@ -32,6 +32,45 @@ completion. Timings include JNI and exclude rendering and personal learning.
 PSS includes the benchmark buffers. CPU time covers the worker thread.
 Battery readings are whole-device net changes. Charging, unavailable counters
 and coarse readings prevent reliable attribution to the keyboard.
+
+## Sample editor timing
+
+Use the lab IME in the lab app. Type synthetic input with individual taps.
+The instrumented keyboard records the Android ACTION_UP timestamp. The first
+subsequent draw of the changed, focused sample field consumes it. The display
+summarizes the last 256 samples within one second. Multiple edits before a
+frame can merge. This measures time through the editor draw callback, without
+display scanout, network delay or finger hold time. It cannot time other apps
+or the separately installed KivBoard IME. The probe keeps no key values.
+
+Android 16 x86_64 emulator, software graphics, 2026-12-17. In Search,
+Search URI and Filter, tapping `tieengs vieetj xiusuu` followed by two
+backspaces left `Tiếng việt xíu` in Search and `tiếng việt xíu` in both
+restricted fields. Across 69 taps the probe recorded 65 samples, p50 64 ms
+and p95 119 ms. No previous UI baseline is available. In a separate check
+the installed standalone IME offered `Test` alongside `Tét` and produced
+`Test tiếng việt` without showing `vieetj` as an English word.
+These are sample fields. Shopee VN was not installed.
+
+Rapid typing immediately after switching IMEs occasionally left only the
+last part of the word in the composing bar. Repeated input after the switch
+settled worked in Normal and Search. This transition needs further testing.
+
+### Android 16 emulator, conversation update
+
+Smoke passed, then the same x86_64 AVD ran ABBA. A is 5019f25. B includes
+the new Vietnamese weights and ranking, before deduplicating the embedded
+English counts. This comparison measures both loaded engines separately.
+It does not isolate first-use loading or compare against c08e3ea.
+
+| Round | PSS MiB | Native MiB | Next p50/p95 µs | Completion p50/p95 µs | CPU ms | Wall ms |
+|---|---:|---:|---:|---:|---:|---:|
+| A1 | 79.2 | 56.0 | 42.8/76.5 | 35.7/89.0 | 23344.6 | 23541 |
+| B1 | 59.5 | 37.9 | 13.2/27.6 | 5.7/11.6 | 4965.3 | 5047 |
+| B2 | 59.9 | 38.1 | 13.4/32.0 | 5.8/12.6 | 5192.8 | 5278 |
+| A2 | 77.9 | 56.0 | 45.1/88.2 | 36.8/98.5 | 24363.2 | 24580 |
+
+All rounds reported charging, zero charge change and unavailable energy.
 
 ## Galaxy S25 Edge, Samsung Remote Test Lab, Hanoi
 

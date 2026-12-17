@@ -36,6 +36,24 @@ private val contexts = listOf(
 private fun fmt(v: Double) = String.format(Locale.US, "%.1f", v)
 private fun pad(a: Activity) = (20 * a.resources.displayMetrics.density).toInt()
 
+// Only the lab keyboard and these sample editors share this process.
+// No typed content, coordinates or timing records are persisted.
+internal object DrawTiming {
+    var release = 0L
+    private val samples = mutableListOf<Long>()
+
+    fun draw(): String? {
+        val start = release
+        release = 0
+        val elapsed = SystemClock.uptimeMillis() - start
+        if (start == 0L || elapsed !in 0..1000) return null
+        if (samples.size == 256) samples.removeAt(0)
+        samples.add(elapsed)
+        val sorted = samples.sorted()
+        return "UP → draw ms  n=${sorted.size}  p50=${sorted[sorted.size / 2]}  p95=${sorted[sorted.size * 95 / 100]}"
+    }
+}
+
 class Lab : Activity() {
     private lateinit var output: TextView
     private var round = 0
@@ -58,7 +76,7 @@ class Lab : Activity() {
         output = TextView(this).apply {
             textSize = 16f
             setTextColor(0xff14223a.toInt())
-            text = store.getString("last", "KivLab / 5019f25 vs c08e3ea\n" + Build.MODEL + " / Android " + Build.VERSION.RELEASE)
+            text = store.getString("last", "KivLab / 5019f25 vs candidate\n" + Build.MODEL + " / Android " + Build.VERSION.RELEASE)
         }
         layout.addView(output)
         action("Run A B B A") { start(false) }
@@ -71,8 +89,23 @@ class Lab : Activity() {
             catch (_: Exception) { Toast.makeText(this,"Shopee and Play Store unavailable",Toast.LENGTH_LONG).show() }
         }
         action("Keyboard settings") { startActivity(Intent(this, TypingSettings::class.java)) }
+        val stats = TextView(this).apply { text = "Release to draw · type in a sample field" }
+        layout.addView(stats)
         for (kind in listOf("Normal", "Search", "Filter", "Search URI")) {
-            layout.addView(EditText(this).apply {
+            layout.addView(object : EditText(this@Lab) {
+                private var changed = false
+                override fun onTextChanged(text: CharSequence?, start: Int, before: Int, count: Int) {
+                    super.onTextChanged(text, start, before, count)
+                    changed = true
+                }
+                override fun onDraw(canvas: android.graphics.Canvas) {
+                    super.onDraw(canvas)
+                    if (changed && hasFocus()) {
+                        changed = false
+                        DrawTiming.draw()?.let { summary -> stats.post { stats.text = summary } }
+                    }
+                }
+            }.apply {
                 hint = kind
                 isSingleLine = true
                 inputType = InputType.TYPE_CLASS_TEXT or when (kind) {
@@ -83,7 +116,19 @@ class Lab : Activity() {
                 if (kind != "Normal") imeOptions = EditorInfo.IME_ACTION_SEARCH
             })
         }
-        setContentView(ScrollView(this).apply { addView(layout) })
+        setContentView(ScrollView(this).apply {
+            addView(layout)
+            if (Build.VERSION.SDK_INT >= 30) {
+                setOnApplyWindowInsetsListener { view, insets ->
+                    val ime = insets.getInsets(android.view.WindowInsets.Type.ime()).bottom
+                    if (ime != view.paddingBottom) {
+                        view.setPadding(0, 0, 0, ime)
+                        if (ime > 0) post { scrollTo(0, layout.height) }
+                    }
+                    insets
+                }
+            }
+        })
     }
 
     private fun start(smoke: Boolean) {
@@ -128,7 +173,7 @@ open class Run : Activity() {
         label = TextView(this).apply {
             setPadding(40,180,40,40)
             textSize = 22f
-            text = "KivLab · " + tag + " · loading"
+            text = "KivLab · " + this@Run.tag + " · loading"
         }
         setContentView(label)
         val ime = if (old) null else KivBoardIme()

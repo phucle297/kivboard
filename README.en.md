@@ -2,7 +2,7 @@
 
 [Tiếng Việt](README.md)
 
-KivBoard is a Vietnamese-first keyboard project, starting with Android. The debug APK registers KivBoard as a system keyboard and has no launcher screen. This build is for emulator testing.
+KivBoard is a Vietnamese-first keyboard project, starting with Android. The debug APK registers KivBoard as a system keyboard and includes a settings screen. Run `./gradlew -Pstandalone :android:app:assembleDebug` for a single APK with Vietnamese and English. The default build retains the separate Play language pack.
 
 - [`android/app/`](android/app/) contains the IME and UI; [`android/native/`](android/native/) connects Android to Rust over JNI.
 - [`core/`](core/) contains shared input logic and keyboard geometry.

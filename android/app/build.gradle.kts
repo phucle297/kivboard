@@ -7,6 +7,12 @@ val m00JniLibs = providers.gradleProperty("m00JniLibs")
 val nativeLibs = layout.buildDirectory.dir("generated/kivboard/jniLibs")
 val cargoTarget = layout.buildDirectory.dir("cargo")
 
+val standalone = providers.gradleProperty("standalone").isPresent
+val bundledVietnamese = tasks.register<Sync>("bundleVietnamese") {
+    from(rootProject.file("core/data")) { include("vi.txt", "vi.counts", "vi.kvt") }
+    into(layout.buildDirectory.dir("generated/standaloneVietnamese"))
+}
+
 android {
     namespace = "com.kivboard.android"
     compileSdk = 36
@@ -22,7 +28,11 @@ android {
     }
 
     sourceSets.getByName("main").jniLibs.srcDir(nativeLibs)
-    dynamicFeatures += ":android:vietnamese"
+    if (standalone) {
+        sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/standaloneVietnamese"))
+    } else {
+        dynamicFeatures += ":android:vietnamese"
+    }
 
     if (m00JniLibs.isPresent) {
         buildTypes.getByName("debug").applicationIdSuffix = ".m00"
@@ -80,3 +90,5 @@ dependencies {
     implementation("com.google.android.play:feature-delivery:2.1.0")
     testImplementation("junit:junit:4.13.2")
 }
+
+if (standalone) tasks.named("preBuild") { dependsOn(bundledVietnamese) }

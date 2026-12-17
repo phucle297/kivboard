@@ -12,7 +12,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-SOURCE = Path(sys.argv[1])
+SOURCE = Path(sys.argv[1]) if len(sys.argv) > 1 else None
 HASHES = {
     "vie": "fe7baa395aac3c5930e5d8afa7f05790e6e647af3edc2acc84e75ec3b49e6563",
     "eng": "e6e5569bfd078aed816ad7670333e4241b59373014a39783a347d232e7b4d7f3",

@@ -12,9 +12,47 @@ The n-gram model supplies a shortlist. Trigram counts have priority. With at lea
 
 ## Personalization
 
-**Learn typed words** is opt-in. Confirmed words from ordinary editors are checked against the active dictionary. Tapping a suggestion also confirms it. A previous word must match the IME's last confirmed word in the same language and editor. After two occurrences, the most frequent matching pair is promoted, with recency breaking ties. The base network stays fixed. Each language retains 128 pairs at most, evicting the least recently used and saturating counts at 15. Writes are batched until five seconds of inactivity or the end of an input session. The previous word is represented by the first 128 bits of SHA-256. This is a lookup key, not encryption. Dictionary words and counts are sensitive local data. Clear learned words or turn learning off to delete both languages' profiles and learned words.
+**Learn typed words** is opt-in. Confirmed words from ordinary editors are checked against the active dictionary. Tapping a suggestion also confirms it. A previous word must match the IME's last confirmed word in the same language and editor. After two occurrences, the most frequent matching pair is promoted, with recency breaking ties. The base network stays fixed. A matching confirmed triple takes precedence over a pair. Each language retains 256 entries at most, evicting the least recently used and saturating counts at 15. Writes are batched until five seconds of inactivity or the end of an input session. The preceding one or two words are represented by the first 128 bits of SHA-256. This is a lookup key, not encryption. Dictionary words and counts are sensitive local data. Clear learned words or turn learning off to delete both languages' profiles and learned words.
 
-## Comparison with 5019f25
+## Conversation update after c08e3ea
+
+The Vietnamese training set adds 57 project-authored chat and shopping turns
+in `core/data/vi.chat`. Repeating windows with a known target eight times
+adds 1,280 windows (226,217 total). The vocabulary and model dimensions
+stay fixed. The English weights are unchanged. Run
+`python3 core/data/check_logits.py` in the training environment to regenerate
+the two dequantized PyTorch values checked in Rust.
+
+Both languages now use a 0.35 coefficient for the clipped neural adjustment.
+When the shortlist is empty and all six input positions are unknown to the
+network, the engine returns no suggestions. For ASCII prefixes of three or
+more letters, exact accent restorations precede longer, more common words
+unless a contextual candidate outranks them.
+
+| Regression metric | c08e3ea | Updated |
+| --- | ---: | ---: |
+| VI top 1 / 12,128 | 3,008 | 3,012 |
+| VI top 3 / 12,128 | 4,697 | 4,721 |
+| EN top 1 / 18,033 | 4,098 | 4,115 |
+| EN top 3 / 18,033 | 6,674 | 6,676 |
+| VI first character top 2 / 9,276 | 4,245 | 4,259 |
+| EN first character top 2 / 13,968 | 5,014 | 5,030 |
+
+These counts use the same Tatoeba windows as the historical benchmark below.
+The comparison informed coefficient selection. It cannot establish an
+independent gain on chats or attribute improvements solely to the weights.
+
+Android starts the full dictionary for a language on first use. Switching
+languages retains the loaded models for the lifetime of the process.
+A worker handles suggestion lookups and correction previews. Only the latest
+request may update the bar. Committing a correction still runs synchronously.
+With VI and EN enabled, a changed Telex spelling can also offer the literal
+English word from the unigram list. Only the current uninterrupted sequence
+of up to 32 ASCII letters is eligible. Deletion clears that sequence.
+URI fields support Telex only with the search action, without suggestions
+or personalization. Regular URL fields retain literal input.
+
+## Historical comparison with 5019f25
 
 Release Rust, Intel i7-10700K under Ubuntu WSL, three fresh processes per revision, two passes per process, median of each metric. The models stay resident together. The same eligible Tatoeba positions are used in both revisions. The old version sees the last two tokens and the new version up to six. These examples were excluded from fitting weights and counts but used during ranking development, so this is a regression benchmark, not an independent estimate for messaging. No personal history was supplied. Similar sentences may occur across partitions.
 
@@ -40,7 +78,7 @@ Each process evaluates 60,322 next-word calls and 165,460 completions (up to the
 
 Use the detailed exports and checksums in the [source notes](m09-language-model.en.md). The snapshots may no longer be at the rolling download URLs. Keep exports and prompts outside the repository. The committed weights run without retraining. Training used CPU PyTorch 2.16.0 and NumPy 2.5.5 with seed 297 on Python 3.14. Training uses 224,937 Vietnamese windows over 14 epochs and 3,435,007 English windows over three epochs. English training subsamples sentence IDs divisible by three. Both exclude IDs divisible by 20. The evaluation partition follows the earlier benchmark. Re-training can produce small numerical differences across machines.
 
-Run the following from the repository root in Linux with the training dependencies available. The training step overwrites KVT1 files. Keep a separate checkout for reproduction. The two exports should be named `vie.tsv.bz2` and `eng.tsv.bz2` inside `$DATA`.
+Run the following from the repository root in Linux with the training dependencies available. For current scores replace `c08e3ea` with `HEAD` in the archive command. The training step overwrites KVT1 files. Keep a separate checkout for reproduction. The two exports should be named `vie.tsv.bz2` and `eng.tsv.bz2` inside `$DATA`.
 
 ```sh
 python3 -B core/data/train_tiny.py "$DATA"
@@ -48,7 +86,7 @@ cargo test --locked --workspace
 WORK=$(mktemp -d)
 mkdir "$WORK/base" "$WORK/tiny"
 git archive 5019f25 | tar -x -C "$WORK/base"
-git archive HEAD | tar -x -C "$WORK/tiny"
+git archive c08e3ea | tar -x -C "$WORK/tiny"
 for revision in base tiny; do
   (cd "$WORK/$revision" &&
    cargo build --locked --release -p kivboard-core &&

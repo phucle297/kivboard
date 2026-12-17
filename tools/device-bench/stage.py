@@ -24,7 +24,9 @@ for name in ('vi.txt', 'vi.counts', 'vi.kvt'):
     shutil.copyfile(project / 'core/data' / name, src / 'assets' / name)
 change(app / 'build.gradle.kts', 'applicationId = "com.kivboard.android"', 'applicationId = "com.kivboard.android.lab"')
 change(app / 'build.gradle.kts', 'dynamicFeatures += ":android:vietnamese"', '')
-change(project / 'settings.gradle.kts', 'include(":android:vietnamese")', '')
+settings = project / 'settings.gradle.kts'
+settings.write_text(''.join(line for line in settings.read_text().splitlines(True)
+                            if 'include(":android:vietnamese")' not in line))
 manifest = src / 'AndroidManifest.xml'
 change(manifest, 'android:label="KivBoard"', 'android:label="KivLab"')
 change(manifest, '<activity android:name=".TypingSettings" android:exported="true"', '''<activity android:name=".TypingSettings" android:exported="false"
@@ -46,4 +48,6 @@ change(pkg / 'KivBoardIme.kt', '        keyboard?.resetTouch(canLearn, canCompos
                 (attribute.imeOptions and EditorInfo.IME_MASK_ACTION) + " direct=" + directTelex)
         }
         keyboard?.resetTouch(canLearn, canCompose)''')
+change(pkg / 'KeyboardView.kt', '        if (event.pointerCount != 1 || resizing)', '''        if (event.actionMasked == MotionEvent.ACTION_UP) DrawTiming.release = event.eventTime
+        if (event.pointerCount != 1 || resizing)''')
 shutil.copyfile(Path(__file__).with_name('Lab.kt'), pkg / 'Lab.kt')

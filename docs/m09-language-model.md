@@ -6,7 +6,7 @@ KivBoard đếm cụm một, hai và ba tiếng trên thiết bị, tách riêng
 
 Sau dấu cách, bàn phím xét tối đa sáu tiếng trong cùng câu. [Tiny Transformer](tiny.md) chạy trên thiết bị, xếp hạng lại ứng viên từ từ điển và bổ sung gợi ý khi cần. Kết quả được dùng lại khi gõ dở từ. Thanh gợi ý hiển thị tối đa ba lựa chọn.
 
-Trong **Typing**, **Predict next word** hoạt động độc lập với **Learn typed words**. Bật học cá nhân để ưu tiên cặp từ đã xác nhận ít nhất hai lần. KivBoard giữ tối đa 128 cặp cho mỗi ngôn ngữ, gồm mã băm của từ trước, từ sau và số lần dùng. Cả hai hồ sơ được xóa khi tắt học hoặc chọn **Clear learned words**. Bàn phím bỏ qua ô mật khẩu, ô lọc và các ô yêu cầu tắt gợi ý hoặc học cá nhân. Học cá nhân cũng bỏ qua ô tìm kiếm. **Vibrate on keypress** dùng phản hồi xúc giác của Android và tuân theo cài đặt hệ thống.
+Trong **Typing**, **Predict next word** hoạt động độc lập với **Learn typed words**. Bật học cá nhân để ưu tiên cụm hai hoặc ba từ đã xác nhận ít nhất hai lần. KivBoard giữ tối đa 256 mục cho mỗi ngôn ngữ, gồm mã băm của một hoặc hai từ trước, từ sau và số lần dùng. Cả hai hồ sơ được xóa khi tắt học hoặc chọn **Clear learned words**. Bàn phím bỏ qua ô mật khẩu, ô lọc và các ô yêu cầu tắt gợi ý hoặc học cá nhân. Học cá nhân cũng bỏ qua ô tìm kiếm. **Vibrate on keypress** dùng phản hồi xúc giác của Android và tuân theo cài đặt hệ thống.
 
 ## Nguồn và cách đo mô hình n-gram
 
