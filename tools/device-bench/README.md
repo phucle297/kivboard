@@ -33,6 +33,38 @@ PSS includes the benchmark buffers. CPU time covers the worker thread.
 Battery readings are whole-device net changes. Charging, unavailable counters
 and coarse readings prevent reliable attribution to the keyboard.
 
+## Galaxy S25 Edge, Samsung Remote Test Lab, Hanoi
+
+2026-12-17, SM-S937B, Android 16 (API 36), One UI 8.0. Both engines passed
+the smoke test before one full ABBA run. A is 5019f25 and B is c08e3ea.
+Each round pools 16 Vietnamese and 16 English contexts equally. Latency
+percentiles describe individual engine calls across both languages.
+
+| Round | PSS MiB | Native MiB | Next p50/p95 µs | Completion p50/p95 µs | CPU ms | Wall ms | Charge change µAh (start − end) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| A1 | 93.5 | 49.9 | 21.6/31.6 | 19.1/40.9 | 10984.0 | 11062 | 3880 |
+| B1 | 75.5 | 31.9 | 4.8/6.6 | 2.8/3.6 | 1932.6 | 1946 | 0 |
+| B2 | 76.4 | 32.1 | 4.8/6.7 | 2.9/3.6 | 1938.9 | 1952 | 0 |
+| A2 | 93.6 | 50.0 | 36.6/57.1 | 32.9/68.7 | 18312.1 | 18453 | 3880 |
+
+Mean process PSS fell from 93.55 to 75.95 MiB (18.8%). Mean worker CPU
+time fell from 14.65 to 1.94 seconds (86.8%). A2 used about 67% more CPU
+time than A1. With only two rounds per engine, the size of the speedup
+is uncertain. All rounds reported charging and unavailable energy counters.
+The coarse device charge readings cannot establish battery savings.
+
+### Vietnamese Telex in the KivLab Search field
+
+In landscape, tapping `tieengs vieetj xiusuu` produced `Tiếng việt xíuuu`.
+After hiding and reopening the keyboard, two backspaces left `Tiếng việt xíu`.
+After a space, taps near the outer edges of Q and P produced `qp`. Two
+backspaces cleared that composition. Typing `tie` and tapping the `tiếng`
+suggestion produced `Tiếng việt xíu tiếng` with a single insertion.
+
+Shopee VN was absent from the RTL application list. Opening `com.shopee.vn`
+led to Google Play sign-in. The native Shopee search field and Shopee web
+remain untested. Samsung Keyboard was restored and KivLab was uninstalled.
+
 ## Emulator sanity check
 
 Android 16, x86_64. A is 5019f25 and B is c08e3ea.
