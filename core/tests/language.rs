@@ -25,7 +25,9 @@ fn starter_models_keep_languages_separate() {
 
 #[test]
 fn completes_prefixes_with_case_accents_and_stable_ranking() {
-    let model = kivboard_core::language::LanguageModel::from_corpus("tiếng tiếng tiền tìm đi học hello help");
+    let model = kivboard_core::language::LanguageModel::from_corpus(
+        "tiếng tiếng tiền tìm đi học hello help",
+    );
     assert_eq!(model.completions("Tie"), ["Tiếng", "Tiền"]);
     assert_eq!(model.completions("TI"), ["TIẾNG", "TIỀN"]);
     assert_eq!(model.completions("d"), ["đi"]);
@@ -49,10 +51,44 @@ fn predicts_common_vietnamese_phrases() {
     let vi = starter_model(Language::Vietnamese);
     assert!(vi.words().count() > 1000);
     for (context, expected) in [
-        ("xin", "chào"), ("cảm", "ơn"), ("tiếng", "việt"),
-        ("bàn", "phím"), ("chúc mừng", "sinh"), ("đơn", "hàng"),
-        ("điện", "thoại"), ("thành phố", "hồ"), ("giao hàng", "miễn"),
+        ("xin", "chào"),
+        ("cảm", "ơn"),
+        ("tiếng", "việt"),
+        ("bàn", "phím"),
+        ("chúc mừng", "sinh"),
+        ("đơn", "hàng"),
+        ("điện", "thoại"),
+        ("thành phố", "hồ"),
+        ("giao hàng", "miễn"),
     ] {
         assert!(vi.predict(context).contains(&expected), "{context}");
     }
+}
+
+#[test]
+fn expanded_models_rank_context_and_preserve_typing_case() {
+    let vi = LanguageModel::with_counts(
+        include_str!("../data/vi.txt"),
+        include_str!("../data/vi.counts"),
+    );
+    assert!(vi.words().count() > 3200);
+    assert_eq!(vi.predict("Xin")[0], "chào");
+    assert_eq!(vi.complete_after("Ch", "xin")[0], "Chào");
+    assert_eq!(vi.complete_after("vie", "tiếng")[0], "việt");
+    let en = LanguageModel::with_counts(
+        include_str!("../data/en.txt"),
+        include_str!("../data/en.counts"),
+    );
+    assert!(en.words().count() >= 30000);
+    assert_eq!(en.predict("how are")[0], "you");
+    assert_eq!(en.complete_after("YO", "thank")[0], "YOU");
+    assert!(en.predict("unknownxyz").is_empty());
+}
+
+#[test]
+fn trigram_candidates_survive_pruning_of_their_bigram() {
+    let model =
+        LanguageModel::with_counts("", "am\t3\nhere\t6\nready\t5\nam here\t3\ni am ready\t2");
+    assert_eq!(model.predict("i am"), ["ready", "here"]);
+    assert_eq!(model.predict("am"), ["here"]);
 }

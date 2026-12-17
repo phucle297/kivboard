@@ -5,6 +5,7 @@ plugins {
 val dictionaryAssets = layout.buildDirectory.dir("generated/dictionaryAssets")
 val copyDictionary by tasks.registering(Sync::class) {
     from(rootProject.file("core/data/vi.txt"))
+    from(rootProject.file("core/data/vi.counts"))
     into(dictionaryAssets)
 }
 

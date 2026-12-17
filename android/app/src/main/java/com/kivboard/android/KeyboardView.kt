@@ -44,6 +44,8 @@ internal fun keyboardRowHeight(screenHeightDp: Int, percent: Int, landscape: Boo
         .roundToInt().coerceIn(28, maximum)
 }
 
+// Constructed only by the IME with required callbacks, never inflated from XML.
+@android.annotation.SuppressLint("ViewConstructor")
 internal class KeyboardView(
     context: Context,
     val palette: KeyboardTheme,
@@ -135,7 +137,7 @@ internal class KeyboardView(
     private val keys = rows.flatten().filterNotNull()
     private val letters = keys.indices.filter { keys[it].code in 'a'.code..'z'.code }
     private var bounds: IntArray? = null
-    private var letterBounds: IntArray? = null
+    private val letterBounds = IntArray(letters.size * 4)
     var heightPercent = DEFAULT_KEYBOARD_HEIGHT
         set(value) {
             if (field == value) return
@@ -191,8 +193,18 @@ internal class KeyboardView(
         }
         for ((index, key) in keys.withIndex()) {
             val letterIndex = letters.indexOf(index)
+            var touchX = Float.NaN
+            var touchY = Float.NaN
             addView(object : Button(context) {
                 override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+                    if (letterIndex >= 0) {
+                        when (event.actionMasked) {
+                            MotionEvent.ACTION_DOWN -> if (keyPreviewEnabled()) showPreview(this)
+                            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> dismissPreview()
+                        }
+                        touchX = if (event.actionMasked == MotionEvent.ACTION_UP) event.x else Float.NaN
+                        touchY = if (event.actionMasked == MotionEvent.ACTION_UP) event.y else Float.NaN
+                    }
                     if (event.actionMasked == MotionEvent.ACTION_DOWN && isEnabled && vibrateEnabled()) {
                         performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
                     }
@@ -247,17 +259,6 @@ internal class KeyboardView(
                 }
                 backgroundTintList = null
                 background = insetKeycap(RippleDrawable(ColorStateList.valueOf(palette.ripple), cap, null))
-                var touchX = Float.NaN
-                var touchY = Float.NaN
-                if (letterIndex >= 0) setOnTouchListener { _, event ->
-                    when (event.actionMasked) {
-                        MotionEvent.ACTION_DOWN -> if (keyPreviewEnabled()) showPreview(this)
-                        MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> dismissPreview()
-                    }
-                    touchX = if (event.actionMasked == MotionEvent.ACTION_UP) event.x else Float.NaN
-                    touchY = if (event.actionMasked == MotionEvent.ACTION_UP) event.y else Float.NaN
-                    false // Let Button own taps, feedback, and accessibility clicks.
-                }
                 if (key.code == ' '.code) enableCursorDrag(this)
                 if (key.code == BACKSPACE) enableDeleteRepeat(this)
                 setOnClickListener {
@@ -274,7 +275,7 @@ internal class KeyboardView(
                         return@setOnClickListener
                     }
                     val cells = letterBounds
-                    val result = if (!symbols && adapt && cells != null && touchX.isFinite()) {
+                    val result = if (!symbols && adapt && bounds != null && touchX.isFinite()) {
                         adaptTap(cells, letters.size, letterIndex, left - this@KeyboardView.paddingLeft + touchX,
                             top - this@KeyboardView.paddingTop + touchY, bias)
                     } else null
@@ -604,6 +605,8 @@ internal class KeyboardView(
         return false
     }
 
+    // Only intercepted glides and resize gestures reach this parent. Buttons own clicks.
+    @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
         if (resizing) return true
         when (event.actionMasked) {
@@ -655,13 +658,9 @@ internal class KeyboardView(
         val height = resolveSize(rowHeightPx(heightPercent) * rows.size + paddingTop + paddingBottom, heightMeasureSpec)
         val cells = fit(weights, width - paddingLeft - paddingRight, height - paddingTop - paddingBottom)
         bounds = cells
-        letterBounds = cells?.let {
-            IntArray(letters.size * 4).also { compact ->
-                letters.forEachIndexed { index, key ->
-                    val offset = keyCells[key] * 4
-                    it.copyInto(compact, index * 4, offset, offset + 4)
-                }
-            }
+        if (cells != null) letters.forEachIndexed { index, key ->
+            val offset = keyCells[key] * 4
+            cells.copyInto(letterBounds, index * 4, offset, offset + 4)
         }
         for (i in 0 until childCount) {
             val offset = keyCells[i] * 4

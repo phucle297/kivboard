@@ -90,7 +90,7 @@ class TypingSettings : Activity() {
                     setImageResource(R.mipmap.kivboard_icon)
                 }, LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginEnd = dp(12) })
                 addView(TextView(context).apply {
-                    text = "KivBoard"
+                    text = getString(R.string.app_title)
                     textSize = 24f
                     setTypeface(typeface, Typeface.BOLD)
                     setTextColor(ink)
@@ -120,11 +120,11 @@ class TypingSettings : Activity() {
             addView(preferenceSwitch("Auto-capitalization", "auto_capitalize", true))
             addView(preferenceSwitch("Double-space period", "double_space_period", true))
             addView(preferenceSwitch("English glide typing", "glide"))
-            addView(TextView(context).apply { text = "Slide across letters in EN mode. Works offline with the starter dictionary." })
+            addView(TextView(context).apply { text = getString(R.string.glide_help) })
             }
             section("Personal dictionary") {
             val clear = Button(context).apply {
-                text = "Clear learned words"
+                text = getString(R.string.clear_learned)
                 isEnabled = preferences.getBoolean("personalization", false)
                 setOnClickListener {
                     preferences.edit().remove("learned_vi").remove("learned_en").apply()
@@ -139,13 +139,12 @@ class TypingSettings : Activity() {
                     clear.isEnabled = checked
                 }
             })
-            addView(TextView(context).apply { text = "Prefer dictionary words you type. Stays on this device and skips private fields." })
+            addView(TextView(context).apply { text = getString(R.string.learning_help) })
             addView(clear)
             }
             section("Voice input") {
             addView(TextView(context).apply {
-                text = "Voice uses Android on-device recognition only. Tap Mic to start or × to cancel. " +
-                    "KivBoard never saves audio or transcripts. Manage access in Android app permissions."
+                text = getString(R.string.voice_help)
             })
             addView(Button(context).apply {
                 isEnabled = context.hasDictation()
@@ -165,7 +164,7 @@ class TypingSettings : Activity() {
                 }
                 for ((language, telex) in listOf("Vietnamese" to true, "English" to false)) {
                     addView(Button(context).apply {
-                        text = "Download $language speech pack"
+                        text = getString(R.string.download_pack, language)
                         setOnClickListener { downloadSpeechPack(language, telex, status) }
                     })
                 }
@@ -189,14 +188,25 @@ class TypingSettings : Activity() {
             }
             section("Manage KivBoard") {
             addView(Button(context).apply {
-                text = "Android app info"
+                setText(R.string.dictionary_credits)
+                setOnClickListener {
+                    val credits = assets.open("tatoeba.txt").bufferedReader().use { it.readLines() }
+                    android.app.AlertDialog.Builder(context)
+                        .setTitle(R.string.dictionary_credits)
+                        .setItems(credits.toTypedArray(), null)
+                        .setPositiveButton(android.R.string.ok, null)
+                        .show()
+                }
+            })
+            addView(Button(context).apply {
+                text = getString(R.string.app_info)
                 setOnClickListener {
                     startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                         android.net.Uri.parse("package:$packageName")))
                 }
             })
             addView(Button(context).apply {
-                text = "Reset keyboard settings"
+                text = getString(R.string.reset_settings)
                 setOnClickListener {
                     android.app.AlertDialog.Builder(context)
                         .setTitle("Reset KivBoard?")
@@ -386,7 +396,7 @@ class TypingSettings : Activity() {
 
     private fun addSizeControl(panel: LinearLayout) = with(panel) {
         addView(TextView(context).apply {
-            text = "Open KivBoard, tap + → Resize, then drag the top handle. Tap OK to save for the current orientation."
+            text = getString(R.string.resize_help)
         })
         addView(preferenceSwitch("Split keyboard in landscape", SPLIT_LANDSCAPE))
         val keycapSlider = android.widget.SeekBar(context).apply {
@@ -405,7 +415,7 @@ class TypingSettings : Activity() {
             })
         }
         addView(TextView(context).apply {
-            text = "Key size · Slide right for smaller gaps"
+            text = getString(R.string.key_size_help)
             labelFor = keycapSlider.id
             setTextColor(ink)
         })
@@ -449,7 +459,7 @@ class TypingSettings : Activity() {
                 downloader.triggerModelDownload(request)
             }
         } catch (_: RuntimeException) {
-            status.text = "Could not request the $language speech pack"
+            status.text = getString(R.string.speech_failed, language)
         }
     }
 
@@ -462,7 +472,7 @@ class TypingSettings : Activity() {
         }
         fun selected() = preferences.getString(LETTER_LAYOUT_MODE, null)
             ?: if (parseLetterRows(preferences.getString(LETTER_LAYOUT, null)) != null) "Custom" else modes.first()
-        fun refresh() { label.text = "Letter layout · ${selected()}  ›" }
+        fun refresh() { label.text = getString(R.string.layout_label, selected()) }
         refresh()
         label.setOnClickListener {
             AlertDialog.Builder(context).setTitle("Letter layout").setSingleChoiceItems(
@@ -500,7 +510,7 @@ class TypingSettings : Activity() {
 
     private fun addLayoutEditor(panel: LinearLayout): List<EditText> = with(panel) {
         addView(TextView(context).apply {
-            text = "Use every letter a–z once across three rows. Applies when you reopen the keyboard."
+            text = getString(R.string.custom_help)
         })
         val rows = parseLetterRows(preferences.getString(LETTER_LAYOUT, null)) ?: qwertyRows
         rows.mapIndexed { index, row ->
@@ -511,7 +521,8 @@ class TypingSettings : Activity() {
                 setText(row)
             }
             addView(TextView(context).apply {
-                text = "Row ${index + 1} · ${qwertyRows[index].length} letters"
+                val length = qwertyRows[index].length
+                text = resources.getQuantityString(R.plurals.row_length, length, index + 1, length)
                 labelFor = field.id
             })
             addView(field)

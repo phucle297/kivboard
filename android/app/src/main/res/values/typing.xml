@@ -1,0 +1,24 @@
+<resources>
+    <string name="emoji_search">Search</string>
+    <string name="abc">ABC</string>
+    <string name="resize_percent">↕  %1$d%%</string>
+    <string name="keyboard_height_percent">Keyboard height %1$d%%</string>
+    <string name="app_title">KivBoard</string>
+    <string name="glide_help">Slide across letters in English. Works offline.</string>
+    <string name="clear_learned">Clear learned words</string>
+    <string name="learning_help">Prefer dictionary words you type. Stays on this device and skips private fields.</string>
+    <string name="voice_help">Voice uses Android on-device recognition only. Tap Mic to start or × to cancel. KivBoard never saves audio or transcripts. Manage access in Android app permissions.</string>
+    <string name="download_pack">Download %1$s speech pack</string>
+    <string name="app_info">Android app info</string>
+    <string name="reset_settings">Reset keyboard settings</string>
+    <string name="resize_help">Open KivBoard, tap + → Resize, then drag the top handle. Tap OK to save for the current orientation.</string>
+    <string name="key_size_help">Key size · Slide right for smaller gaps</string>
+    <string name="speech_failed">Could not request the %1$s speech pack</string>
+    <string name="layout_label">Letter layout · %1$s  ›</string>
+    <string name="custom_help">Use every letter a–z once across three rows. Applies when you reopen the keyboard.</string>
+    <plurals name="row_length">
+        <item quantity="one">Row %1$d · %2$d letter</item>
+        <item quantity="other">Row %1$d · %2$d letters</item>
+    </plurals>
+    <string name="dictionary_credits">Dictionary sources and credits</string>
+</resources>

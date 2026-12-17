@@ -22,6 +22,8 @@ private val categoryIcons = mapOf(
     "Activity" to "⚽", "Objects" to "💡", "Symbols" to "❤️", "Flags" to "🏁", "Recent" to "🕒",
 )
 
+// Constructed only by the IME with required callbacks, never inflated from XML.
+@android.annotation.SuppressLint("ViewConstructor")
 internal class EmojiBar(
     context: Context,
     private val prefs: SharedPreferences,
@@ -67,7 +69,7 @@ internal class EmojiBar(
     }
 
     private val search = button().apply {
-        text = "Search"
+        text = context.getString(R.string.emoji_search)
         setOnClickListener {
             if (tones != null) tones = null else {
                 searching = !searching
@@ -90,7 +92,7 @@ internal class EmojiBar(
             addView(header, LayoutParams(0, -1, 1f))
             addView(search, dp(80), -1)
             addView(button().apply {
-                text = "ABC"
+                text = context.getString(R.string.abc)
                 contentDescription = "Return to letters"
                 setOnClickListener { close() }
             }, dp(52), -1)
@@ -202,8 +204,8 @@ internal class EmojiBar(
 
     private fun hasGlyph(emoji: Emoji) = supported.getOrPut(emoji.glyph) { paint.hasGlyph(emoji.glyph) }
 
-    @android.annotation.TargetApi(30)
     private fun updateBottomInset(insets: WindowInsets) {
+        if (Build.VERSION.SDK_INT < 30) return
         val bottom = insets.getInsetsIgnoringVisibility(WindowInsets.Type.navigationBars()).bottom
         setPadding(0, 0, 0, if (searching) 0 else bottom)
     }

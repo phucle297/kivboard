@@ -14,6 +14,8 @@ import kotlin.math.roundToInt
 
 internal val RESIZE_ACCENT = 0xFF395BDE.toInt()
 
+// Constructed only by the IME with required callbacks, never inflated from XML.
+@android.annotation.SuppressLint("ViewConstructor")
 internal class ResizeBar(
     context: Context,
     palette: KeyboardTheme,
@@ -22,7 +24,7 @@ internal class ResizeBar(
 ) : LinearLayout(context) {
     private var original = DEFAULT_KEYBOARD_HEIGHT
     private val handle = button(palette, "").apply {
-        contentDescription = "Keyboard height"
+        accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         setTextColor(Color.WHITE)
         (background as GradientDrawable).setColor(RESIZE_ACCENT)
         accessibilityDelegate = object : View.AccessibilityDelegate() {
@@ -39,7 +41,6 @@ internal class ResizeBar(
                     else -> return super.performAccessibilityAction(host, action, args)
                 }
                 setHeightPercent(keyboard.heightPercent + step)
-                host.announceForAccessibility(text)
                 return true
             }
         }
@@ -89,7 +90,8 @@ internal class ResizeBar(
 
     private fun setHeightPercent(percent: Int) {
         keyboard.heightPercent = percent.coerceIn(MIN_KEYBOARD_HEIGHT, MAX_KEYBOARD_HEIGHT)
-        handle.text = "↕  ${keyboard.heightPercent}%"
+        handle.text = context.getString(R.string.resize_percent, keyboard.heightPercent)
+        handle.contentDescription = context.getString(R.string.keyboard_height_percent, keyboard.heightPercent)
     }
 
     private fun button(palette: KeyboardTheme, label: String) = Button(context).apply {

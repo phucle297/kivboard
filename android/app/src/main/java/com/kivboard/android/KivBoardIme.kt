@@ -32,7 +32,7 @@ class KivBoardIme : InputMethodService() {
     private var composing = ""
         set(value) {
             field = value
-            contextWords = ""
+            if (value.isEmpty()) contextWords = ""
             typingBar?.let { updateWords(it) }
         }
     private var searchField = false
@@ -67,7 +67,8 @@ class KivBoardIme : InputMethodService() {
         super.onDestroy()
     }
 
-    private external fun complete(typed: String, telex: Boolean, predict: Boolean): String?
+    private external fun complete(typed: String, telex: Boolean, predict: Boolean, context: String): String?
+    private external fun expandDictionary(corpus: String?, counts: String?)
     private external fun edit(composing: String, key: Int, telex: Boolean): String?
     private external fun correct(typed: String, telex: Boolean, learned: String, replace: Boolean): String?
     private external fun decodeGlide(visits: String): String?
@@ -76,6 +77,9 @@ class KivBoardIme : InputMethodService() {
     override fun onCreate() {
         super.onCreate()
         System.loadLibrary("kivboard_android")
+        kotlin.concurrent.thread(name = "KivBoard-EN", priority = Thread.MIN_PRIORITY) {
+            expandDictionary(null, null)
+        }
         preferences.registerOnSharedPreferenceChangeListener(keycapListener)
         refreshLanguage()
     }
@@ -83,6 +87,16 @@ class KivBoardIme : InputMethodService() {
     private fun refreshLanguage() {
         if (!vietnameseReady) vietnameseCorpus()?.let {
             loadVietnamese(it)
+            val seed = it
+            val app = applicationContext
+            kotlin.concurrent.thread(name = "KivBoard-VI", priority = Thread.MIN_PRIORITY) {
+                try {
+                    val data = app.assets.open("vi.counts").bufferedReader().use { reader -> reader.readText() }
+                    expandDictionary(seed, data)
+                } catch (_: java.io.IOException) {
+                    // Older language packs still have the built-in seed corpus.
+                }
+            }
             vietnameseReady = true
         }
         languages = preferences.enabledLanguages(vietnameseReady)
@@ -280,7 +294,7 @@ class KivBoardIme : InputMethodService() {
         } else null
         val input = word.ifEmpty { contextWords }
         val suggestions = if (canLearn && activeLanguage.hasDictionary && input.isNotEmpty() && bar.visibility == View.VISIBLE) {
-            (listOfNotNull(replacement) + complete(input, telex, word.isEmpty()).orEmpty().split(' '))
+            (listOfNotNull(replacement) + complete(input, telex, word.isEmpty(), contextWords).orEmpty().split(' '))
                 .filter { it.isNotEmpty() && it != word }.distinct().take(if (word.isEmpty()) 3 else 2)
         } else emptyList()
         bar.showWords(word, suggestions)
@@ -292,7 +306,11 @@ class KivBoardIme : InputMethodService() {
         val predict = active && collapsed && activeLanguage.hasDictionary &&
             typingBar?.visibility == View.VISIBLE && preferences.getBoolean("next_word", true)
         val before = if (capitalize || predict) currentInputConnection?.getTextBeforeCursor(64, 0) else null
-        val nextContext = if (predict) predictionContext(before) else ""
+        val nextContext = when {
+            predict -> predictionContext(before)
+            canLearn && composing.isNotEmpty() && collapsed -> contextWords
+            else -> ""
+        }
         if (nextContext != contextWords) {
             contextWords = nextContext
             typingBar?.let { updateWords(it) }

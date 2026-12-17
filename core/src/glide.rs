@@ -9,7 +9,10 @@ pub fn decode_glide<'a>(model: &'a LanguageModel, visits: &str) -> Option<&'a st
     }
     let mut best = None;
     let mut tied = false;
-    for word in model.words() {
+    for word in model.starting_with(char::from(path[0])) {
+        if word.as_bytes().last() != path.last() {
+            continue;
+        }
         let mut keys = word.as_bytes().to_vec();
         keys.dedup();
         if keys.len() < 3

@@ -1,0 +1,23 @@
+<resources>
+    <string name="emoji_search">Tìm kiếm</string>
+    <string name="abc">ABC</string>
+    <string name="resize_percent">↕  %1$d%%</string>
+    <string name="keyboard_height_percent">Chiều cao bàn phím %1$d%%</string>
+    <string name="app_title">KivBoard</string>
+    <string name="glide_help">Vuốt qua các chữ cái khi gõ tiếng Anh. Có thể dùng ngoại tuyến.</string>
+    <string name="clear_learned">Xóa từ đã học</string>
+    <string name="learning_help">Ưu tiên các từ trong từ điển bạn đã gõ. Chỉ lưu trên thiết bị và bỏ qua các ô riêng tư.</string>
+    <string name="voice_help">Nhận dạng giọng nói trên thiết bị Android. Nhấn mic để bắt đầu hoặc × để hủy. KivBoard không lưu âm thanh hay bản chép lời. Quản lý quyền trong cài đặt Android.</string>
+    <string name="download_pack">Tải gói giọng nói %1$s</string>
+    <string name="app_info">Thông tin ứng dụng Android</string>
+    <string name="reset_settings">Đặt lại cài đặt bàn phím</string>
+    <string name="resize_help">Mở KivBoard, nhấn + → Resize, rồi kéo thanh phía trên. Nhấn OK để lưu cho hướng màn hình hiện tại.</string>
+    <string name="key_size_help">Cỡ phím · Kéo sang phải để giảm khoảng cách</string>
+    <string name="speech_failed">Không thể yêu cầu gói giọng nói %1$s</string>
+    <string name="layout_label">Bố cục chữ · %1$s  ›</string>
+    <string name="custom_help">Dùng mỗi chữ cái a–z một lần trên ba hàng. Áp dụng khi mở lại bàn phím.</string>
+    <plurals name="row_length">
+        <item quantity="other">Hàng %1$d · %2$d chữ cái</item>
+    </plurals>
+    <string name="dictionary_credits">Nguồn từ điển và tác giả</string>
+</resources>

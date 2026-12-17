@@ -14,6 +14,46 @@ use std::sync::{LazyLock, OnceLock};
 static ENGLISH: LazyLock<LanguageModel> =
     LazyLock::new(|| LanguageModel::from_corpus(include_str!("../../../core/data/en.txt")));
 static VIETNAMESE: OnceLock<LanguageModel> = OnceLock::new();
+static LARGE_EN: OnceLock<LanguageModel> = OnceLock::new();
+static LARGE_VI: OnceLock<LanguageModel> = OnceLock::new();
+
+fn dictionary(telex: jboolean) -> Option<&'static LanguageModel> {
+    if telex == JNI_TRUE {
+        LARGE_VI.get().or_else(|| VIETNAMESE.get())
+    } else {
+        Some(LARGE_EN.get().unwrap_or_else(|| &*ENGLISH))
+    }
+}
+
+// SAFETY: Called from the IME's background dictionary loader.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_kivboard_android_KivBoardIme_expandDictionary(
+    mut env: JNIEnv<'_>,
+    _ime: JObject<'_>,
+    corpus: JString<'_>,
+    counts: JString<'_>,
+) {
+    if corpus.is_null() {
+        LARGE_EN.get_or_init(|| {
+            LanguageModel::with_counts(
+                include_str!("../../../core/data/en.txt"),
+                include_str!("../../../core/data/en.counts"),
+            )
+        });
+    } else if !counts.is_null() {
+        LARGE_VI.get_or_init(|| {
+            let seed = env
+                .get_string(&corpus)
+                .map(String::from)
+                .unwrap_or_default();
+            let data = env
+                .get_string(&counts)
+                .map(String::from)
+                .unwrap_or_default();
+            LanguageModel::with_counts(&seed, &data)
+        });
+    }
+}
 
 // SAFETY: This symbol matches the native method on KivBoardIme.
 #[unsafe(no_mangle)]
@@ -107,14 +147,16 @@ pub extern "system" fn Java_com_kivboard_android_KivBoardIme_complete(
     typed: JString<'_>,
     telex: jboolean,
     predict: jboolean,
+    context: JString<'_>,
 ) -> jstring {
     (|| {
         let typed = String::from(env.get_string(&typed).ok()?);
-        let model = if telex == JNI_TRUE { VIETNAMESE.get()? } else { &*ENGLISH };
+        let model = dictionary(telex)?;
         let words = if predict == JNI_TRUE {
             model.predict(&typed).join(" ")
         } else {
-            model.completions(&typed).join(" ")
+            let context = String::from(env.get_string(&context).ok()?);
+            model.complete_after(&typed, &context).join(" ")
         };
         Some(env.new_string(words).ok()?.into_raw())
     })()
@@ -133,11 +175,7 @@ pub extern "system" fn Java_com_kivboard_android_KivBoardIme_correct(
 ) -> jstring {
     (|| {
         let typed = env.get_string(&typed).ok().map(String::from)?;
-        let model = if telex == JNI_TRUE {
-            VIETNAMESE.get()?
-        } else {
-            &*ENGLISH
-        };
+        let model = dictionary(telex)?;
         let word = if model.frequency(&typed) > 0 {
             &typed
         } else if replace == JNI_TRUE {
@@ -165,7 +203,7 @@ pub extern "system" fn Java_com_kivboard_android_KivBoardIme_decodeGlide(
 ) -> jstring {
     (|| {
         let visits = env.get_string(&visits).ok().map(String::from)?;
-        let word = decode_glide(&ENGLISH, &visits)?;
+        let word = decode_glide(dictionary(0)?, &visits)?;
         Some(env.new_string(word).ok()?.into_raw())
     })()
     .unwrap_or(std::ptr::null_mut())

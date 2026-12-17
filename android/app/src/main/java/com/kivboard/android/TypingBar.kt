@@ -11,6 +11,8 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import kotlin.math.roundToInt
 
+// Constructed only by the IME with required callbacks, never inflated from XML.
+@android.annotation.SuppressLint("ViewConstructor")
 internal class TypingBar(
     context: Context,
     private val palette: KeyboardTheme,
