@@ -18,12 +18,22 @@ internal class TypingBar(
     private val palette: KeyboardTheme,
     accept: (String) -> Unit,
     showEmoji: () -> Unit,
+    showClipboard: () -> Unit,
+    voice: () -> Unit,
     resize: () -> Unit,
     openSettings: () -> Unit,
     hasHideKey: Boolean,
     toggleHideKey: () -> Unit,
 ) : LinearLayout(context) {
-    private val toggle = button("+", 24f, true)
+    private val toggle = context.toolIcon(palette, R.drawable.tool_back, R.string.tools_hide) {
+        expand(tools.visibility != VISIBLE && options.visibility != VISIBLE)
+    }.apply {
+        setColorFilter(0xFF102C23.toInt())
+        background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(0xFF8DE6C1.toInt())
+        }
+    }
     private val words = LinearLayout(context)
     private val tools = LinearLayout(context)
     private val options = button("Dismiss key · ${if (hasHideKey) "On" else "Off"}", 14f, true).apply {
@@ -38,13 +48,20 @@ internal class TypingBar(
     private val typed = button("", 16f).apply { setOnClickListener { accept(text.toString()) } }
     private val correction = button("", 16f, true).apply { setOnClickListener { accept(text.toString()) } }
     private val alternative = button("", 16f).apply { setOnClickListener { accept(text.toString()) } }
-    private val emoji = button("Emoji", 13f, true).apply { setOnClickListener { showEmoji() } }
+    private val emoji = context.toolIcon(palette, R.drawable.key_emoji, R.string.tool_emoji, showEmoji)
+    private val clipboard = context.toolIcon(palette, R.drawable.tool_clipboard, R.string.clip_title, showClipboard)
+    private val mic = context.toolIcon(palette, R.drawable.key_mic, R.string.tool_voice, voice)
+    private var collapsed = false
 
     init {
         setBackgroundColor(palette.surface)
         gravity = Gravity.CENTER_VERTICAL
         setPadding(dp(8), dp(6), dp(8), 0)
-        addView(toggle, LayoutParams(dp(48), dp(48)))
+        addView(android.widget.FrameLayout(context).apply {
+            addView(toggle, android.widget.FrameLayout.LayoutParams(dp(32), dp(32), Gravity.CENTER))
+            setOnClickListener { toggle.performClick() }
+            importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+        }, LayoutParams(dp(44), dp(48)))
         addView(language, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
         addView(words, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
         addView(tools, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
@@ -55,23 +72,31 @@ internal class TypingBar(
         words.addSlot(correction)
         words.addSlot(alternative)
         tools.addSlot(emoji)
-        tools.addSlot(button("Resize", 13f, true).apply { setOnClickListener { resize() } })
-        tools.addSlot(button("Settings", 13f, true).apply { setOnClickListener { openSettings() } })
-        tools.addView(button("⋯", 20f, true).apply {
-            contentDescription = "More keyboard options"
-            setOnClickListener {
-                tools.visibility = GONE
-                options.visibility = VISIBLE
-            }
-        }, LayoutParams(dp(48), dp(48)).apply { marginStart = dp(4) })
-        toggle.setOnClickListener { expand(tools.visibility != VISIBLE && options.visibility != VISIBLE) }
+        tools.addSlot(clipboard)
+        tools.addSlot(context.toolIcon(palette, R.drawable.tool_resize, R.string.tool_resize, resize))
+        tools.addSlot(context.toolIcon(palette, R.drawable.tool_settings, R.string.tool_settings, openSettings))
+        tools.addSlot(context.toolIcon(palette, R.drawable.tool_more, R.string.tool_more) {
+            tools.visibility = GONE
+            options.visibility = VISIBLE
+        })
+        tools.addSlot(mic)
         correction.visibility = GONE
-        expand(false)
+        expand(true)
     }
 
-    fun showLanguage(inputLanguage: KeyboardLanguage, allowEmoji: Boolean) {
+    fun showLanguage(inputLanguage: KeyboardLanguage, allowEmoji: Boolean, allowVoice: Boolean) {
         language.text = if (allowEmoji) "${inputLanguage.title} · Start typing" else inputLanguage.title
         emoji.visibility = if (allowEmoji) VISIBLE else GONE
+        mic.visibility = if (allowVoice && inputLanguage.hasDictionary) VISIBLE else GONE
+    }
+
+    fun allowClipboard(allowed: Boolean) {
+        clipboard.visibility = if (allowed) VISIBLE else GONE
+    }
+
+    fun showListening(active: Boolean) {
+        mic.alpha = if (active) 0.5f else 1f
+        mic.setImageResource(if (active) android.R.drawable.ic_menu_close_clear_cancel else R.drawable.key_mic)
     }
 
     fun showWords(word: String, suggestions: List<String>) {
@@ -82,12 +107,18 @@ internal class TypingBar(
         typed.text = if (predicting) suggestions.firstOrNull().orEmpty() else word
         correction.text = replacement.orEmpty()
         correction.visibility = if (replacement == null) GONE else VISIBLE
-        if (!predicting || options.visibility != VISIBLE) expand(predicting && tools.visibility == VISIBLE)
+        if (options.visibility == VISIBLE && predicting) return
+        if (typed.text.isNotEmpty()) render(false) else render(!collapsed)
     }
 
     fun expand(open: Boolean) {
-        toggle.text = if (open) "‹" else "+"
-        toggle.contentDescription = if (open) "Hide keyboard tools" else "Show keyboard tools"
+        collapsed = !open
+        render(open)
+    }
+
+    private fun render(open: Boolean) {
+        toggle.rotation = if (open) 0f else 180f
+        toggle.contentDescription = context.getString(if (open) R.string.tools_hide else R.string.tools_show)
         options.visibility = GONE
         tools.visibility = if (open) VISIBLE else GONE
         val hasWord = typed.text.isNotEmpty()
@@ -95,7 +126,7 @@ internal class TypingBar(
         language.visibility = if (!open && !hasWord) VISIBLE else GONE
     }
 
-    private fun LinearLayout.addSlot(button: Button) {
+    private fun LinearLayout.addSlot(button: android.view.View) {
         addView(button, LayoutParams(0, dp(48), 1f).apply { marginStart = dp(4) })
     }
 

@@ -86,13 +86,21 @@ class KivBoardIme : InputMethodService() {
     private var keyboard: KeyboardView? = null
     private var resizeBar: ResizeBar? = null
     private var emojis: EmojiBar? = null
-    private val voice = Dictation(this, { keyboard?.showListening(it) }, ::notifyUser)
+    private var clipboard: ClipboardPanel? = null
+    private lateinit var clips: ClipboardHistory
+    private var allowClipboard = false
+    private var recordClipboard = false
+    private val voice = Dictation(this, {
+        keyboard?.showListening(it)
+        typingBar?.showListening(it)
+    }, ::notifyUser)
 
     private fun notifyUser(message: String) {
         android.widget.Toast.makeText(this, message, android.widget.Toast.LENGTH_SHORT).show()
     }
 
     override fun onDestroy() {
+        clips.stop()
         destroyed = true
         revision++
         worker.quit()
@@ -114,6 +122,7 @@ class KivBoardIme : InputMethodService() {
     override fun onCreate() {
         super.onCreate()
         System.loadLibrary("kivboard_android")
+        clips = ClipboardHistory(this, { isInputViewShown && !recordClipboard }) { clipboard?.refresh() }
         worker = android.os.HandlerThread("KivBoard-suggestions").apply { start() }
         suggestions = android.os.Handler(worker.looper)
         preferences.registerOnSharedPreferenceChangeListener(keycapListener)
@@ -169,6 +178,7 @@ class KivBoardIme : InputMethodService() {
         // Closing panels may refresh suggestions. Retire the old editor's
         // permissions before any callbacks can see the new connection.
         canLearn = false
+        closeClipboard()
         endResize()
         emojis?.close()
         voice.cancel()
@@ -187,12 +197,15 @@ class KivBoardIme : InputMethodService() {
         if (directTelex && pending != null && currentInputConnection?.matchesSuffix(pending) == true)
             composing = pending
         keyboard?.resetTouch(canLearn, canCompose)
-        typingBar?.expand(false)
-        typingBar?.showLanguage(activeLanguage, canCompose)
+        allowClipboard = canPaste(type)
+        recordClipboard = canRecordClipboard(type, attribute?.imeOptions ?: 0)
+        typingBar?.expand(true)
+        configureTools()
     }
 
     override fun onFinishInput() {
         previousConfirmed = null
+        closeClipboard()
         saveHistory()
         searchField = false
         composing = ""
@@ -208,6 +221,7 @@ class KivBoardIme : InputMethodService() {
         previousConfirmed = null
         saveHistory()
         lastSpaceAt = 0L
+        closeClipboard()
         endResize()
         keyboard?.cancelKeyHolds()
         emojis?.close()
@@ -260,7 +274,7 @@ class KivBoardIme : InputMethodService() {
             typingBar?.let { updateWords(it) }
         }
         keyboard?.showLanguage(nextLanguage)
-        typingBar?.showLanguage(activeLanguage, canCompose)
+        configureTools()
         if (resizeBar?.visibility != View.VISIBLE && emojis?.visibility != View.VISIBLE) {
             typingBar?.visibility = typingBarVisibility()
         }
@@ -275,8 +289,14 @@ class KivBoardIme : InputMethodService() {
 
     private fun savedLetterRows() = preferences.letterRows(activeLanguage)
 
+    private fun configureTools() {
+        typingBar?.showLanguage(activeLanguage, canCompose, canLearn)
+        typingBar?.allowClipboard(allowClipboard && clips.unlocked)
+    }
+
     private fun typingBarVisibility() =
-        if (numberPad == null && preferences.getBoolean("show_typing_bar", true)) View.VISIBLE else View.GONE
+        if (numberPad == null && clipboard?.visibility != View.VISIBLE &&
+            preferences.getBoolean("show_typing_bar", true)) View.VISIBLE else View.GONE
 
     private fun isLandscape() = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
 
@@ -292,18 +312,20 @@ class KivBoardIme : InputMethodService() {
     }
 
     private fun createKeyboard(rows: List<String>): View {
+        closeClipboard()
         endResize()
         emojis?.close()
         voice.cancel()
         val palette = currentTheme()
         val hasHideKey = preferences.getBoolean("hide_keyboard_key", false)
-        val top = TypingBar(this, palette, ::acceptWord, { type(EMOJI) }, ::beginResize, ::openSettings, hasHideKey) {
+        val top = TypingBar(this, palette, ::acceptWord, { type(EMOJI) }, ::openClipboard,
+            { type(VOICE) }, ::beginResize, ::openSettings, hasHideKey) {
             preferences.edit().putBoolean("hide_keyboard_key", !hasHideKey).apply()
             showKeyboard()
         }
         typingBar = top
         top.visibility = typingBarVisibility()
-        top.showLanguage(activeLanguage, canCompose)
+        configureTools()
         updateWords(top)
         val bar = EmojiBar(this, preferences, palette, { open, search ->
             top.visibility = if (open) View.GONE else typingBarVisibility()
@@ -328,6 +350,10 @@ class KivBoardIme : InputMethodService() {
             preferences.edit().putInt("${heightPreference()}_v2", percent).apply()
             keys.heightPercent = percent
         }
+        val panel = ClipboardPanel(this, palette, clips, ::closeClipboard) { text ->
+            if (allowClipboard && clips.unlocked && isInputViewShown && insertText(text)) closeClipboard()
+        }
+        clipboard = panel
         resizeBar = resize
         return android.widget.LinearLayout(this).apply {
             orientation = android.widget.LinearLayout.VERTICAL
@@ -336,7 +362,26 @@ class KivBoardIme : InputMethodService() {
             addView(resize, -1, barHeight)
             addView(bar, -1, -2)
             addView(keys, -1, -2)
+            addView(panel, -1, -2)
         }
+    }
+
+    private fun openClipboard() {
+        if (!allowClipboard || !clips.unlocked || !isInputViewShown) return
+        val keys = keyboard ?: return
+        val top = typingBar ?: return
+        voice.cancel()
+        keys.cancelKeyHolds()
+        clipboard?.show(keys.height + top.height)
+        keys.visibility = View.GONE
+        top.visibility = View.GONE
+    }
+
+    private fun closeClipboard() {
+        if (clipboard?.visibility != View.VISIBLE) return
+        clipboard?.hide()
+        keyboard?.visibility = View.VISIBLE
+        typingBar?.visibility = typingBarVisibility()
     }
 
     private fun beginResize() {
@@ -431,7 +476,7 @@ class KivBoardIme : InputMethodService() {
     private fun openSettings() {
         voice.cancel()
         emojis?.close()
-        typingBar?.expand(false)
+        typingBar?.expand(true)
         currentInputConnection?.let { commitComposition(it) }
         startActivity(Intent(this, TypingSettings::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }

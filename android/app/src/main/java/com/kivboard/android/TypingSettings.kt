@@ -102,7 +102,7 @@ class TypingSettings : Activity() {
             })
             section("Keyboard") {
                 addLayoutPicker(this)
-                addView(preferenceSwitch("Show suggestion bar", "show_typing_bar", true))
+                addView(preferenceSwitch("Show toolbar and suggestions", "show_typing_bar", true))
                 addView(preferenceSwitch(getString(R.string.number_row), NUMBER_ROW))
                 dismissKeySwitch = preferenceSwitch("Show dismiss key", "hide_keyboard_key")
                 addView(dismissKeySwitch)
@@ -219,9 +219,10 @@ class TypingSettings : Activity() {
                 setOnClickListener {
                     android.app.AlertDialog.Builder(context)
                         .setTitle("Reset KivBoard?")
-                        .setMessage("Restore English, QWERTY, Light and standard size. Erase learned words, recent emoji and custom settings. Downloaded languages and microphone permission stay unchanged.")
+                        .setMessage("Restore English, QWERTY, Light and standard size. Erase learned words, recent emoji, clipboard history and custom settings. Downloaded languages and microphone permission stay unchanged.")
                         .setNegativeButton(android.R.string.cancel, null)
                         .setPositiveButton("Reset") { _, _ ->
+                            getSharedPreferences(CLIP_PREFS, MODE_PRIVATE).edit().clear().putBoolean("enabled", false).apply()
                             preferences.edit().clear().apply()
                             recreate()
                         }.show()

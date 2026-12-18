@@ -1,0 +1,17 @@
+<resources>
+    <string name="clip_paste">Paste current clipboard</string>
+    <string name="clip_no_text">No text to paste</string>
+    <string name="clip_title">Clipboard</string>
+    <string name="clip_off">Turn on history to save up to 20 text clips on this device for one hour, even while the keyboard is hidden. Turning it off clears the history.</string>
+    <string name="clip_hint">Tap a clip to paste. Up to 20 clips are kept for one hour.</string>
+    <string name="clip_clear">Clear all</string>
+    <string name="clip_empty">No clips yet. Copy text to add it here.</string>
+    <string name="clip_delete">Delete clip</string>
+    <string name="tool_emoji">Emoji</string>
+    <string name="tool_voice">Voice input</string>
+    <string name="tool_resize">Resize keyboard</string>
+    <string name="tool_settings">Settings</string>
+    <string name="tool_more">More keyboard options</string>
+    <string name="tools_hide">Hide tools</string>
+    <string name="tools_show">Show tools</string>
+</resources>

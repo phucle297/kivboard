@@ -39,4 +39,8 @@ Chạm biểu tượng quả địa cầu để đổi VI/EN; giữ để mở c
 
 Dark, Light và System áp dụng cho cả bàn phím và màn hình cài đặt. Chiều cao mặc định mới hiển thị 100%, tương đương 90% chiều cao hàng phím trước đây. Cỡ phím mặc định là 4/5. Chọn 5/5 để các phím sát nhau hơn. Trong ô địa chỉ email, bàn phím giữ chữ thường sau dấu chấm. Bạn vẫn có thể nhấn Shift để viết hoa.
 
-Đặt lại cài đặt sẽ xóa bố cục tùy chỉnh, từ đã học và emoji gần đây sau khi xác nhận. Quyền micro do Android quản lý riêng.
+Chạm biểu tượng **Bảng nhớ tạm** trên thanh công cụ rồi bật lịch sử để chọn nhanh văn bản đã sao chép. Nếu đang thấy gợi ý từ, chạm mũi tên bên trái để mở công cụ. Chạm một mục để dán, chạm thùng rác để xóa mục đó hoặc chọn **Xóa hết**. Tắt lịch sử cũng xóa các mục đã lưu trong KivBoard.
+
+Lịch sử mặc định tắt. Khi bật, KivBoard lưu trên thiết bị tối đa 20 đoạn văn bản, mỗi đoạn tối đa 4.096 ký tự, kể cả khi bàn phím đang ẩn và dịch vụ vẫn chạy. Mục quá một giờ sẽ bị loại khi dịch vụ chạy. KivBoard bỏ qua nội dung được ứng dụng đánh dấu nhạy cảm khi lưu lịch sử. Trong ô mật khẩu, bạn vẫn có thể chọn mục đã lưu hoặc nhấn **Dán nội dung vừa sao chép** ngay cả khi lịch sử đang tắt. Các ứng dụng có thể không đánh dấu dữ liệu nhạy cảm.
+
+Đặt lại cài đặt sẽ xóa bố cục tùy chỉnh, từ đã học, lịch sử sao chép và emoji gần đây sau khi xác nhận. Quyền micro do Android quản lý riêng.

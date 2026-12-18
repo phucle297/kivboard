@@ -39,4 +39,8 @@ Tap the globe to switch VI/EN or hold it to open settings. Tap **123** for numbe
 
 Dark, Light and System apply to both the keyboard and settings. The new 100% default uses 90% of the previous row height. Key size defaults to 4/5. Choose 5/5 for narrower gaps. Email address fields stay lowercase after a period. Tap Shift to capitalize manually.
 
-Confirming a reset removes custom layout, learned words and recent emoji. Android manages microphone permission separately.
+Tap **Clipboard** on the toolbar and turn on history to reuse copied text. When suggestions are visible, tap the arrow on the left to show the tools. Tap a clip to paste it, tap its trash icon to delete it or choose **Clear all**. Turning off history also clears the clips saved by KivBoard.
+
+History is off by default. When enabled, KivBoard stores up to 20 text clips of up to 4,096 characters each on this device, including while the keyboard is hidden and the service is running. The service removes clips older than one hour when running. KivBoard skips clips marked sensitive by the source app when recording history. In password fields you can still select a saved clip or tap **Paste current clipboard** even with history off. Some apps may leave sensitive text unmarked.
+
+Confirming a reset removes custom layout, learned words, clipboard history and recent emoji. Android manages microphone permission separately.

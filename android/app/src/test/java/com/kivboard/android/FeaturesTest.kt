@@ -7,6 +7,29 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class FeaturesTest {
+    @Test fun clipboardKeepsOnlyRecentDistinctTextNewestFirst() {
+        val now = CLIP_LIFETIME * 2
+        val entries = listOf(Clip("   ", now), Clip("old", now - CLIP_LIFETIME),
+            Clip("x".repeat(4097), now), Clip("future", now + 1),
+            Clip("a", now), Clip("b", now - 1), Clip("a", now - 2))
+        assertEquals(listOf(Clip("a", now), Clip("b", now - 1)), recentClips(entries, now))
+        val many = (1..25).map { Clip(it.toString(), now - it) }
+        assertEquals(many.take(20), recentClips(many, now))
+    }
+
+    @Test fun passwordsAllowPasteWithoutRecordingClipboard() {
+        val text = InputType.TYPE_CLASS_TEXT
+        assertTrue(canRecordClipboard(text, 0))
+        assertTrue(canRecordClipboard(text or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS, 0))
+        assertFalse(canRecordClipboard(text, EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING))
+        assertFalse(canRecordClipboard(InputType.TYPE_CLASS_NUMBER, 0))
+        for (variation in listOf(InputType.TYPE_TEXT_VARIATION_PASSWORD,
+            InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD, InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD)) {
+            assertTrue(canPaste(text or variation))
+            assertFalse(canRecordClipboard(text or variation, 0))
+        }
+    }
+
     @Test fun numberPadFollowsNumericClassAndFlagsOnly() {
         val number = InputType.TYPE_CLASS_NUMBER
         val signed = InputType.TYPE_NUMBER_FLAG_SIGNED

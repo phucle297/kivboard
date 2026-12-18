@@ -15,6 +15,18 @@ internal fun numberPadFor(type: Int): NumberPad? {
     )
 }
 
+internal fun canPaste(type: Int) = type and InputType.TYPE_MASK_CLASS == InputType.TYPE_CLASS_TEXT
+
+internal fun canRecordClipboard(type: Int, options: Int): Boolean {
+    if (type and InputType.TYPE_MASK_CLASS != InputType.TYPE_CLASS_TEXT ||
+        options and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0) return false
+    return when (type and InputType.TYPE_MASK_VARIATION) {
+        InputType.TYPE_TEXT_VARIATION_PASSWORD, InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,
+        InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD -> false
+        else -> true
+    }
+}
+
 private val emailHint = Regex("""\be[ -]?mail\b""", RegexOption.IGNORE_CASE)
 
 internal fun isEmailField(type: Int, hint: CharSequence?): Boolean {

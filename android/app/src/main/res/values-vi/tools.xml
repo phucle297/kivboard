@@ -1,0 +1,17 @@
+<resources>
+    <string name="clip_paste">Dán nội dung vừa sao chép</string>
+    <string name="clip_no_text">Không có văn bản để dán</string>
+    <string name="clip_title">Bảng nhớ tạm</string>
+    <string name="clip_off">Bật lịch sử để lưu tối đa 20 đoạn văn bản trên thiết bị trong một giờ, kể cả khi bàn phím đang ẩn. Tắt để xóa lịch sử.</string>
+    <string name="clip_hint">Chạm vào nội dung để dán. Lưu tối đa 20 mục trong một giờ.</string>
+    <string name="clip_clear">Xóa hết</string>
+    <string name="clip_empty">Chưa có mục nào. Sao chép văn bản để thêm vào đây.</string>
+    <string name="clip_delete">Xóa mục</string>
+    <string name="tool_emoji">Biểu tượng cảm xúc</string>
+    <string name="tool_voice">Nhập bằng giọng nói</string>
+    <string name="tool_resize">Đổi kích thước bàn phím</string>
+    <string name="tool_settings">Cài đặt</string>
+    <string name="tool_more">Tùy chọn khác</string>
+    <string name="tools_hide">Ẩn công cụ</string>
+    <string name="tools_show">Hiện công cụ</string>
+</resources>
