@@ -15,6 +15,7 @@ internal enum class Highlight(val label: Int, val strong: Int, val bright: Int, 
     PINK(R.string.highlight_pink, 0xFFAE2769.toInt(), 0xFFFFABD4.toInt(), 0xFFFFD1E7.toInt(), 0xFF743554.toInt()),
     ORANGE(R.string.highlight_orange, 0xFFAF480D.toInt(), 0xFFFFB883.toInt(), 0xFFFFD9BD.toInt(), 0xFF744323.toInt()),
     YELLOW(R.string.highlight_yellow, 0xFFFFCE25.toInt(), 0xFFFFDC59.toInt(), 0xFFFFE78A.toInt(), 0xFF635219.toInt()),
+    GREEN(R.string.highlight_green, 0xFF15803D.toInt(), 0xFF86EFAC.toInt(), 0xFFBBF7D0.toInt(), 0xFF22543D.toInt()),
     GRAY(R.string.highlight_gray, 0xFF515D70.toInt(), 0xFFC0CBDB.toInt(), 0xFFCBD2DE.toInt(), 0xFF485363.toInt()),
 }
 

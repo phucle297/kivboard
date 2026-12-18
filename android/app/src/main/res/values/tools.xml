@@ -1,4 +1,5 @@
 <resources>
+    <string name="highlight_green">Green</string>
     <string name="highlight_yellow">Yellow</string>
     <string name="custom_colors">Custom colors</string>
     <string name="add_color">Add color</string>
