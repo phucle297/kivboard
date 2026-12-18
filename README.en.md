@@ -47,4 +47,6 @@ Tap **Clipboard** on the toolbar and turn on history to reuse copied text. When 
 
 History is off by default. When enabled, KivBoard stores up to 20 text clips of up to 4,096 characters each on this device, including while the keyboard is hidden and the service is running. Tap the pin to keep a clip at the top. The service removes unpinned clips older than one hour when running. Clearing all clips or disabling history also removes pins. KivBoard skips clips marked sensitive by the source app when recording history. In password fields you can still select a saved clip or tap **Paste current clipboard** even with history off. Some apps may leave sensitive text unmarked.
 
-Confirming a reset removes custom layout, learned words, clipboard history and recent emoji. Android manages microphone permission separately.
+Letter keys adapt near shared edges by up to 12% in each direction. Key centers stay fixed. Immediate backspace discards the latest tap sample. Portrait, landscape, split, left-handed and right-handed layouts have separate profiles. Only sample weights and rounded average offsets per region are saved locally for this feature. Individual touch coordinates and key sequences are never saved in these profiles. Password fields and editors that disable personalized learning use the original targets.
+
+Confirming a reset removes custom layout, touch profiles, learned words, clipboard history and recent emoji. Android manages microphone permission separately.

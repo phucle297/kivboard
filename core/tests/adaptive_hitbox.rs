@@ -1,5 +1,5 @@
 use kivboard_core::{
-    adaptive_hitbox::{adaptive_key, learn_bias},
+    adaptive_hitbox::{Profile, adaptive_key, learn_bias},
     layout::Layout,
     touch::Point,
 };
@@ -30,4 +30,57 @@ fn learning_shifts_only_the_shared_edge_and_ignores_ambiguous_taps() {
         adaptive_key(layout.keys(), 0, Point { x: 1.0, y: 20.0 }, bias),
         0
     );
+}
+
+#[test]
+fn waits_for_evidence_and_preserves_the_center_and_gaps() {
+    let layout = Layout::fit(&[&[100, 100, 5, 100]], 305, 100).unwrap();
+    let mut keys = layout.keys().to_vec();
+    keys.remove(2);
+    let mut model = Profile::default();
+    let edge = Point { x: 101., y: 50. };
+    for _ in 0..4 {
+        model.observe(&keys, 0, Point { x: 75., y: 50. });
+    }
+    assert_eq!(model.select(&keys, 1, edge), 1);
+    for _ in 0..16 {
+        model.observe(&keys, 1, edge);
+    }
+    assert_eq!(model.select(&keys, 1, edge), 1);
+    for _ in 0..16 {
+        model.observe(&keys, 0, Point { x: 75., y: 50. });
+    }
+    assert_eq!(model.select(&keys, 1, edge), 0);
+    assert_eq!(model.select(&keys, 1, Point { x: 113., y: 50. }), 1);
+    assert_eq!(model.select(&keys, 2, Point { x: 206., y: 50. }), 2);
+}
+
+#[test]
+fn thumbs_can_shift_opposite_edges_without_moving_the_middle() {
+    let layout = Layout::fit(&[&[1; 4]], 400, 100).unwrap();
+    let keys = layout.keys();
+    let mut model = Profile::default();
+    for _ in 0..20 {
+        model.observe(keys, 0, Point { x: 70., y: 50. });
+        model.observe(keys, 3, Point { x: 330., y: 50. });
+    }
+    assert_eq!(model.select(keys, 1, Point { x: 108., y: 50. }), 0);
+    assert_eq!(model.select(keys, 2, Point { x: 292., y: 50. }), 3);
+    assert_eq!(model.select(keys, 2, Point { x: 201., y: 50. }), 2);
+}
+
+#[test]
+fn vertical_adaptation_respects_stagger_and_outer_edges() {
+    let layout = Layout::fit(&[&[2, 2, 2], &[1, 2, 2, 1]], 300, 200).unwrap();
+    let mut keys = layout.keys().to_vec();
+    keys.remove(6);
+    keys.remove(3);
+    let mut model = Profile::default();
+    for _ in 0..20 {
+        model.observe(&keys, 1, Point { x: 150., y: 70. });
+    }
+    assert_eq!(model.select(&keys, 3, Point { x: 140., y: 105. }), 1);
+    assert_eq!(model.select(&keys, 3, Point { x: 100., y: 105. }), 3);
+    assert_eq!(model.select(&keys, 3, Point { x: 140., y: 115. }), 3);
+    assert_eq!(model.select(&keys, 1, Point { x: 150., y: 1. }), 1);
 }

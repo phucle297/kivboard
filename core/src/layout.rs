@@ -2,7 +2,7 @@
 
 /// A key at a zero-based row and column, with bounds in pixels.
 /// Left and top edges are inclusive; right and bottom edges are exclusive.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct KeyBounds {
     pub row: usize,
     pub column: usize,

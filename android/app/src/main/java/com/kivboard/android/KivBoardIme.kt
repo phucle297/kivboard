@@ -71,6 +71,7 @@ class KivBoardIme : InputMethodService() {
     private var canLearn = false
     private val preferences by lazy { getSharedPreferences("typing", MODE_PRIVATE) }
     private val keycapListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == null) keyboard?.profile = TouchProfile(null)
         if (key == null || key == "history_reset" || key == "personalization") {
             profiles.clear()
             previousConfirmed = null
@@ -109,6 +110,7 @@ class KivBoardIme : InputMethodService() {
     }
 
     override fun onDestroy() {
+        saveTouchProfile()
         clips.stop()
         destroyed = true
         revision++
@@ -184,6 +186,7 @@ class KivBoardIme : InputMethodService() {
     private var numberPad: NumberPad? = null
 
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
+        saveTouchProfile()
         previousConfirmed = null
         undo = null
         // Closing panels may refresh suggestions. Retire the old editor's
@@ -215,6 +218,7 @@ class KivBoardIme : InputMethodService() {
     }
 
     override fun onFinishInput() {
+        saveTouchProfile()
         previousConfirmed = null
         undo = null
         closeClipboard()
@@ -230,6 +234,7 @@ class KivBoardIme : InputMethodService() {
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
+        saveTouchProfile()
         previousConfirmed = null
         saveHistory()
         lastSpaceAt = 0L
@@ -278,7 +283,8 @@ class KivBoardIme : InputMethodService() {
         loadActiveDictionary()
         val rows = savedLetterRows()
         val current = keyboard
-        if (current == null || currentHand != hand() || currentAction != editorAction() ||
+        if (current == null || current.profileKey != currentProfileKey() ||
+            currentHand != hand() || currentAction != editorAction() ||
             typingBar?.order != toolbarOrder(preferences.getString(TOOLS, null)) ||
             current.numberPad != numberPad ||
             current.inputLanguage.accents != activeLanguage.accents || current.letterRows != rows ||
@@ -335,7 +341,17 @@ class KivBoardIme : InputMethodService() {
         return if (old == 0) DEFAULT_KEYBOARD_HEIGHT else rescaleLegacyHeight(old)
     }
 
+    private fun currentProfileKey() = touchProfileKey(isLandscape(), splitLandscape(), hand())
+
+    private fun saveTouchProfile() {
+        val keys = keyboard ?: return
+        if (!keys.profile.dirty) return
+        val saved = keys.profile.checkpoint() ?: return
+        preferences.edit().putString(keys.profileKey, saved).apply()
+    }
+
     private fun createKeyboard(rows: List<String>): View {
+        saveTouchProfile()
         closeClipboard()
         endResize()
         emojis?.close()
@@ -363,8 +379,10 @@ class KivBoardIme : InputMethodService() {
             canCompose && isInputViewShown && insertText(text)
         }
         emojis = bar
+        val profileKey = currentProfileKey()
         val keys = KeyboardView(this, palette, rows, splitLandscape(), activeLanguage, hasHideKey,
-            numberRow(), numberPad, currentAction, ::type, ::openSettings, ::glideEnabled, ::typeGlide,
+            numberRow(), numberPad, currentAction, profileKey, TouchProfile(preferences.getString(profileKey, null)),
+            ::type, ::openSettings, ::glideEnabled, ::typeGlide,
             ::cursorEnabled, ::moveCursor, ::deleteRepeatedly,
             { canLearn && preferences.getBoolean(SWIPE_DELETE, false) },
             { preferences.getBoolean("vibrate", true) }) { canCompose && preferences.getBoolean("key_preview", false) }
@@ -587,6 +605,8 @@ class KivBoardIme : InputMethodService() {
     }
 
     private fun type(key: Int) {
+        if (key == BACKSPACE) keyboard?.profile?.interrupt(true, SystemClock.uptimeMillis())
+        else if (key !in 'a'.code..'z'.code && key !in 'A'.code..'Z'.code) keyboard?.profile?.interrupt()
         val last = undo
         undo = null
         if (key != ' '.code) lastSpaceAt = 0L

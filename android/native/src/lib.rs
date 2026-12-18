@@ -1,13 +1,13 @@
 use jni::JNIEnv;
-use jni::objects::{JByteArray, JIntArray, JObject, JString};
-use jni::sys::{JNI_TRUE, jboolean, jfloat, jfloatArray, jint, jintArray, jstring};
-use kivboard_core::adaptive_hitbox::{adaptive_key, learn_bias};
+use jni::objects::{JByteArray, JFloatArray, JIntArray, JObject, JString};
+use jni::sys::{JNI_TRUE, jboolean, jfloat, jint, jintArray, jstring};
+use kivboard_core::adaptive_hitbox::{PROFILE_LEN, Profile};
 use kivboard_core::correction::correction;
 use kivboard_core::glide::decode_glide;
 use kivboard_core::language::LanguageModel;
 use kivboard_core::layout::{KeyBounds, Layout};
 use kivboard_core::telex::{handle_telex, handle_vni};
-use kivboard_core::touch::{Point, relative_position};
+use kivboard_core::touch::Point;
 use kivboard_core::{EditAction, KeyEvent, handle_key};
 use std::sync::{LazyLock, OnceLock};
 
@@ -241,25 +241,30 @@ pub extern "system" fn Java_com_kivboard_android_KeyboardView_adaptTap(
     env: JNIEnv<'_>,
     _view: JObject<'_>,
     bounds: JIntArray<'_>,
-    letters: jint,
     index: jint,
     x: jfloat,
     y: jfloat,
-    bias: jfloat,
-) -> jfloatArray {
+    state: JFloatArray<'_>,
+    learn: jboolean,
+) -> jint {
     (|| {
         let keys = read_bounds(&env, &bounds)?;
-        let keys = keys.get(..letters as usize)?;
-        let key = keys.get(index as usize)?;
+        keys.get(index as usize)?;
+        if env.get_array_length(&state).ok()? as usize != PROFILE_LEN {
+            return None;
+        }
+        let mut profile = Profile::default();
+        env.get_float_array_region(&state, 0, &mut profile.0).ok()?;
         let point = Point { x, y };
-        let next_bias = learn_bias(bias, relative_position(key, point));
-        let next_key = adaptive_key(keys, index as usize, point, bias);
-        let output = env.new_float_array(2).ok()?;
-        env.set_float_array_region(&output, 0, &[next_key as f32, next_bias])
-            .ok()?;
-        Some(output.into_raw())
+        if learn == JNI_TRUE {
+            profile.observe(&keys, index as usize, point);
+            env.set_float_array_region(&state, 0, &profile.0).ok()?;
+            Some(index)
+        } else {
+            Some(profile.select(&keys, index as usize, point) as jint)
+        }
     })()
-    .unwrap_or(std::ptr::null_mut())
+    .unwrap_or(index)
 }
 
 // English unigrams precede the n-grams in the bundled counts. Borrow their

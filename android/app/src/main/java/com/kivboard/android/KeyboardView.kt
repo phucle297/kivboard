@@ -78,6 +78,8 @@ internal class KeyboardView(
     val hasNumberRow: Boolean,
     val numberPad: NumberPad?,
     private val action: Int,
+    val profileKey: String,
+    var profile: TouchProfile,
     onKey: (Int) -> Unit,
     openSettings: () -> Unit,
     private val glideEnabled: () -> Boolean,
@@ -236,10 +238,9 @@ internal class KeyboardView(
     private val labelPaint = Paint()
     private val labelMetrics = Paint.FontMetrics()
     private var adapt = false
-    private var bias = 0f
     private val visits = StringBuilder()
     private external fun fit(weights: IntArray, width: Int, height: Int): IntArray?
-    private external fun adaptTap(bounds: IntArray, letters: Int, index: Int, x: Float, y: Float, bias: Float): FloatArray?
+    private external fun adaptTap(bounds: IntArray, index: Int, x: Float, y: Float, state: FloatArray, learn: Boolean): Int
 
     init {
         setBackgroundColor(palette.surface)
@@ -256,15 +257,34 @@ internal class KeyboardView(
             val letterIndex = letters.indexOf(index)
             var touchX = Float.NaN
             var touchY = Float.NaN
+            var selected = letterIndex
             addView(object : Button(context) {
                 override fun dispatchTouchEvent(event: MotionEvent): Boolean {
                     if (letterIndex >= 0) {
                         when (event.actionMasked) {
-                            MotionEvent.ACTION_DOWN -> if (keyPreviewEnabled()) showPreview(this)
-                            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> dismissPreview()
+                            MotionEvent.ACTION_DOWN -> {
+                                // Freeze the preview and output at initial contact. Only a
+                                // completed click may train the model, never a cancelled glide.
+                                selected = letterIndex
+                                touchX = Float.NaN
+                                if (adapt && !symbols && bounds != null && width > 0 && height > 0) {
+                                    touchX = left - this@KeyboardView.paddingLeft + event.x
+                                    touchY = top - this@KeyboardView.paddingTop + event.y
+                                    // The outer 12% can be remapped but never trains the profile.
+                                    if (abs(event.x / width - 0.5f) >= 0.38f || abs(event.y / height - 0.5f) >= 0.38f) {
+                                        selected = adaptTap(letterBounds, letterIndex, touchX, touchY, profile.state, false)
+                                        touchX = Float.NaN
+                                    }
+                                }
+                                if (keyPreviewEnabled()) showPreview(getChildAt(letters[selected]) as Button)
+                            }
+                            MotionEvent.ACTION_UP -> dismissPreview()
+                            MotionEvent.ACTION_CANCEL -> {
+                                touchX = Float.NaN
+                                selected = letterIndex
+                                dismissPreview()
+                            }
                         }
-                        touchX = if (event.actionMasked == MotionEvent.ACTION_UP) event.x else Float.NaN
-                        touchY = if (event.actionMasked == MotionEvent.ACTION_UP) event.y else Float.NaN
                     }
                     if (event.actionMasked == MotionEvent.ACTION_DOWN && isEnabled && vibrateEnabled()) {
                         performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
@@ -342,6 +362,7 @@ internal class KeyboardView(
                 if (key.code == ' '.code) enableCursorDrag(this)
                 if (key.code == BACKSPACE) enableDeleteRepeat(this)
                 setOnClickListener {
+                    if (key.code != BACKSPACE) profile.interrupt()
                     if (key.code != shiftCode) shiftState.interruptDoubleTap()
                     if (key.code == symbolsCode) {
                         symbols = !symbols
@@ -355,18 +376,18 @@ internal class KeyboardView(
                         updateKeys()
                         return@setOnClickListener
                     }
-                    val cells = letterBounds
-                    val result = if (!symbols && adapt && bounds != null && touchX.isFinite()) {
-                        adaptTap(cells, letters.size, letterIndex, left - this@KeyboardView.paddingLeft + touchX,
-                            top - this@KeyboardView.paddingTop + touchY, bias)
-                    } else null
+                    val resolved = if (adapt) selected else letterIndex
+                    if (!symbols && adapt && bounds != null && touchX.isFinite()) {
+                        profile.beforeTap(SystemClock.uptimeMillis())
+                        adaptTap(letterBounds, letterIndex, touchX, touchY, profile.state, true)
+                    }
                     touchX = Float.NaN
-                    if (result != null) bias = result[1]
+                    selected = letterIndex
                     val code = when {
                         letterIndex < 0 -> key.code
                         symbols -> symbolKeys[symbolPage][letterIndex].code
                         else -> {
-                            val letter = keys[letters[result?.get(0)?.toInt() ?: letterIndex]].code.toChar()
+                            val letter = keys[letters[resolved]].code.toChar()
                             if (shifted) letter.uppercaseChar().code else letter.code
                         }
                     }
@@ -609,7 +630,7 @@ internal class KeyboardView(
         microphone.isEnabled = adapt && inputLanguage.hasDictionary
         microphone.alpha = if (microphone.isEnabled) 1f else 0.4f
         this.adapt = adapt
-        bias = 0f
+        profile.interrupt()
         visits.clear()
     }
 
@@ -725,6 +746,7 @@ internal class KeyboardView(
             MotionEvent.ACTION_UP -> {
                 val end = letterAt(event.x, event.y, false)
                 if (visits.isNotEmpty() && end != null) {
+                    profile.interrupt()
                     recordLetter(end)
                     val capitalize = shifted
                     consumeShift()

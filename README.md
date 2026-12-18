@@ -47,4 +47,6 @@ Chạm biểu tượng **Bảng nhớ tạm** trên thanh công cụ rồi bật
 
 Lịch sử mặc định tắt. Khi bật, KivBoard lưu trên thiết bị tối đa 20 đoạn văn bản, mỗi đoạn tối đa 4.096 ký tự, kể cả khi bàn phím đang ẩn và dịch vụ vẫn chạy. Chạm biểu tượng ghim để giữ mục ở đầu danh sách. Mục không ghim quá một giờ sẽ bị loại khi dịch vụ chạy. Xóa hết hoặc tắt lịch sử cũng xóa các mục đã ghim. KivBoard bỏ qua nội dung được ứng dụng đánh dấu nhạy cảm khi lưu lịch sử. Trong ô mật khẩu, bạn vẫn có thể chọn mục đã lưu hoặc nhấn **Dán nội dung vừa sao chép** ngay cả khi lịch sử đang tắt. Các ứng dụng có thể không đánh dấu dữ liệu nhạy cảm.
 
-Đặt lại cài đặt sẽ xóa bố cục tùy chỉnh, từ đã học, lịch sử sao chép và emoji gần đây sau khi xác nhận. Quyền micro do Android quản lý riêng.
+Bàn phím tự điều chỉnh vùng chạm gần cạnh giữa các phím chữ, tối đa 12% theo mỗi chiều. Tâm phím luôn giữ nguyên. Khi bạn nhấn xóa ngay sau khi gõ, bàn phím bỏ mẫu chạm vừa học. Chế độ dọc, ngang, chia đôi, một tay trái và một tay phải có thống kê riêng. KivBoard chỉ lưu trên máy trọng số mẫu và độ lệch trung bình đã làm tròn của từng vùng, không lưu chuỗi phím hay tọa độ từng lần chạm cho tính năng này. Ô mật khẩu và ô yêu cầu không cá nhân hóa luôn dùng vùng chạm gốc.
+
+Đặt lại cài đặt sẽ xóa bố cục tùy chỉnh, thống kê vùng chạm, từ đã học, lịch sử sao chép và emoji gần đây sau khi xác nhận. Quyền micro do Android quản lý riêng.

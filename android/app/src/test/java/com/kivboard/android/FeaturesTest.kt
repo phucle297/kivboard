@@ -7,6 +7,40 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class FeaturesTest {
+    @Test fun touchProfilesIsolatePosturesAndOnlySaveAggregates() {
+        val keys = (0..2).map { touchProfileKey(false, false, it) } +
+            listOf(touchProfileKey(true, false, 0), touchProfileKey(true, true, 0))
+        assertEquals(5, keys.distinct().size)
+        val profile = TouchProfile(null)
+        profile.state[0] = 5f
+        assertNull(profile.checkpoint())
+        profile.state[0] = 10f
+        profile.state[1] = -0.1234f
+        profile.state[2] = 1f
+        profile.state[3] = 0.2f
+        val restored = TouchProfile(profile.checkpoint())
+        assertEquals(-0.123f, restored.state[1], 0.00001f)
+        assertEquals(0f, restored.state[3], 0f)
+        assertTrue(TouchProfile("bad").state.all { it == 0f })
+    }
+
+    @Test fun onlyImmediateDeleteDiscardsTheLastTouch() {
+        val profile = TouchProfile(null)
+        profile.beforeTap(100)
+        profile.state[0] = 1f
+        profile.interrupt(true, 200)
+        assertEquals(0f, profile.state[0], 0f)
+        profile.beforeTap(300)
+        profile.state[0] = 1f
+        profile.interrupt(true, 2000)
+        assertEquals(1f, profile.state[0], 0f)
+        profile.beforeTap(3000)
+        profile.state[0] = 2f
+        profile.interrupt()
+        profile.interrupt(true, 3100)
+        assertEquals(2f, profile.state[0], 0f)
+    }
+
     @Test fun backspaceAfterSpaceReopensUnchangedVietnameseWords() {
         assertEquals(SpaceUndo("mon", "mon", "mon"), spaceUndo("mon", "mon", "mon", true))
         assertEquals(SpaceUndo("món", "món", "mons"), spaceUndo("món", "món", "mons", true))
