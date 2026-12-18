@@ -139,7 +139,7 @@ internal class EmojiBar(
             setPadding(dp(6), 0, dp(6), 0)
             addView(header, LayoutParams(0, -1, 1f))
             addView(search, LayoutParams(0, -1, 2f))
-        }, -1, dp(48))
+        }, LayoutParams(-1, dp(48)).apply { topMargin = dp(6) })
         addView(android.widget.FrameLayout(context).apply {
             addView(grid, -1, -1)
             addView(empty, -1, -1)
