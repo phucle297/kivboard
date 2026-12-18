@@ -68,6 +68,12 @@ internal fun editorPolicy(type: Int, options: Int): EditorPolicy {
     )
 }
 
+// Backspace after a space can reopen an unchanged Vietnamese syllable, too.
+internal data class SpaceUndo(val old: String, val new: String, val keys: String, var caret: Int = -1)
+
+internal fun spaceUndo(old: String, new: String, keys: String, vietnamese: Boolean): SpaceUndo? =
+    if (vietnamese || old != new) SpaceUndo(old, new, keys) else null
+
 // Never reconstruct keystrokes from surrounding editor text. After a deletion
 // the rendered Telex word may no longer correspond to a prefix of the keys.
 internal fun literalKeys(previous: String, empty: Boolean, key: Int): String {

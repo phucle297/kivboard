@@ -7,6 +7,13 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class FeaturesTest {
+    @Test fun backspaceAfterSpaceReopensUnchangedVietnameseWords() {
+        assertEquals(SpaceUndo("mon", "mon", "mon"), spaceUndo("mon", "mon", "mon", true))
+        assertEquals(SpaceUndo("món", "món", "mons"), spaceUndo("món", "món", "mons", true))
+        assertNull(spaceUndo("mon", "mon", "mon", false))
+        assertEquals(SpaceUndo("brb", "Hello", "brb"), spaceUndo("brb", "Hello", "brb", false))
+    }
+
     @Test fun pinnedClipsSurviveExpiryAndCopiesDoNotUnpinThem() {
         val now = CLIP_LIFETIME * 2
         val pinned = Clip("favorite", 1, true)

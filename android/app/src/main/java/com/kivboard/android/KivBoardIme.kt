@@ -41,8 +41,7 @@ class KivBoardIme : InputMethodService() {
     private val flushHistory = Runnable { saveHistory() }
     private var literal = ""
     private var expansions = emptyMap<String, String>()
-    private data class Replacement(val old: String, val new: String, var caret: Int = -1)
-    private var undo: Replacement? = null
+    private var undo: SpaceUndo? = null
     private val vni get() = telex && preferences.getBoolean(VNI, false)
     private val inputMode get() = if (vni) 2 else if (telex) 1 else 0
     private fun numberRow() = vni || preferences.getBoolean(NUMBER_ROW, false)
@@ -621,11 +620,25 @@ class KivBoardIme : InputMethodService() {
             return
         }
         if (key == BACKSPACE && composing.isEmpty()) {
-            if (last != null && canLearn && !searchField && connection.matchesSuffix(last.new + " ")) {
+            if (last != null && canCompose && connection.matchesSuffix(last.new + " ")) {
                 connection.beginBatchEdit()
                 try {
-                    if (connection.deleteSurroundingText(last.new.length + 1, 0)) {
-                        if (!connection.commitText(last.old, 1)) connection.commitText(last.new + " ", 1)
+                    if (last.old == last.new && (directTelex || last.caret > last.old.length)) {
+                        if (connection.deleteSurroundingText(1, 0)) {
+                            val end = last.caret - 1
+                            if (directTelex || connection.setComposingRegion(end - last.old.length, end)) {
+                                literal = last.keys
+                                composing = last.old
+                            }
+                            previousConfirmed = null
+                            return
+                        }
+                    } else if (connection.deleteSurroundingText(last.new.length + 1, 0)) {
+                        if (telex && connection.setComposingText(last.old, 1)) {
+                            // Do not immediately expand an undone shortcut again on the next space.
+                            literal = if (last.old == last.new) last.keys else ""
+                            composing = last.old
+                        } else if (!connection.commitText(last.old, 1)) connection.commitText(last.new + " ", 1)
                         previousConfirmed = null
                         return
                     }
@@ -781,7 +794,7 @@ class KivBoardIme : InputMethodService() {
         if (replacement != null) {
             if (!writeWord(connection, replacement)) return false
             val original = if (shortcut != null) literal else typed
-            if (space && replacement != original) undo = Replacement(original, replacement)
+            if (space) undo = spaceUndo(original, replacement, literal, telex)
             previousConfirmed = null
             composing = ""
             return true
@@ -794,7 +807,7 @@ class KivBoardIme : InputMethodService() {
         val candidate = if (replace || learn) correct(typed, telex, learned.joinToString(" "), replace) else null
         val committed = writeWord(connection, candidate ?: typed)
         if (committed) {
-            if (space && ordinary && candidate != null && candidate != typed) undo = Replacement(typed, candidate)
+            if (space && (ordinary || telex)) undo = spaceUndo(typed, candidate ?: typed, literal, telex)
             if (learn && (candidate == null || candidate == typed)) remember(typed)
             composing = ""
         }
