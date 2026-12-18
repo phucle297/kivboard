@@ -7,6 +7,21 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class FeaturesTest {
+    @Test fun numberPadFollowsNumericClassAndFlagsOnly() {
+        val number = InputType.TYPE_CLASS_NUMBER
+        val signed = InputType.TYPE_NUMBER_FLAG_SIGNED
+        val decimal = InputType.TYPE_NUMBER_FLAG_DECIMAL
+        assertEquals(NumberPad(false, false), numberPadFor(number))
+        assertEquals(NumberPad(false, false), numberPadFor(number or InputType.TYPE_NUMBER_VARIATION_PASSWORD))
+        assertEquals(NumberPad(true, false), numberPadFor(number or signed))
+        assertEquals(NumberPad(false, true), numberPadFor(number or decimal))
+        assertEquals(NumberPad(true, true), numberPadFor(number or signed or decimal))
+        assertNull(numberPadFor(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS))
+        assertNull(numberPadFor(InputType.TYPE_CLASS_PHONE))
+        assertNull(numberPadFor(InputType.TYPE_CLASS_DATETIME))
+        assertNull(numberPadFor(InputType.TYPE_NULL))
+    }
+
     @Test fun capsLockSurvivesLettersAndSentenceBoundariesUntilOneTap() {
         for (initial in listOf(true, false)) {
             val shift = ShiftState(300)

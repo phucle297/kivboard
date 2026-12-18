@@ -162,6 +162,8 @@ class KivBoardIme : InputMethodService() {
         }
     }
 
+    private var numberPad: NumberPad? = null
+
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
         previousConfirmed = null
         // Closing panels may refresh suggestions. Retire the old editor's
@@ -175,6 +177,7 @@ class KivBoardIme : InputMethodService() {
         composing = ""
         lastSpaceAt = 0L
         val type = attribute?.inputType ?: InputType.TYPE_NULL
+        numberPad = numberPadFor(type)
         keyboard?.resetLayer(keepCapsLock = restarting)
         val policy = editorPolicy(type, attribute?.imeOptions ?: 0)
         emailField = isEmailField(type, attribute?.hintText)
@@ -244,7 +247,8 @@ class KivBoardIme : InputMethodService() {
         loadActiveDictionary()
         val rows = savedLetterRows()
         val current = keyboard
-        if (current == null || current.inputLanguage.accents != activeLanguage.accents || current.letterRows != rows ||
+        if (current == null || current.numberPad != numberPad ||
+            current.inputLanguage.accents != activeLanguage.accents || current.letterRows != rows ||
             keyboard?.palette != currentTheme() || keyboard?.split != splitLandscape() ||
             keyboard?.hasNumberRow != preferences.getBoolean(NUMBER_ROW, false) ||
             keyboard?.hasHideKey != preferences.getBoolean("hide_keyboard_key", false)) {
@@ -271,7 +275,8 @@ class KivBoardIme : InputMethodService() {
 
     private fun savedLetterRows() = preferences.letterRows(activeLanguage)
 
-    private fun typingBarVisibility() = if (preferences.getBoolean("show_typing_bar", true)) View.VISIBLE else View.GONE
+    private fun typingBarVisibility() =
+        if (numberPad == null && preferences.getBoolean("show_typing_bar", true)) View.VISIBLE else View.GONE
 
     private fun isLandscape() = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
 
@@ -309,7 +314,7 @@ class KivBoardIme : InputMethodService() {
         }
         emojis = bar
         val keys = KeyboardView(this, palette, rows, splitLandscape(), activeLanguage, hasHideKey,
-            preferences.getBoolean(NUMBER_ROW, false), ::type, ::openSettings, ::glideEnabled, ::typeGlide,
+            preferences.getBoolean(NUMBER_ROW, false), numberPad, ::type, ::openSettings, ::glideEnabled, ::typeGlide,
             ::cursorEnabled, ::moveCursor, ::deleteRepeatedly,
             { preferences.getBoolean("vibrate", true) }) { canCompose && preferences.getBoolean("key_preview", false) }
         keyboard = keys

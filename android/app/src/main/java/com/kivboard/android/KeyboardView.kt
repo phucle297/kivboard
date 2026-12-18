@@ -75,6 +75,7 @@ internal class KeyboardView(
     inputLanguage: KeyboardLanguage,
     val hasHideKey: Boolean,
     val hasNumberRow: Boolean,
+    val numberPad: NumberPad?,
     onKey: (Int) -> Unit,
     openSettings: () -> Unit,
     private val glideEnabled: () -> Boolean,
@@ -119,7 +120,22 @@ internal class KeyboardView(
     val capsLocked get() = shiftState.locked
     private var symbols = false
     private val numberRows = if (hasNumberRow) listOf(DIGITS.map { Key(it.toString(), it.code) }) else emptyList()
-    private val rows = numberRows + letterRows.mapIndexed { row, letters ->
+    private fun numericRows(pad: NumberPad): List<List<Key?>> {
+        val digits = DIGITS.take(9).chunked(3).map { row -> row.map { Key(it.toString(), it.code) } }
+        val backspace = Key("", BACKSPACE, description = "Backspace")
+        val zero = Key("0", '0'.code)
+        val enter = Key("⏎", ENTER, description = "Enter")
+        if (!pad.signed && !pad.decimal && !hasHideKey) {
+            return digits + listOf(listOf(backspace, zero, enter))
+        }
+        return digits + listOf(
+            listOf(Key("-", '-'.code).takeIf { pad.signed }, zero,
+                Key(".", '.'.code).takeIf { pad.decimal }),
+            listOfNotNull(backspace, Key("", HIDE_KEYBOARD, description = "Hide keyboard").takeIf { hasHideKey }, enter),
+        )
+    }
+
+    private val rows = if (numberPad != null) numericRows(numberPad) else numberRows + letterRows.mapIndexed { row, letters ->
         val keys = letters.map { Key(it.toString(), it.code) }
         when (row) {
             1 -> listOf(null) + keys + null // Half-key gutters stagger the home row.
@@ -141,7 +157,7 @@ internal class KeyboardView(
     val rowCount get() = rows.size
     private val spaceRow = numberRows.size + letterRows.size
     private fun splitColumn(index: Int) = if (index == numberRows.size + 1) 6 else 5
-    private val cellsByRow = if (split) rows.mapIndexed { index, row ->
+    private val cellsByRow = if (split && numberPad == null) rows.mapIndexed { index, row ->
         if (index < spaceRow) {
             val at = splitColumn(index)
             row.take(at) + listOf(null) + row.drop(at)
@@ -150,8 +166,9 @@ internal class KeyboardView(
     private val weights = cellsByRow.flatMapIndexed { index, row ->
         // Stagger the gap with the rows and keep every letter two units wide.
         // The bottom row straddles the gap with a shared, centered space bar.
-        val widths = if (split && index == spaceRow) listOf(3, 2, 2, 10, 2, 5) else row.mapIndexed { column, key ->
+        val widths = if (split && numberPad == null && index == spaceRow) listOf(3, 2, 2, 10, 2, 5) else row.mapIndexed { column, key ->
             key?.weight ?: when {
+                numberPad != null -> 2
                 index == rows.lastIndex -> if (hasHideKey) 8 else 12
                 split && column == splitColumn(index) -> 4
                 else -> 1
@@ -350,6 +367,7 @@ internal class KeyboardView(
     }
 
     private fun updateKeys() {
+        if (numberPad != null) return
         letters.forEachIndexed { index, key ->
             val letter = keys[key].code.toChar()
             (getChildAt(key) as Button).text = when {
@@ -550,6 +568,7 @@ internal class KeyboardView(
     fun resetTouch(adapt: Boolean, allowEmoji: Boolean = adapt) {
         cancelKeyHolds()
         dismissPreview()
+        if (numberPad != null) return
         emoji.isEnabled = allowEmoji
         emoji.alpha = if (allowEmoji) 1f else 0.4f
         microphone.isEnabled = adapt && inputLanguage.hasDictionary
@@ -593,12 +612,14 @@ internal class KeyboardView(
     }
 
     fun showListening(active: Boolean) {
+        if (numberPad != null) return
         microphone.text = if (active) "×" else ""
         microphone.foreground?.alpha = if (active) 0 else 255
         microphone.contentDescription = if (active) "Cancel dictation" else "Voice input"
     }
 
     fun showLanguage(next: KeyboardLanguage?) {
+        if (numberPad != null) return
         space.text = inputLanguage.tag.uppercase()
         language.contentDescription = if (next != null) "Switch to ${next.title}. Hold for settings"
             else "Open language settings"
@@ -607,7 +628,7 @@ internal class KeyboardView(
     // Route the staggered row's gutters and outer padding through normal Button
     // dispatch. Preserve the central split, system insets and the drawn keycaps.
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
-        if (event.pointerCount != 1 || resizing) return super.dispatchTouchEvent(event)
+        if (numberPad != null || event.pointerCount != 1 || resizing) return super.dispatchTouchEvent(event)
         val x = event.x
         val y = event.y
         // Most events are already inside the row. Avoid scanning every key
