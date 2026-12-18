@@ -7,6 +7,7 @@ import android.graphics.drawable.RippleDrawable
 import android.text.TextUtils
 import android.view.Gravity
 import android.widget.Button
+import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.TextView
 import kotlin.math.roundToInt
@@ -26,10 +27,13 @@ internal class TypingBar(
     hasHideKey: Boolean,
     toggleHideKey: () -> Unit,
 ) : LinearLayout(context) {
+    private val slotHeight = dp(40)
     private val toggle = context.toolIcon(palette, R.drawable.tool_back, R.string.tools_hide) {
         expand(tools.visibility != VISIBLE && options.visibility != VISIBLE)
     }.apply {
         setColorFilter(palette.onAccent)
+        scaleType = android.widget.ImageView.ScaleType.CENTER_INSIDE
+        setPadding(dp(4), dp(4), dp(4), dp(4))
         background = GradientDrawable().apply {
             shape = GradientDrawable.OVAL
             setColor(palette.accent)
@@ -57,12 +61,12 @@ internal class TypingBar(
     init {
         setBackgroundColor(palette.surface)
         gravity = Gravity.CENTER_VERTICAL
-        setPadding(dp(8), dp(6), dp(8), 0)
+        setPadding(dp(6), dp(2), dp(6), 0)
         addView(android.widget.FrameLayout(context).apply {
-            addView(toggle, android.widget.FrameLayout.LayoutParams(dp(32), dp(32), Gravity.CENTER))
+            addView(toggle, android.widget.FrameLayout.LayoutParams(dp(28), dp(28), Gravity.CENTER))
             setOnClickListener { toggle.performClick() }
             importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
-        }, LayoutParams(dp(44), dp(48)))
+        }, LayoutParams(dp(44), slotHeight))
         addView(language, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
         addView(words, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
         addView(tools, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
@@ -132,7 +136,13 @@ internal class TypingBar(
     }
 
     private fun LinearLayout.addSlot(button: android.view.View) {
-        addView(button, LayoutParams(0, dp(48), 1f).apply { marginStart = dp(4) })
+        if (button is ImageButton) {
+            // Keep the full slot tappable while centering a 20dp icon.
+            val inset = (slotHeight - dp(20)) / 2
+            button.scaleType = android.widget.ImageView.ScaleType.CENTER_INSIDE
+            button.setPadding(0, inset, 0, inset)
+        }
+        addView(button, LayoutParams(0, slotHeight, 1f).apply { marginStart = dp(2) })
     }
 
     private fun button(label: String, size: Float, filled: Boolean = false) = Button(context).apply {
@@ -141,7 +151,7 @@ internal class TypingBar(
         isAllCaps = false
         minWidth = 0
         minimumWidth = 0
-        setPadding(dp(6), 0, dp(6), 0)
+        setPadding(dp(4), 0, dp(4), 0)
         setSingleLine()
         ellipsize = TextUtils.TruncateAt.END
         setTextColor(palette.ink)
