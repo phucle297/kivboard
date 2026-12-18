@@ -124,7 +124,7 @@ internal class KeyboardView(
         val digits = DIGITS.take(9).chunked(3).map { row -> row.map { Key(it.toString(), it.code) } }
         val backspace = Key("", BACKSPACE, description = "Backspace")
         val zero = Key("0", '0'.code)
-        val enter = Key("⏎", ENTER, description = "Enter")
+        val enter = Key("", ENTER, description = "Enter")
         if (!pad.signed && !pad.decimal && !hasHideKey) {
             return digits + listOf(listOf(backspace, zero, enter))
         }
@@ -144,7 +144,7 @@ internal class KeyboardView(
         }
     } + listOf(
         listOf(Key("123", symbolsCode, 3, "Numbers and symbols"), Key("", EMOJI, description = "Emoji"),
-            Key(",", ','.code), Key("VI", ' '.code, 8, "Space"), Key(".", '.'.code), Key("⏎", ENTER, 3, "Enter")),
+            Key(",", ','.code), Key("VI", ' '.code, 8, "Space"), Key(".", '.'.code), Key("", ENTER, 3, "Enter")),
         listOfNotNull(Key("", LANGUAGE, 4), Key("", HIDE_KEYBOARD, 4, "Hide keyboard").takeIf { hasHideKey }) +
             listOf(null, Key("", VOICE, 4)),
     )
@@ -258,6 +258,7 @@ internal class KeyboardView(
                 private val keyIcon = when (key.code) {
                     EMOJI -> icon(R.drawable.key_emoji)
                     BACKSPACE -> icon(R.drawable.key_backspace)
+                    ENTER -> icon(R.drawable.key_enter)
                     shiftCode -> icon(R.drawable.key_shift)
                     else -> null
                 }
