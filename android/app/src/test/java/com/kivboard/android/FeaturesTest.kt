@@ -7,6 +7,32 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class FeaturesTest {
+    @Test fun customHighlightsRoundTripAndKeepTheMostRecentFive() {
+        val rgb = 0xFFFFCE25.toInt()
+        assertEquals(rgb, parseHex(" #ffce25 "))
+        assertEquals("#FFCE25", colorHex(rgb))
+        assertEquals(rgb, resolveTheme("light", false, "YELLOW").accent)
+        assertEquals(rgb, resolveTheme("dark", false, "#FFCE25").accent)
+        assertEquals(listOf(rgb, -1, -16777216, -16777215, -16777214),
+            savedColors("FFCE25,#ffce25,bad,FFFFFF,000000,000001,000002,000003"))
+        for (invalid in listOf(null, "#FFF", "invalid", "FFCCGG", "FFFFFFFF", "-12345")) {
+            assertNull(parseHex(invalid))
+            assertEquals(Highlight.BLUE.strong, resolveTheme(null, false, invalid).accent)
+        }
+    }
+
+    @Test fun checkMarksContrastWithYellowAndCustomColors() {
+        assertEquals(-16777216, contrastInk(Highlight.YELLOW.strong))
+        assertEquals(-16777216, contrastInk(-1))
+        assertEquals(-1, contrastInk(-16777216))
+        for (dark in listOf(true, false)) {
+            for (color in listOf("#000000", "#FFFFFF", "#FFCE25", "#0066FF")) {
+                val theme = resolveTheme("system", dark, color)
+                assertEquals(contrastInk(theme.letter), contrastInk(theme.fill))
+            }
+        }
+    }
+
     @Test fun highlightDefaultsToBlueAndFollowsTheSelectedTheme() {
         assertEquals(Highlight.BLUE, resolveTheme(null, false).highlight)
         assertEquals(Highlight.BLUE, resolveTheme("dark", false, "unknown").highlight)

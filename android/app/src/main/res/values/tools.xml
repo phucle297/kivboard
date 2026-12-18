@@ -1,4 +1,14 @@
 <resources>
+    <string name="highlight_yellow">Yellow</string>
+    <string name="custom_colors">Custom colors</string>
+    <string name="add_color">Add color</string>
+    <string name="save_color">Save color</string>
+    <string name="invalid_hex">Enter 6 hex digits, e.g. #FFCE25</string>
+    <string name="rgb_red">Red</string>
+    <string name="rgb_green">Green</string>
+    <string name="rgb_blue">Blue</string>
+    <string name="edit_color_hint">Hold a saved color to edit it. Save up to 5 colors.</string>
+    <string name="delete_color">Delete color</string>
     <string name="highlight_color">Highlight color</string>
     <string name="highlight_blue">Blue</string>
     <string name="highlight_purple">Purple</string>

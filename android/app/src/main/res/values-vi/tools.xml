@@ -1,4 +1,14 @@
 <resources>
+    <string name="highlight_yellow">Vàng</string>
+    <string name="custom_colors">Màu tùy chỉnh</string>
+    <string name="add_color">Thêm màu</string>
+    <string name="save_color">Lưu màu</string>
+    <string name="invalid_hex">Nhập 6 chữ số HEX, ví dụ #FFCE25</string>
+    <string name="rgb_red">Đỏ</string>
+    <string name="rgb_green">Lục</string>
+    <string name="rgb_blue">Lam</string>
+    <string name="edit_color_hint">Giữ màu đã lưu để chỉnh sửa. Lưu tối đa 5 màu.</string>
+    <string name="delete_color">Xóa màu</string>
     <string name="highlight_color">Màu nhấn</string>
     <string name="highlight_blue">Xanh nước biển</string>
     <string name="highlight_purple">Tím</string>

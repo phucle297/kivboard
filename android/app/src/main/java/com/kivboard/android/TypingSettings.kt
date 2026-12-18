@@ -326,7 +326,7 @@ class TypingSettings : Activity() {
         text = label
         isAllCaps = false
         setTextColor(ColorStateList(arrayOf(intArrayOf(android.R.attr.state_enabled), intArrayOf()),
-            intArrayOf(accent, if (dark) 0xFF9BA8B8.toInt() else 0xFF667672.toInt())))
+            intArrayOf(palette.accentText, if (dark) 0xFF9BA8B8.toInt() else 0xFF667672.toInt())))
         minHeight = dp(48)
     }
 
@@ -410,38 +410,66 @@ class TypingSettings : Activity() {
     }
 
     private fun addHighlightPicker(panel: LinearLayout) = with(panel) {
+        val saved = savedColors(preferences.getString(CUSTOM_COLORS, null))
+        fun select(value: String) {
+            preferences.edit().putString(HIGHLIGHT, value).apply()
+            recreate()
+        }
+        fun editColor(old: Int?) {
+            pickColor(old ?: palette.accent, old != null, palette.accentText) { color ->
+                val updated = (listOfNotNull(color) + saved.filter { it != old }).distinct().take(5)
+                val editor = preferences.edit().putString(CUSTOM_COLORS, updated.joinToString(",") { colorHex(it) })
+                if (color != null) editor.putString(HIGHLIGHT, colorHex(color))
+                else if (palette.custom == old) editor.remove(HIGHLIGHT)
+                editor.apply()
+                recreate()
+            }
+        }
+        fun LinearLayout.swatch(rgb: Int, label: String, selected: Boolean, preset: Highlight? = null) {
+            val dot = TextView(context).apply {
+                contentDescription = label
+                isSelected = selected
+                gravity = Gravity.CENTER
+                textSize = 21f
+                setTextColor(contrastInk(rgb))
+                text = if (selected) "✓" else ""
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(rgb)
+                    setStroke(dp(1), if (dark) 0x44FFFFFF else 0x22000000)
+                }
+                setOnClickListener { if (!selected) select(preset?.name ?: colorHex(rgb)) }
+                if (preset == null) setOnLongClickListener { editColor(rgb); true }
+            }
+            addView(android.widget.FrameLayout(context).apply {
+                addView(dot, android.widget.FrameLayout.LayoutParams(dp(36), dp(36), Gravity.CENTER))
+                setOnClickListener { dot.performClick() }
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }, LinearLayout.LayoutParams(0, dp(52), 1f))
+        }
         addView(TextView(context).apply {
-            setText(palette.highlight.label)
-            setTextColor(accent)
+            text = palette.custom?.let(::colorHex) ?: getString(palette.highlight.label)
+            setTextColor(palette.accentText)
         })
         addView(LinearLayout(context).apply {
             for (color in Highlight.entries) {
-                val selected = palette.highlight == color
-                val swatch = TextView(context).apply {
-                    contentDescription = getString(color.label)
-                    isSelected = selected
-                    gravity = Gravity.CENTER
-                    textSize = 21f
-                    setTextColor(palette.onAccent)
-                    text = if (selected) "✓" else ""
-                    background = GradientDrawable().apply {
-                        shape = GradientDrawable.OVAL
-                        setColor(if (dark) color.bright else color.strong)
-                    }
-                    setOnClickListener {
-                        if (!selected) {
-                            preferences.edit().putString(HIGHLIGHT, color.name).apply()
-                            recreate()
-                        }
-                    }
-                }
-                addView(android.widget.FrameLayout(context).apply {
-                    addView(swatch, android.widget.FrameLayout.LayoutParams(dp(36), dp(36), Gravity.CENTER))
-                    setOnClickListener { swatch.performClick() }
-                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-                }, LinearLayout.LayoutParams(0, dp(52), 1f))
+                swatch(if (dark) color.bright else color.strong, getString(color.label),
+                    palette.custom == null && palette.highlight == color, color)
             }
         })
+        addView(Button(context, null, android.R.attr.borderlessButtonStyle).apply {
+            text = "+  " + getString(R.string.add_color)
+            isAllCaps = false
+            setTextColor(palette.accentText)
+            setOnClickListener { editColor(null) }
+        })
+        if (saved.isNotEmpty()) {
+            addView(LinearLayout(context).apply {
+                weightSum = 5f
+                for (rgb in saved) swatch(rgb, colorHex(rgb), palette.custom == rgb)
+            })
+            addView(TextView(context).apply { setText(R.string.edit_color_hint) })
+        }
     }
 
     private fun addSizeControl(panel: LinearLayout) = with(panel) {
