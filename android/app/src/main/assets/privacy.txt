@@ -1,0 +1,26 @@
+KivBoard Privacy Policy
+Effective December 18, 2026
+
+KivBoard (com.kivboard.android) is an Android keyboard. It works without an account. We do not receive your keystrokes, clipboard contents, voice recordings or personalization data. KivBoard has no advertising or analytics SDKs and does not sell personal data.
+
+Typing and personalization
+
+KivBoard processes your input and surrounding text on your device to compose words, suggest corrections and expand shortcuts. The app you type into receives the text you enter and handles it under its own policy. KivBoard can store learned words, shortcuts, preferences and recent emoji locally. Adaptive keys store summary statistics about tap positions, not a sequence of keystrokes.
+
+Clipboard
+
+You can paste from Android's clipboard. History is off by default. When enabled, the keyboard service can save copied text even while the keyboard is hidden. It skips items marked sensitive by the source app, but some apps leave sensitive text unmarked. Avoid copying secrets with history enabled.
+
+History holds up to 20 clips of up to 4,096 characters each. The running service removes unpinned items older than one hour. Pinned items can remain until you remove them. Delete individual clips, use Clear all or switch history off to erase all saved clips. This does not erase Android's system clipboard.
+
+Voice and downloads
+
+If you grant microphone permission and start dictation, Android's on-device speech recognizer processes your voice. KivBoard receives text and does not store recordings. Revoke access in Android settings. Android manages speech model downloads and Google Play delivers optional language packs. These services may use the network and process device and download information under their own policies.
+
+Storage and deletion
+
+KivBoard uses Android's private app storage and disables app backup. Personalization and settings remain until changed or deleted. Reset keyboard settings clears learned words, tap profiles, clipboard history, recent emoji and custom settings. Clear KivBoard's storage in Android settings or uninstall it to remove its local data. This does not remove text already entered in other apps.
+
+Contact
+
+For privacy questions or deletion requests, email support@permees.com. If you contact us, we use your email address and message to respond and keep them only as needed to handle your request. Please do not include passwords or private typing samples.

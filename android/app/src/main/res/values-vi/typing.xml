@@ -28,6 +28,8 @@
     <string name="learning_help">Ưu tiên từ trong từ điển và cặp từ hay dùng theo từng ngôn ngữ. Chỉ lưu trên thiết bị và bỏ qua ô riêng tư, ô tìm kiếm. Tắt để xóa dữ liệu đã học.</string>
     <string name="voice_help">Nhận dạng giọng nói trên thiết bị Android. Nhấn mic để bắt đầu hoặc × để hủy. KivBoard không lưu âm thanh hay bản chép lời. Quản lý quyền trong cài đặt Android.</string>
     <string name="download_pack">Tải gói giọng nói %1$s</string>
+    <string name="privacy_policy">Chính sách quyền riêng tư</string>
+    <string name="view_online">Xem trực tuyến</string>
     <string name="app_info">Thông tin ứng dụng Android</string>
     <string name="reset_settings">Đặt lại cài đặt bàn phím</string>
     <string name="resize_help">Mở KivBoard, nhấn biểu tượng ↕ trên thanh công cụ, rồi kéo thanh phía trên. Nhấn OK để lưu cho hướng màn hình hiện tại.</string>

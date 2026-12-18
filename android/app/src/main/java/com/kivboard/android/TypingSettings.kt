@@ -231,6 +231,22 @@ class TypingSettings : Activity() {
                 }
             })
             addView(Button(context).apply {
+                text = getString(R.string.privacy_policy)
+                setOnClickListener {
+                    android.app.AlertDialog.Builder(context)
+                        .setMessage(assets.open("privacy.txt").bufferedReader().use { it.readText() })
+                        .setNegativeButton(android.R.string.cancel, null)
+                        .setPositiveButton(R.string.view_online) { _, _ ->
+                            val url = "https://github.com/phucle297/kivboard/blob/main/android/app/src/main/assets/privacy.txt"
+                            try {
+                                startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)))
+                            } catch (_: android.content.ActivityNotFoundException) {
+                                android.widget.Toast.makeText(context, url, android.widget.Toast.LENGTH_LONG).show()
+                            }
+                        }.show()
+                }
+            })
+            addView(Button(context).apply {
                 text = getString(R.string.app_info)
                 setOnClickListener {
                     startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,

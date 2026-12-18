@@ -28,6 +28,8 @@
     <string name="learning_help">Prioritize dictionary words and repeated word pairs in each language. Stays on this device and skips private and search fields. Turning this off clears learned data.</string>
     <string name="voice_help">Voice uses Android on-device recognition only. Tap Mic to start or × to cancel. KivBoard never saves audio or transcripts. Manage access in Android app permissions.</string>
     <string name="download_pack">Download %1$s speech pack</string>
+    <string name="privacy_policy">Privacy policy</string>
+    <string name="view_online">View online</string>
     <string name="app_info">Android app info</string>
     <string name="reset_settings">Reset keyboard settings</string>
     <string name="resize_help">Open KivBoard, tap ↕ on the toolbar, then drag the top handle. Tap OK to save for the current orientation.</string>
