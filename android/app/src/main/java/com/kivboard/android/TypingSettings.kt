@@ -71,10 +71,11 @@ class TypingSettings : Activity() {
         }
     }
     private var packDownloader: SpeechRecognizer? = null
-    private val dark by lazy { keyboardTheme(preferences) == KeyboardTheme.DARK }
-    private val cardColor get() = if (dark) KeyboardTheme.DARK.surface else -1
+    private val palette by lazy { keyboardTheme(preferences) }
+    private val dark get() = palette.dark
+    private val cardColor get() = if (dark) palette.surface else -1
     private val ink get() = if (dark) 0xFFF1F4F8.toInt() else 0xFF20242C.toInt()
-    private val accent get() = if (dark) 0xFF9CC5FF.toInt() else 0xFF175DC7.toInt()
+    private val accent get() = palette.accent
     private val canvasColor get() = if (dark) 0xFF10151B.toInt() else 0xFFF2F4F8.toInt()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -184,6 +185,7 @@ class TypingSettings : Activity() {
                     addView(android.widget.RadioButton(context).apply {
                         id = View.generateViewId()
                         text = choice.replaceFirstChar { it.uppercase() }
+                        buttonTintList = ColorStateList.valueOf(accent)
                         isChecked = choice == selected
                         setOnClickListener {
                             if (choice != selected) {
@@ -195,6 +197,7 @@ class TypingSettings : Activity() {
                 }
             })
             }
+            section(getString(R.string.highlight_color)) { addHighlightPicker(this) }
             section("Manage KivBoard") {
             addView(Button(context).apply {
                 setText(R.string.dictionary_credits)
@@ -406,6 +409,41 @@ class TypingSettings : Activity() {
         addView(card, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
     }
 
+    private fun addHighlightPicker(panel: LinearLayout) = with(panel) {
+        addView(TextView(context).apply {
+            setText(palette.highlight.label)
+            setTextColor(accent)
+        })
+        addView(LinearLayout(context).apply {
+            for (color in Highlight.entries) {
+                val selected = palette.highlight == color
+                val swatch = TextView(context).apply {
+                    contentDescription = getString(color.label)
+                    isSelected = selected
+                    gravity = Gravity.CENTER
+                    textSize = 21f
+                    setTextColor(palette.onAccent)
+                    text = if (selected) "✓" else ""
+                    background = GradientDrawable().apply {
+                        shape = GradientDrawable.OVAL
+                        setColor(if (dark) color.bright else color.strong)
+                    }
+                    setOnClickListener {
+                        if (!selected) {
+                            preferences.edit().putString(HIGHLIGHT, color.name).apply()
+                            recreate()
+                        }
+                    }
+                }
+                addView(android.widget.FrameLayout(context).apply {
+                    addView(swatch, android.widget.FrameLayout.LayoutParams(dp(36), dp(36), Gravity.CENTER))
+                    setOnClickListener { swatch.performClick() }
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                }, LinearLayout.LayoutParams(0, dp(52), 1f))
+            }
+        })
+    }
+
     private fun addSizeControl(panel: LinearLayout) = with(panel) {
         addView(TextView(context).apply {
             text = getString(R.string.resize_help)
@@ -576,10 +614,9 @@ class TypingSettings : Activity() {
             }
         }
         trackTintList = ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
-            if (dark) intArrayOf(0xFF355787.toInt(), 0xFF414B55.toInt())
-            else intArrayOf(0xFFB6CEF3.toInt(), 0xFFD1D7DF.toInt()))
+            intArrayOf(palette.fill, if (dark) 0xFF414B55.toInt() else 0xFFD1D7DF.toInt()))
         thumbTintList = ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
-            intArrayOf(accent, 0xFF7A8884.toInt()))
+            intArrayOf(accent, 0xFF7A828E.toInt()))
         isChecked = preferences.getBoolean(key, default)
         setOnCheckedChangeListener { _, checked -> preferences.edit().putBoolean(key, checked).apply() }
     }

@@ -71,7 +71,7 @@ class KivBoardIme : InputMethodService() {
             typingBar?.let { updateWords(it) }
         }
         if (key == KEYCAP_SIZE || key == null) keyboard?.keycapSize = preferences.savedKeycapSize()
-        if ((key == THEME || key == NUMBER_ROW || key == null) && isInputViewShown) {
+        if ((key == THEME || key == HIGHLIGHT || key == NUMBER_ROW || key == null) && isInputViewShown) {
             showKeyboard()
         }
     }

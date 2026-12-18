@@ -1,7 +1,6 @@
 package com.kivboard.android
 
 import android.content.Context
-import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.Gravity
@@ -11,8 +10,6 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.Button
 import android.widget.LinearLayout
 import kotlin.math.roundToInt
-
-internal val RESIZE_ACCENT = 0xFF395BDE.toInt()
 
 // Constructed only by the IME with required callbacks, never inflated from XML.
 @android.annotation.SuppressLint("ViewConstructor")
@@ -25,8 +22,8 @@ internal class ResizeBar(
     private var original = DEFAULT_KEYBOARD_HEIGHT
     private val handle = button(palette, "").apply {
         accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
-        setTextColor(Color.WHITE)
-        (background as GradientDrawable).setColor(RESIZE_ACCENT)
+        setTextColor(palette.onAccent)
+        (background as GradientDrawable).setColor(palette.accent)
         accessibilityDelegate = object : View.AccessibilityDelegate() {
             override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
                 super.onInitializeAccessibilityNodeInfo(host, info)

@@ -43,6 +43,9 @@ internal class ClipboardPanel(
         setOnClickListener { history.remove(null) }
     }
     private val toggle = Switch(context).apply {
+        val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
+        thumbTintList = android.content.res.ColorStateList(states, intArrayOf(palette.accent, palette.letter))
+        trackTintList = android.content.res.ColorStateList(states, intArrayOf(palette.fill, 0xFF858B96.toInt()))
         contentDescription = context.getString(R.string.clip_title)
         setOnClickListener { history.enable(isChecked) }
     }
@@ -94,7 +97,7 @@ internal class ClipboardPanel(
             minHeight = context.pixels(48)
             background = GradientDrawable().apply {
                 cornerRadius = gap * 1.5f
-                setColor(palette.enter)
+                setColor(palette.fill)
             }
             setOnClickListener {
                 val text = history.currentText()

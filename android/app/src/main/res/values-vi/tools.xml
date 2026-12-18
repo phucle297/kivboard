@@ -1,4 +1,10 @@
 <resources>
+    <string name="highlight_color">Màu nhấn</string>
+    <string name="highlight_blue">Xanh nước biển</string>
+    <string name="highlight_purple">Tím</string>
+    <string name="highlight_pink">Hồng</string>
+    <string name="highlight_orange">Cam</string>
+    <string name="highlight_gray">Xám</string>
     <string name="clip_paste">Dán nội dung vừa sao chép</string>
     <string name="clip_no_text">Không có văn bản để dán</string>
     <string name="clip_title">Bảng nhớ tạm</string>

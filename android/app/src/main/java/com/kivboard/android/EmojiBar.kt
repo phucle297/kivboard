@@ -248,8 +248,7 @@ internal class EmojiBar(
             contentDescription = context.getString(category.title)
             textSize = 20f
             background = StateListDrawable().apply {
-                val selected = if (palette == KeyboardTheme.DARK) 0xFF30547C else 0xFFD3E4FF
-                addState(intArrayOf(android.R.attr.state_selected), chip(selected.toInt(), 1))
+                addState(intArrayOf(android.R.attr.state_selected), chip(palette.fill, 1))
                 addState(intArrayOf(), chip(palette.action, 1))
             }
             setOnClickListener { group = label; render() }

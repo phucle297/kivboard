@@ -211,7 +211,7 @@ internal class KeyboardView(
             invalidate()
         }
     private val resizeOutline = Paint().apply {
-        color = RESIZE_ACCENT
+        color = palette.accent
         style = Paint.Style.STROKE
         strokeWidth = dp(2).toFloat()
     }
@@ -310,7 +310,7 @@ internal class KeyboardView(
                     cornerRadius = dp(8).toFloat()
                     setColor(when (key.code) {
                         LANGUAGE, VOICE, HIDE_KEYBOARD -> palette.surface
-                        ENTER -> palette.enter
+                        ENTER -> palette.fill
                         in 'a'.code..'z'.code, in '0'.code..'9'.code, ' '.code, EMOJI, ','.code, '.'.code -> palette.letter
                         else -> palette.action
                     })

@@ -37,7 +37,7 @@ Double-tap **Shift** to turn on Caps Lock. A line appears under the arrow. Tap S
 
 Tap the globe to switch VI/EN or hold it to open settings. Tap **123** for numbers and symbols or **Shift** to capitalize the next letter. In ordinary text fields, tap the mic after granting permission and installing an on-device speech pack (Android 12+). Tap × to cancel. Tap the smiley to open the emoji picker. Choose a category along the bottom or tap **Search** and type `developer`. Hold a supported emoji to choose a skin tone. Enable history in settings to keep up to 16 recent emoji. The mic and emoji keys are disabled in private fields.
 
-Dark, Light and System apply to both the keyboard and settings. The new 100% default uses 90% of the previous row height. Key size defaults to 4/5. Choose 5/5 for narrower gaps. Email address fields stay lowercase after a period. Tap Shift to capitalize manually.
+Dark, Light and System apply to both the keyboard and settings. Under **Highlight color**, choose blue (default), purple, pink, orange or gray. The new 100% default uses 90% of the previous row height. Key size defaults to 4/5. Choose 5/5 for narrower gaps. Email address fields stay lowercase after a period. Tap Shift to capitalize manually.
 
 Tap **Clipboard** on the toolbar and turn on history to reuse copied text. When suggestions are visible, tap the arrow on the left to show the tools. Tap a clip to paste it, tap its trash icon to delete it or choose **Clear all**. Turning off history also clears the clips saved by KivBoard.
 

@@ -7,6 +7,15 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class FeaturesTest {
+    @Test fun highlightDefaultsToBlueAndFollowsTheSelectedTheme() {
+        assertEquals(Highlight.BLUE, resolveTheme(null, false).highlight)
+        assertEquals(Highlight.BLUE, resolveTheme("dark", false, "unknown").highlight)
+        for (color in Highlight.entries) {
+            assertEquals(color.strong, resolveTheme("light", true, color.name).accent)
+            assertEquals(color.bright, resolveTheme("system", true, color.name).accent)
+        }
+    }
+
     @Test fun clipboardKeepsOnlyRecentDistinctTextNewestFirst() {
         val now = CLIP_LIFETIME * 2
         val entries = listOf(Clip("   ", now), Clip("old", now - CLIP_LIFETIME),
@@ -182,12 +191,12 @@ class FeaturesTest {
     }
 
     @Test fun themesFollowSystemOnlyWhenRequested() {
-        assertEquals(KeyboardTheme.LIGHT, resolveTheme(null, true))
-        assertEquals(KeyboardTheme.LIGHT, resolveTheme("invalid", false))
-        assertEquals(KeyboardTheme.DARK, resolveTheme("dark", false))
-        assertEquals(KeyboardTheme.LIGHT, resolveTheme("light", true))
-        assertEquals(KeyboardTheme.DARK, resolveTheme("system", true))
-        assertEquals(KeyboardTheme.LIGHT, resolveTheme("system", false))
+        assertEquals(KeyboardTheme(false), resolveTheme(null, true))
+        assertEquals(KeyboardTheme(false), resolveTheme("invalid", false))
+        assertEquals(KeyboardTheme(true), resolveTheme("dark", false))
+        assertEquals(KeyboardTheme(false), resolveTheme("light", true))
+        assertEquals(KeyboardTheme(true), resolveTheme("system", true))
+        assertEquals(KeyboardTheme(false), resolveTheme("system", false))
     }
 
     @Test fun layoutSettingsRejectCorruptionAndRestoreQwerty() {

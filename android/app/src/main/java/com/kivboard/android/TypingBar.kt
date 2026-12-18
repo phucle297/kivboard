@@ -28,10 +28,10 @@ internal class TypingBar(
     private val toggle = context.toolIcon(palette, R.drawable.tool_back, R.string.tools_hide) {
         expand(tools.visibility != VISIBLE && options.visibility != VISIBLE)
     }.apply {
-        setColorFilter(0xFF102C23.toInt())
+        setColorFilter(palette.onAccent)
         background = GradientDrawable().apply {
             shape = GradientDrawable.OVAL
-            setColor(0xFF8DE6C1.toInt())
+            setColor(palette.accent)
         }
     }
     private val words = LinearLayout(context)

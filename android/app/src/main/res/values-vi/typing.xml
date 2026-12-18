@@ -30,7 +30,7 @@
     <string name="download_pack">Tải gói giọng nói %1$s</string>
     <string name="app_info">Thông tin ứng dụng Android</string>
     <string name="reset_settings">Đặt lại cài đặt bàn phím</string>
-    <string name="resize_help">Mở KivBoard, nhấn + → Resize, rồi kéo thanh phía trên. Nhấn OK để lưu cho hướng màn hình hiện tại.</string>
+    <string name="resize_help">Mở KivBoard, nhấn biểu tượng ↕ trên thanh công cụ, rồi kéo thanh phía trên. Nhấn OK để lưu cho hướng màn hình hiện tại.</string>
     <string name="key_size_help">Cỡ phím %1$d/%2$d · Kéo sang phải để thu hẹp khe phím</string>
     <string name="speech_failed">Không thể yêu cầu gói giọng nói %1$s</string>
     <string name="layout_label">Bố cục chữ · %1$s  ›</string>
