@@ -44,6 +44,68 @@ pub fn handle_telex(composing: &str, event: KeyEvent<'_>) -> Option<EditAction> 
     handle_key(&normalized, event)
 }
 
+/// Vietnamese number-key input. A digit without an eligible letter stays literal.
+#[must_use]
+pub fn handle_vni(composing: &str, event: KeyEvent<'_>) -> Option<EditAction> {
+    let KeyEvent::InsertText(text) = event else {
+        return handle_key(composing, event);
+    };
+    let mut word: Vec<char> = composing.nfc().flat_map(char::to_lowercase).collect();
+    let range = nucleus(&word);
+    let base = |i: usize| vowel(word[i]).unwrap().0;
+    match text {
+        "1" | "2" | "3" | "4" | "5" if !range.is_empty() => {
+            for i in range {
+                word[i] = vowel(word[i]).unwrap().0;
+            }
+            place_tone(&mut word, usize::from(text.as_bytes()[0] - b'0'));
+        }
+        "6" | "7" | "8" => {
+            let shape = |c| match (text, c) {
+                ("6", 'a') => Some('â'),
+                ("6", 'e') => Some('ê'),
+                ("6", 'o') => Some('ô'),
+                ("7", 'o') => Some('ơ'),
+                ("7", 'u') => Some('ư'),
+                ("8", 'a') => Some('ă'),
+                _ => None,
+            };
+            let Some(i) = range.clone().rev().find(|&i| shape(base(i)).is_some()) else {
+                return handle_key(composing, event);
+            };
+            let tone = range
+                .clone()
+                .map(|j| vowel(word[j]).unwrap().1)
+                .max()
+                .unwrap();
+            let pair = text == "7" && i > range.start && base(i) == 'o' && base(i - 1) == 'u';
+            for j in range {
+                word[j] = vowel(word[j]).unwrap().0;
+            }
+            word[i] = shape(word[i]).unwrap();
+            if pair {
+                word[i - 1] = 'ư';
+            }
+            place_tone(&mut word, tone);
+        }
+        "9" if word.first() == Some(&'d') => word[0] = 'đ',
+        "0" if word.iter().any(|&c| vowel(c).is_some_and(|(_, t)| t != 0)) => {
+            for c in &mut word {
+                if let Some((base, _)) = vowel(*c) {
+                    *c = base;
+                }
+            }
+        }
+        _ => return handle_key(composing, event),
+    }
+    for (c, original) in word.iter_mut().zip(composing.nfc()) {
+        if original.is_uppercase() {
+            *c = c.to_uppercase().next().unwrap();
+        }
+    }
+    Some(EditAction::SetComposition(word.into_iter().collect()))
+}
+
 fn vowel(c: char) -> Option<(char, usize)> {
     VOWELS
         .iter()
@@ -98,11 +160,7 @@ fn place_tone(word: &mut [char], tone: usize) {
         .find(|&i| matches!(word[i], 'ê' | 'ô' | 'ơ'));
     let target = preferred.unwrap_or(match range.len() {
         1 => first,
-        2 if closed
-            || matches!((word[first], word[last]), ('o', 'a' | 'e') | ('u', 'y')) =>
-        {
-            last
-        }
+        2 if closed || matches!((word[first], word[last]), ('o', 'a' | 'e') | ('u', 'y')) => last,
         2 => first,
         _ => first + 1,
     });
@@ -114,6 +172,16 @@ fn append(word: &mut Vec<char>, key: char) {
     if matches!(key, 's' | 'f' | 'r' | 'x' | 'j' | 'w') && word.last() == Some(&key) {
         word.push(key);
         return;
+    }
+    if key == 'w' {
+        if word.last() == Some(&'ư') {
+            *word.last_mut().unwrap() = 'w';
+            return;
+        }
+        if nucleus(word).is_empty() {
+            word.push('ư');
+            return;
+        }
     }
     if key == 'd' {
         match word.as_slice() {

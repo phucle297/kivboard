@@ -17,6 +17,7 @@ import android.os.SystemClock
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.KeyEvent
+import android.view.inputmethod.EditorInfo
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
@@ -76,6 +77,7 @@ internal class KeyboardView(
     val hasHideKey: Boolean,
     val hasNumberRow: Boolean,
     val numberPad: NumberPad?,
+    private val action: Int,
     onKey: (Int) -> Unit,
     openSettings: () -> Unit,
     private val glideEnabled: () -> Boolean,
@@ -83,6 +85,7 @@ internal class KeyboardView(
     private val cursorEnabled: () -> Boolean,
     private val moveCursor: (key: Int, steps: Int, fromAccessibility: Boolean) -> Boolean,
     private val deleteRepeatedly: (byWord: Boolean) -> Unit,
+    private val swipeDelete: () -> Boolean,
     private val vibrateEnabled: () -> Boolean,
     private val keyPreviewEnabled: () -> Boolean,
 ) : ViewGroup(context) {
@@ -120,11 +123,26 @@ internal class KeyboardView(
     val capsLocked get() = shiftState.locked
     private var symbols = false
     private val numberRows = if (hasNumberRow) listOf(DIGITS.map { Key(it.toString(), it.code) }) else emptyList()
+    private val actionLabel = when (action) {
+        EditorInfo.IME_ACTION_SEARCH -> R.string.action_search
+        EditorInfo.IME_ACTION_GO -> R.string.action_go
+        EditorInfo.IME_ACTION_SEND -> R.string.action_send
+        EditorInfo.IME_ACTION_NEXT -> R.string.action_next
+        EditorInfo.IME_ACTION_PREVIOUS -> R.string.action_prev
+        EditorInfo.IME_ACTION_DONE -> R.string.action_done
+        else -> null
+    }?.let { context.getString(it) }
+
+    private fun enterKey(weight: Int = 2) = Key(
+        if (action == EditorInfo.IME_ACTION_SEARCH) "" else actionLabel.orEmpty(),
+        ENTER, weight, actionLabel ?: "Enter",
+    )
+
     private fun numericRows(pad: NumberPad): List<List<Key?>> {
         val digits = DIGITS.take(9).chunked(3).map { row -> row.map { Key(it.toString(), it.code) } }
         val backspace = Key("", BACKSPACE, description = "Backspace")
         val zero = Key("0", '0'.code)
-        val enter = Key("", ENTER, description = "Enter")
+        val enter = enterKey()
         if (!pad.signed && !pad.decimal && !hasHideKey) {
             return digits + listOf(listOf(backspace, zero, enter))
         }
@@ -144,7 +162,7 @@ internal class KeyboardView(
         }
     } + listOf(
         listOf(Key("123", symbolsCode, 3, "Numbers and symbols"), Key("", EMOJI, description = "Emoji"),
-            Key(",", ','.code), Key("VI", ' '.code, 8, "Space"), Key(".", '.'.code), Key("", ENTER, 3, "Enter")),
+            Key(",", ','.code), Key("VI", ' '.code, 8, "Space"), Key(".", '.'.code), enterKey(3)),
         listOfNotNull(Key("", LANGUAGE, 4), Key("", HIDE_KEYBOARD, 4, "Hide keyboard").takeIf { hasHideKey }) +
             listOf(null, Key("", VOICE, 4)),
     )
@@ -258,7 +276,11 @@ internal class KeyboardView(
                 private val keyIcon = when (key.code) {
                     EMOJI -> icon(R.drawable.key_emoji)
                     BACKSPACE -> icon(R.drawable.key_backspace)
-                    ENTER -> icon(R.drawable.key_enter)
+                    ENTER -> when {
+                        action == EditorInfo.IME_ACTION_SEARCH -> icon(R.drawable.key_search)
+                        actionLabel == null -> icon(R.drawable.key_enter)
+                        else -> null
+                    }
                     shiftCode -> icon(R.drawable.key_shift)
                     else -> null
                 }
@@ -519,11 +541,15 @@ internal class KeyboardView(
     @SuppressLint("ClickableViewAccessibility") // Button still handles single taps and accessibility clicks.
     private fun enableDeleteRepeat(backspace: Button) {
         var consumed = false
+        var startX = 0f
+        var startY = 0f
         backspace.setOnTouchListener { view, event ->
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     stopDeleteHold()
                     consumed = false
+                    startX = event.x
+                    startY = event.y
                     val start = SystemClock.uptimeMillis()
                     deleteTick = object : Runnable {
                         override fun run() {
@@ -538,7 +564,15 @@ internal class KeyboardView(
                 MotionEvent.ACTION_MOVE -> if (event.x < 0 || event.x >= view.width || event.y < 0 || event.y >= view.height) {
                     stopDeleteHold()
                 }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_POINTER_DOWN -> stopDeleteHold()
+                MotionEvent.ACTION_UP -> {
+                    stopDeleteHold()
+                    if (!consumed && startX - event.x >= dp(48) && abs(startY - event.y) < dp(24) && swipeDelete()) {
+                        consumed = true
+                        view.isPressed = false
+                        deleteRepeatedly(true)
+                    }
+                }
+                MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_POINTER_DOWN -> stopDeleteHold()
             }
             consumed
         }
@@ -617,6 +651,14 @@ internal class KeyboardView(
         microphone.text = if (active) "×" else ""
         microphone.foreground?.alpha = if (active) 0 else 255
         microphone.contentDescription = if (active) "Cancel dictation" else "Voice input"
+    }
+
+    fun emojiSearch(active: Boolean) {
+        if (numberPad != null) return
+        language.text = if (active) context.getString(R.string.abc) else ""
+        language.foreground?.alpha = if (active) 0 else 255
+        language.isLongClickable = !active
+        if (active) language.contentDescription = context.getString(R.string.emoji_letters)
     }
 
     fun showLanguage(next: KeyboardLanguage?) {
@@ -738,7 +780,8 @@ internal class KeyboardView(
             val key = getChildAt(i) as Button
             val nominalSp = when (keys[i].code) {
                 in '0'.code..'9'.code -> 19f
-                ' '.code, symbolsCode -> 15f
+                ENTER -> 14f
+                ' '.code, LANGUAGE, symbolsCode -> 15f
                 shiftCode -> if (symbols) 13f else 22f
                 else -> 22f
             }

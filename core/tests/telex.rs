@@ -41,6 +41,24 @@ fn enters_all_tones_and_vietnamese_letter_shapes() {
 }
 
 #[test]
+fn standalone_w_types_horned_u_and_can_be_escaped() {
+    for (keys, expected) in [
+        ("w", "ư"),
+        ("W", "Ư"),
+        ("ww", "w"),
+        ("Ww", "W"),
+        ("twf", "từ"),
+        ("ws", "ứ"),
+        ("aw", "ă"),
+        ("ow", "ơ"),
+        ("uw", "ư"),
+        ("uow", "ươ"),
+    ] {
+        assert_eq!(type_keys(keys), expected, "{keys}");
+    }
+}
+
+#[test]
 fn shift_preserves_case_when_telex_changes_letters() {
     for (keys, expected) in [
         ("Ddawng", "Đăng"),
@@ -101,4 +119,31 @@ fn edits_and_commits_decomposed_vietnamese_as_nfc() {
         handle_telex("tie\u{0302}ng", KeyEvent::InsertText("s")),
         Some(EditAction::SetComposition("tiếng".into())),
     );
+}
+
+#[test]
+fn vni_uses_numeric_modifiers_without_triggering_telex_letters() {
+    for (keys, expected) in [
+        ("tie61ng", "tiếng"),
+        ("Vie65t", "Việt"),
+        ("D9u7o7ng2", "Đường"),
+        ("duong972", "đường"),
+        ("a81", "ắ"),
+        ("a614", "ẫ"),
+        ("a63", "ẩ"),
+        ("a630", "â"),
+        ("test", "test"),
+        ("123", "123"),
+    ] {
+        let mut word = String::new();
+        for key in keys.chars() {
+            let Some(EditAction::SetComposition(next)) =
+                kivboard_core::telex::handle_vni(&word, KeyEvent::InsertText(&key.to_string()))
+            else {
+                panic!()
+            };
+            word = next;
+        }
+        assert_eq!(word, expected, "{keys}");
+    }
 }

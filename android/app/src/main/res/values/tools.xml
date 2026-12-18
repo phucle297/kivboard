@@ -1,4 +1,27 @@
 <resources>
+    <string name="emoji_delete">Delete</string>
+    <string name="pin_clip">Pin until deleted</string>
+    <string name="unpin_clip">Unpin</string>
+    <string name="vni">Vietnamese VNI with number row</string>
+    <string name="mixed">Keep English words in Telex</string>
+    <string name="swipe_delete">Swipe left on Delete to remove a word</string>
+    <string name="shortcuts">Text shortcuts</string>
+    <string name="shortcut_example">brb=Be right back</string>
+    <string name="shortcut_help">One shortcut per line, e.g. brb=Be right back. Use 1–32 letters (a–z), up to 256 characters per expansion and 100 shortcuts. Press Space to expand.</string>
+    <string name="toolbar_order">Arrange toolbar</string>
+    <string name="move_up">Move %1$s up</string>
+    <string name="move_down">Move %1$s down</string>
+    <string name="one_hand">One-handed mode</string>
+    <string name="hand_left">Left</string>
+    <string name="hand_right">Right</string>
+    <string name="hand_off">Full width</string>
+    <string name="add_color_button">+  Add color</string>
+    <string name="action_search">Search</string>
+    <string name="action_go">Go</string>
+    <string name="action_send">Send</string>
+    <string name="action_next">Next</string>
+    <string name="action_done">Done</string>
+    <string name="action_prev">Previous</string>
     <string name="highlight_green">Green</string>
     <string name="highlight_yellow">Yellow</string>
     <string name="custom_colors">Custom colors</string>
@@ -19,8 +42,8 @@
     <string name="clip_paste">Paste current clipboard</string>
     <string name="clip_no_text">No text to paste</string>
     <string name="clip_title">Clipboard</string>
-    <string name="clip_off">Turn on history to save up to 20 text clips on this device for one hour, even while the keyboard is hidden. Turning it off clears the history.</string>
-    <string name="clip_hint">Tap a clip to paste. Up to 20 clips are kept for one hour.</string>
+    <string name="clip_off">Turn on history to save up to 20 text clips on this device, even while the keyboard is hidden. Unpinned clips expire in an hour. Turning it off clears the history.</string>
+    <string name="clip_hint">Tap a clip to paste. Up to 20 clips. Pins stay until deleted. Other clips expire in an hour.</string>
     <string name="clip_clear">Clear all</string>
     <string name="clip_empty">No clips yet. Copy text to add it here.</string>
     <string name="clip_delete">Delete clip</string>

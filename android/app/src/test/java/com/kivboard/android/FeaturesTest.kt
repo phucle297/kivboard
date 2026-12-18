@@ -7,6 +7,30 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class FeaturesTest {
+    @Test fun pinnedClipsSurviveExpiryAndCopiesDoNotUnpinThem() {
+        val now = CLIP_LIFETIME * 2
+        val pinned = Clip("favorite", 1, true)
+        val clips = listOf(Clip("favorite", now), Clip("new", now), pinned, Clip("expired", 1))
+        assertEquals(listOf(pinned, Clip("new", now)), recentClips(clips, now))
+        assertEquals(pinned, recentClips((1..25).map { Clip(it.toString(), now) } + pinned, now).first())
+    }
+
+    @Test fun shortcutDefinitionsValidateKeysAndKeepPunctuation() {
+        assertEquals(mapOf("dc" to "địa chỉ", "url" to "a=b"), shortcuts("DC=địa chỉ\nurl=a=b"))
+        assertEquals(emptyMap<String, String>(), shortcuts(""))
+        for (invalid in listOf("foo", "a=", "=b", "two words=x", "ab=x\nAB=y", "z=" + "a".repeat(257))) {
+            assertNull(shortcuts(invalid))
+        }
+    }
+
+    @Test fun toolbarPreservesChosenOrderAndRestoresMissingActions() {
+        assertEquals(Tool.entries, toolbarOrder(null))
+        val order = toolbarOrder("MIC,CLIPBOARD,BAD,MIC")
+        assertEquals(listOf(Tool.MIC, Tool.CLIPBOARD), order.take(2))
+        assertEquals(Tool.entries.toSet(), order.toSet())
+        assertEquals(Tool.entries.size, order.size)
+    }
+
     @Test fun customHighlightsRoundTripAndKeepTheMostRecentFive() {
         val rgb = 0xFFFFCE25.toInt()
         assertEquals(rgb, parseHex(" #ffce25 "))

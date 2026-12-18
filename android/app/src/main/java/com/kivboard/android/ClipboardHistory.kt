@@ -11,11 +11,14 @@ import org.json.JSONArray
 
 internal const val CLIP_PREFS = "clipboard"
 internal const val CLIP_LIFETIME = 60 * 60 * 1000L
-internal data class Clip(val text: String, val time: Long)
+internal data class Clip(val text: String, val time: Long, val pinned: Boolean = false)
 
 internal fun recentClips(clips: List<Clip>, now: Long) = clips.asSequence()
-    .filter { it.time > now - CLIP_LIFETIME && it.time <= now && it.text.length <= 4096 && it.text.isNotBlank() }
-    .distinctBy { it.text }.take(20).toList()
+    .filter {
+        (it.pinned || it.time > now - CLIP_LIFETIME) && it.time <= now &&
+            it.text.length <= 4096 && it.text.isNotBlank()
+    }
+    .sortedByDescending { it.pinned }.distinctBy { it.text }.take(20).toList()
 
 internal class ClipboardHistory(context: Context, private val privateEditor: () -> Boolean, private val refresh: () -> Unit) {
     private val prefs = context.getSharedPreferences(CLIP_PREFS, Context.MODE_PRIVATE)
@@ -42,7 +45,7 @@ internal class ClipboardHistory(context: Context, private val privateEditor: () 
             val saved = JSONArray(prefs.getString("items", "[]")!!)
             items = List(saved.length()) { i ->
                 val pair = saved.getJSONArray(i)
-                Clip(pair.getString(0), pair.getLong(1))
+                Clip(pair.getString(0), pair.getLong(1), pair.optBoolean(2))
             }
             prune()
             manager.addPrimaryClipChangedListener(listener)
@@ -66,6 +69,11 @@ internal class ClipboardHistory(context: Context, private val privateEditor: () 
             capture()
             refresh()
         }
+    }
+
+    fun pin(clip: Clip) {
+        val updated = clip.copy(pinned = !clip.pinned, time = System.currentTimeMillis())
+        save(listOf(updated) + (items - clip))
     }
 
     fun remove(clip: Clip?) = save(if (clip == null) emptyList() else items - clip)
@@ -104,11 +112,11 @@ internal class ClipboardHistory(context: Context, private val privateEditor: () 
         val now = System.currentTimeMillis()
         val next = recentClips(clips, now)
         handler.removeCallbacks(expire)
-        next.lastOrNull()?.let { handler.postDelayed(expire, it.time + CLIP_LIFETIME - now) }
+        next.lastOrNull { !it.pinned }?.let { handler.postDelayed(expire, it.time + CLIP_LIFETIME - now) }
         if (next == items && timestamp == null) return
         items = next
         val json = JSONArray()
-        for (clip in next) json.put(JSONArray().put(clip.text).put(clip.time))
+        for (clip in next) json.put(JSONArray().put(clip.text).put(clip.time).put(clip.pinned))
         val editor = prefs.edit().putString("items", json.toString())
         if (timestamp != null) editor.putLong("last", timestamp)
         editor.apply()

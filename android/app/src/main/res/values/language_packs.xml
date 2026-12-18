@@ -1,3 +1,4 @@
 <resources>
+    <string name="vni_title" translatable="false">Tiếng Việt (VNI)</string>
     <string name="vietnamese_pack_title" translatable="false">Tiếng Việt (Telex)</string>
 </resources>

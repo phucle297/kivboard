@@ -1,4 +1,27 @@
 <resources>
+    <string name="emoji_delete">Xóa</string>
+    <string name="pin_clip">Ghim đến khi xóa</string>
+    <string name="unpin_clip">Bỏ ghim</string>
+    <string name="vni">Gõ VNI với hàng số</string>
+    <string name="mixed">Giữ từ tiếng Anh khi gõ Telex</string>
+    <string name="swipe_delete">Vuốt phím xóa sang trái để xóa một từ</string>
+    <string name="shortcuts">Gõ tắt</string>
+    <string name="shortcut_example">dc=địa chỉ</string>
+    <string name="shortcut_help">Mỗi dòng một mục, ví dụ dc=địa chỉ. Dùng 1–32 chữ cái a–z, nội dung tối đa 256 ký tự, tối đa 100 mục. Nhấn cách để mở rộng.</string>
+    <string name="toolbar_order">Sắp xếp thanh công cụ</string>
+    <string name="move_up">Đưa %1$s lên</string>
+    <string name="move_down">Đưa %1$s xuống</string>
+    <string name="one_hand">Chế độ một tay</string>
+    <string name="hand_left">Trái</string>
+    <string name="hand_right">Phải</string>
+    <string name="hand_off">Toàn chiều rộng</string>
+    <string name="add_color_button">+  Thêm màu</string>
+    <string name="action_search">Tìm</string>
+    <string name="action_go">Đi</string>
+    <string name="action_send">Gửi</string>
+    <string name="action_next">Tiếp</string>
+    <string name="action_done">Xong</string>
+    <string name="action_prev">Trước</string>
     <string name="highlight_green">Xanh lá</string>
     <string name="highlight_yellow">Vàng</string>
     <string name="custom_colors">Màu tùy chỉnh</string>
@@ -19,8 +42,8 @@
     <string name="clip_paste">Dán nội dung vừa sao chép</string>
     <string name="clip_no_text">Không có văn bản để dán</string>
     <string name="clip_title">Bảng nhớ tạm</string>
-    <string name="clip_off">Bật lịch sử để lưu tối đa 20 đoạn văn bản trên thiết bị trong một giờ, kể cả khi bàn phím đang ẩn. Tắt để xóa lịch sử.</string>
-    <string name="clip_hint">Chạm vào nội dung để dán. Lưu tối đa 20 mục trong một giờ.</string>
+    <string name="clip_off">Bật lịch sử để lưu tối đa 20 đoạn văn bản trên thiết bị, kể cả khi bàn phím đang ẩn. Mục chưa ghim hết hạn sau một giờ. Tắt để xóa lịch sử.</string>
+    <string name="clip_hint">Chạm vào nội dung để dán. Tối đa 20 mục. Mục ghim giữ đến khi xóa, mục khác hết hạn sau một giờ.</string>
     <string name="clip_clear">Xóa hết</string>
     <string name="clip_empty">Chưa có mục nào. Sao chép văn bản để thêm vào đây.</string>
     <string name="clip_delete">Xóa mục</string>

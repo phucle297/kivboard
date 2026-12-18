@@ -134,6 +134,14 @@ internal class ClipboardPanel(
                     setOnClickListener { paste(clip.text) }
                 }, LayoutParams(0, -2, 1f))
                 val size = context.pixels(48)
+                val pinLabel = if (clip.pinned) R.string.unpin_clip else R.string.pin_clip
+                addView(context.toolIcon(palette, R.drawable.tool_pin, pinLabel) {
+                    history.pin(clip)
+                }.apply {
+                    alpha = if (clip.pinned) 1f else 0.55f
+                    if (clip.pinned) setColorFilter(palette.accentText)
+                    rotation = if (clip.pinned) 0f else 35f
+                }, size, size)
                 addView(context.toolIcon(palette, R.drawable.tool_delete, R.string.clip_delete) {
                     history.remove(clip)
                 }, size, size)

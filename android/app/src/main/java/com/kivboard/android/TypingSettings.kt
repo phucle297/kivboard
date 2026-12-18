@@ -34,6 +34,7 @@ class TypingSettings : Activity() {
     private lateinit var addLanguage: Button
     private lateinit var dismissKeySwitch: Switch
     private val dismissKeyListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
+        if (key == VNI) renderLanguages()
         if (key == "hide_keyboard_key") dismissKeySwitch.isChecked = prefs.getBoolean(key, false)
     }
     private var editingLanguages = false
@@ -104,6 +105,19 @@ class TypingSettings : Activity() {
             section("Keyboard") {
                 addLayoutPicker(this)
                 addView(preferenceSwitch("Show toolbar and suggestions", "show_typing_bar", true))
+                addView(languageAction(getString(R.string.toolbar_order)).apply {
+                    setOnClickListener { editToolbar(preferences) }
+                })
+                val hands = arrayOf(R.string.hand_off, R.string.hand_left, R.string.hand_right).map { getString(it) }.toTypedArray()
+                addView(languageAction(getString(R.string.one_hand)).apply {
+                    setOnClickListener {
+                        AlertDialog.Builder(context).setTitle(R.string.one_hand)
+                            .setSingleChoiceItems(hands, preferences.getInt(HAND, 0)) { dialog, index ->
+                                preferences.edit().putInt(HAND, index).apply()
+                                dialog.dismiss()
+                            }.show()
+                    }
+                })
                 addView(preferenceSwitch(getString(R.string.number_row), NUMBER_ROW))
                 dismissKeySwitch = preferenceSwitch("Show dismiss key", "hide_keyboard_key")
                 addView(dismissKeySwitch)
@@ -118,6 +132,12 @@ class TypingSettings : Activity() {
             }
             addLanguageSettings(this)
             section("Typing") {
+            addView(preferenceSwitch(getString(R.string.vni), VNI))
+            addView(preferenceSwitch(getString(R.string.mixed), BILINGUAL, true))
+            addView(preferenceSwitch(getString(R.string.swipe_delete), SWIPE_DELETE))
+            addView(languageAction(getString(R.string.shortcuts)).apply {
+                setOnClickListener { editShortcuts(preferences) }
+            })
             addView(preferenceSwitch("Autocorrect", "correction"))
             addView(preferenceSwitch("Vibrate on keypress", "vibrate", true))
             addView(preferenceSwitch("Predict next word", "next_word", true))
@@ -283,7 +303,11 @@ class TypingSettings : Activity() {
             languageList.addView(LinearLayout(this).apply {
                 gravity = Gravity.CENTER_VERTICAL
                 addView(TextView(context).apply {
-                    text = if (language == KeyboardLanguage.VI) getString(R.string.vietnamese_pack_title) else language.title
+                    text = when {
+                        language != KeyboardLanguage.VI -> language.title
+                        preferences.getBoolean(VNI, false) -> getString(R.string.vni_title)
+                        else -> getString(R.string.vietnamese_pack_title)
+                    }
                     textSize = 16f
                     setTextColor(ink)
                     gravity = Gravity.CENTER_VERTICAL
@@ -458,7 +482,7 @@ class TypingSettings : Activity() {
             }
         })
         addView(Button(context, null, android.R.attr.borderlessButtonStyle).apply {
-            text = "+  " + getString(R.string.add_color)
+            setText(R.string.add_color_button)
             isAllCaps = false
             setTextColor(palette.accentText)
             setOnClickListener { editColor(null) }

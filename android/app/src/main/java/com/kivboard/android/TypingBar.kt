@@ -22,6 +22,7 @@ internal class TypingBar(
     voice: () -> Unit,
     resize: () -> Unit,
     openSettings: () -> Unit,
+    val order: List<Tool>,
     hasHideKey: Boolean,
     toggleHideKey: () -> Unit,
 ) : LinearLayout(context) {
@@ -71,21 +72,25 @@ internal class TypingBar(
         words.addSlot(typed)
         words.addSlot(correction)
         words.addSlot(alternative)
-        tools.addSlot(emoji)
-        tools.addSlot(clipboard)
-        tools.addSlot(context.toolIcon(palette, R.drawable.tool_resize, R.string.tool_resize, resize))
-        tools.addSlot(context.toolIcon(palette, R.drawable.tool_settings, R.string.tool_settings, openSettings))
-        tools.addSlot(context.toolIcon(palette, R.drawable.tool_more, R.string.tool_more) {
-            tools.visibility = GONE
-            options.visibility = VISIBLE
+        for (tool in order) tools.addSlot(when (tool) {
+            Tool.EMOJI -> emoji
+            Tool.CLIPBOARD -> clipboard
+            Tool.RESIZE -> context.toolIcon(palette, R.drawable.tool_resize, tool.label, resize)
+            Tool.SETTINGS -> context.toolIcon(palette, R.drawable.tool_settings, tool.label, openSettings)
+            Tool.MORE -> context.toolIcon(palette, R.drawable.tool_more, tool.label) {
+                tools.visibility = GONE
+                options.visibility = VISIBLE
+            }
+            Tool.MIC -> mic
         })
-        tools.addSlot(mic)
         correction.visibility = GONE
         expand(true)
     }
 
-    fun showLanguage(inputLanguage: KeyboardLanguage, allowEmoji: Boolean, allowVoice: Boolean) {
-        language.text = if (allowEmoji) "${inputLanguage.title} · Start typing" else inputLanguage.title
+    fun showLanguage(inputLanguage: KeyboardLanguage, allowEmoji: Boolean, allowVoice: Boolean, vni: Boolean) {
+        val title = if (vni)
+            context.getString(R.string.vni_title) else inputLanguage.title
+        language.text = if (allowEmoji) "$title · Start typing" else title
         emoji.visibility = if (allowEmoji) VISIBLE else GONE
         mic.visibility = if (allowVoice && inputLanguage.hasDictionary) VISIBLE else GONE
     }

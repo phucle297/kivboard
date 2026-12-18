@@ -6,7 +6,7 @@ use kivboard_core::correction::correction;
 use kivboard_core::glide::decode_glide;
 use kivboard_core::language::LanguageModel;
 use kivboard_core::layout::{KeyBounds, Layout};
-use kivboard_core::telex::handle_telex;
+use kivboard_core::telex::{handle_telex, handle_vni};
 use kivboard_core::touch::{Point, relative_position};
 use kivboard_core::{EditAction, KeyEvent, handle_key};
 use std::sync::{LazyLock, OnceLock};
@@ -81,7 +81,7 @@ pub extern "system" fn Java_com_kivboard_android_KivBoardIme_edit(
     _ime: JObject<'_>,
     composing: JString<'_>,
     key: jint,
-    telex: jboolean,
+    mode: jint,
 ) -> jstring {
     let Ok(composing) = env.get_string(&composing).map(String::from) else {
         return std::ptr::null_mut();
@@ -95,10 +95,10 @@ pub extern "system" fn Java_com_kivboard_android_KivBoardIme_edit(
             None => return std::ptr::null_mut(),
         },
     };
-    let edit = if telex == JNI_TRUE {
-        handle_telex(&composing, event)
-    } else {
-        handle_key(&composing, event)
+    let edit = match mode {
+        1 => handle_telex(&composing, event),
+        2 => handle_vni(&composing, event),
+        _ => handle_key(&composing, event),
     };
     let result = match edit {
         Some(EditAction::SetComposition(text) | EditAction::CommitComposition(text)) => text,

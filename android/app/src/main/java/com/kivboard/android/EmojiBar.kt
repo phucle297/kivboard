@@ -46,6 +46,7 @@ internal class EmojiBar(
     context: Context,
     private val prefs: SharedPreferences,
     private val palette: KeyboardTheme,
+    private val action: (Int) -> Unit,
     private val onOpen: (Boolean, Boolean) -> Unit,
     private val insert: (String) -> Boolean,
 ) : LinearLayout(context) {
@@ -69,9 +70,15 @@ internal class EmojiBar(
         setTextColor(palette.ink)
         gravity = Gravity.CENTER
     }
+    private val footer = LinearLayout(context)
+    private val categoryRow = LinearLayout(context)
+    private val mic = context.toolIcon(palette, R.drawable.key_mic, R.string.tool_voice) {
+        close()
+        action(VOICE)
+    }
     private val tabs = LinearLayout(context)
     private val categoryStrip = HorizontalScrollView(context).apply {
-        setBackgroundColor(palette.action)
+        setBackgroundColor(palette.surface)
         setPadding(dp(4), 0, dp(4), 0)
         isHorizontalScrollBarEnabled = false
         isFillViewport = true
@@ -129,20 +136,32 @@ internal class EmojiBar(
             insets
         }
         addView(LinearLayout(context).apply {
+            setPadding(dp(6), 0, dp(6), 0)
             addView(header, LayoutParams(0, -1, 1f))
-            setPadding(0, 0, dp(6), 0)
-            addView(search, dp(108), -1)
-            addView(button().apply {
-                text = context.getString(R.string.abc)
-                contentDescription = context.getString(R.string.emoji_letters)
-                setOnClickListener { close() }
-            }, dp(58), -1)
+            addView(search, LayoutParams(0, -1, 2f))
         }, -1, dp(48))
         addView(android.widget.FrameLayout(context).apply {
             addView(grid, -1, -1)
             addView(empty, -1, -1)
         }, -1, dp(176))
-        addView(categoryStrip, -1, dp(44))
+        addView(categoryRow.apply {
+            addView(categoryStrip, LayoutParams(0, -1, 1f))
+            addView(context.toolIcon(palette, R.drawable.key_backspace, R.string.emoji_delete) {
+                action(BACKSPACE)
+            }, dp(46), -1)
+        }, -1, dp(44))
+        addView(footer.apply {
+            setPadding(dp(4), 0, dp(4), 0)
+            addView(button().apply {
+                setText(R.string.abc)
+                textSize = 16f
+                background = chip(palette.surface)
+                contentDescription = context.getString(R.string.emoji_letters)
+                setOnClickListener { close() }
+            }, dp(64), -1)
+            addView(View(context), LayoutParams(0, -1, 1f))
+            addView(mic, dp(64), -1)
+        }, -1, dp(48))
         grid.emptyView = empty
         grid.adapter = object : BaseAdapter() {
             override fun getCount() = matches.size
@@ -196,21 +215,23 @@ internal class EmojiBar(
         categoryStrip.scrollTo(0, 0)
     }
 
-    fun handle(key: Int, allowHistory: Boolean): Boolean {
+    fun handle(key: Int, allowHistory: Boolean, allowVoice: Boolean): Boolean {
         if (visibility != View.VISIBLE) {
             if (key != EMOJI) return false
             visibility = View.VISIBLE
+            mic.isEnabled = allowVoice
+            mic.alpha = if (allowVoice) 1f else 0.4f
             this.allowHistory = allowHistory
             onOpen(true, false)
         } else when (key) {
-            BACKSPACE -> query = query.dropLast(1)
+            BACKSPACE -> if (searching) query = query.dropLast(1) else return false
             in 'a'.code..'z'.code, in 'A'.code..'Z'.code, in '0'.code..'9'.code, ' '.code -> {
                 tones = null
                 query = (query + key.toChar()).take(32)
             }
             else -> {
                 close()
-                return key == EMOJI || key == ENTER
+                return key == EMOJI || key == ENTER || key == LANGUAGE
             }
         }
         render()
@@ -219,6 +240,8 @@ internal class EmojiBar(
 
     private fun render() {
         if (Build.VERSION.SDK_INT >= 30) rootWindowInsets?.let(::updateBottomInset)
+        header.visibility = if (searching || tones != null) VISIBLE else GONE
+        search.gravity = Gravity.CENTER_VERTICAL or Gravity.START
         header.text = when {
             tones != null -> context.getString(R.string.emoji_tones)
             searching -> query.ifEmpty { context.getString(R.string.emoji_prompt) }
@@ -232,6 +255,7 @@ internal class EmojiBar(
         search.setCompoundDrawablesRelativeWithIntrinsicBounds(if (tones == null && !searching) magnifier else null,
             null, null, null)
         val resultRows = when {
+            !searching && resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE -> 2
             !searching -> 4
             resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE -> 1
             else -> 2
@@ -241,7 +265,8 @@ internal class EmojiBar(
             if (pane.layoutParams.height != height) pane.layoutParams = pane.layoutParams.apply { this.height = height }
         }
         val save = allowHistory && prefs.getBoolean(SAVE_RECENTS, false)
-        categoryStrip.visibility = if (searching || tones != null) GONE else VISIBLE
+        footer.visibility = if (searching) GONE else VISIBLE
+        categoryRow.visibility = if (searching || tones != null) GONE else VISIBLE
         if (tabs.childCount == 0) for (label in catalog.groups) tabs.addView(button().apply {
             val category = categories.getValue(label)
             text = category.icon
@@ -249,7 +274,7 @@ internal class EmojiBar(
             textSize = 20f
             background = StateListDrawable().apply {
                 addState(intArrayOf(android.R.attr.state_selected), chip(palette.fill, 1))
-                addState(intArrayOf(), chip(palette.action, 1))
+                addState(intArrayOf(), chip(palette.surface, 1))
             }
             setOnClickListener { group = label; render() }
         }, LayoutParams(dp(36), dp(44), 1f))
