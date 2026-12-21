@@ -237,6 +237,15 @@ fn append(word: &mut Vec<char>, key: char) {
     if key == 'w' && range.len() >= 2 {
         let i = range.end - 2;
         match (word[i], word[i + 1]) {
+            ('u', 'a') | ('ư', 'a') => {
+                let repeated = word[i] == 'ư';
+                word[i] = if repeated { 'u' } else { 'ư' };
+                place_tone(word, tone);
+                if repeated {
+                    word.push(key);
+                }
+                return;
+            }
             ('u', 'o') | ('ư', 'o') | ('u', 'ơ') => {
                 word[i] = 'ư';
                 word[i + 1] = 'ơ';

@@ -56,8 +56,7 @@ internal fun editorPolicy(type: Int, options: Int): EditorPolicy {
     val compose = type and InputType.TYPE_MASK_CLASS == InputType.TYPE_CLASS_TEXT && when (variation) {
         InputType.TYPE_TEXT_VARIATION_NORMAL, InputType.TYPE_TEXT_VARIATION_SHORT_MESSAGE,
         InputType.TYPE_TEXT_VARIATION_LONG_MESSAGE, InputType.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT,
-        InputType.TYPE_TEXT_VARIATION_FILTER -> true
-        InputType.TYPE_TEXT_VARIATION_URI -> actionSearch
+        InputType.TYPE_TEXT_VARIATION_FILTER, InputType.TYPE_TEXT_VARIATION_URI -> true
         else -> false
     }
     return EditorPolicy(
@@ -69,15 +68,28 @@ internal fun editorPolicy(type: Int, options: Int): EditorPolicy {
 }
 
 // Backspace after a space can reopen an unchanged Vietnamese syllable, too.
-internal data class SpaceUndo(val old: String, val new: String, val keys: String, var caret: Int = -1)
+internal data class SpaceUndo(
+    val old: String, val new: String, val keys: String, var caret: Int = -1,
+) {
+    private var erasedNextWord = false
+
+    fun afterEdit(next: String, key: Int): SpaceUndo? {
+        if (old != new) return null
+        erasedNextWord = next.isEmpty() && key == BACKSPACE
+        return this
+    }
+
+    fun resumesOn(key: Int) = erasedNextWord && key.toChar().lowercaseChar() in "sfrxj"
+}
 
 internal fun spaceUndo(old: String, new: String, keys: String, vietnamese: Boolean): SpaceUndo? =
     if (vietnamese || old != new) SpaceUndo(old, new, keys) else null
 
-// Never reconstruct keystrokes from surrounding editor text. After a deletion
-// the rendered Telex word may no longer correspond to a prefix of the keys.
-internal fun literalKeys(previous: String, empty: Boolean, key: Int): String {
+// After deleting a transformed Telex letter, the original keys may no longer
+// correspond to the visible word. Plain text can keep its key history.
+internal fun literalKeys(previous: String, composing: String, key: Int): String {
+    if (key == BACKSPACE) return if (previous == composing) previous.dropLast(1) else ""
     if (key !in 65..90 && key !in 97..122) return ""
-    if (!empty && (previous.isEmpty() || previous.length >= 32)) return ""
-    return (if (empty) "" else previous) + key.toChar()
+    if (composing.isNotEmpty() && (previous.isEmpty() || previous.length >= 32)) return ""
+    return previous + key.toChar()
 }

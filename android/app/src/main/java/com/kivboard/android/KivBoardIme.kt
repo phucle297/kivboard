@@ -44,6 +44,8 @@ class KivBoardIme : InputMethodService() {
     private var undo: SpaceUndo? = null
     private val vni get() = telex && preferences.getBoolean(VNI, false)
     private val inputMode get() = if (vni) 2 else if (telex) 1 else 0
+    private val bilingual get() = telex && !vni && (canLearn && !emailField || searchField) &&
+        KeyboardLanguage.EN in languages && preferences.getBoolean(BILINGUAL, true)
     private fun numberRow() = vni || preferences.getBoolean(NUMBER_ROW, false)
     private fun hand() = if (isLandscape() || numberPad != null) 0 else preferences.getInt(HAND, 0)
     private var currentHand = 0
@@ -197,6 +199,7 @@ class KivBoardIme : InputMethodService() {
         emojis?.close()
         voice.cancel()
         val pending = composing.takeIf { restarting && directTelex && it.isNotEmpty() }
+        val pendingKeys = literal
         super.onStartInput(attribute, restarting)
         composing = ""
         lastSpaceAt = 0L
@@ -208,8 +211,10 @@ class KivBoardIme : InputMethodService() {
         canCompose = policy.compose
         canLearn = policy.suggest
         searchField = policy.search
-        if (directTelex && pending != null && currentInputConnection?.matchesSuffix(pending) == true)
+        if (directTelex && pending != null && currentInputConnection?.matchesSuffix(pending) == true) {
+            literal = pendingKeys
             composing = pending
+        }
         keyboard?.resetTouch(canLearn, canCompose)
         allowClipboard = canPaste(type)
         recordClipboard = canRecordClipboard(type, attribute?.imeOptions ?: 0)
@@ -254,8 +259,9 @@ class KivBoardIme : InputMethodService() {
     ) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
         undo?.let {
-            if (newSelStart != newSelEnd || (it.caret >= 0 && it.caret != newSelEnd)) undo = null
-            else it.caret = newSelEnd
+            val spaceEnd = newSelEnd - composing.length
+            if (newSelStart != newSelEnd || (it.caret >= 0 && it.caret != spaceEnd)) undo = null
+            else it.caret = spaceEnd
         }
         if (lastSpaceAt != 0L) {
             if (newSelStart != newSelEnd || (spaceCaret != -1 && spaceCaret != newSelEnd)) lastSpaceAt = 0L
@@ -607,7 +613,7 @@ class KivBoardIme : InputMethodService() {
     private fun type(key: Int) {
         if (key == BACKSPACE) keyboard?.profile?.interrupt(true, SystemClock.uptimeMillis())
         else if (key !in 'a'.code..'z'.code && key !in 'A'.code..'Z'.code) keyboard?.profile?.interrupt()
-        val last = undo
+        var last = undo
         undo = null
         if (key != ' '.code) lastSpaceAt = 0L
         val connection = currentInputConnection ?: run { composing = ""; return }
@@ -639,33 +645,9 @@ class KivBoardIme : InputMethodService() {
             showKeyboard()
             return
         }
+        if (directTelex && composing.isNotEmpty() && !connection.matchesSuffix(composing)) composing = ""
         if (key == BACKSPACE && composing.isEmpty()) {
-            if (last != null && canCompose && connection.matchesSuffix(last.new + " ")) {
-                connection.beginBatchEdit()
-                try {
-                    if (last.old == last.new && (directTelex || last.caret > last.old.length)) {
-                        if (connection.deleteSurroundingText(1, 0)) {
-                            val end = last.caret - 1
-                            if (directTelex || connection.setComposingRegion(end - last.old.length, end)) {
-                                literal = last.keys
-                                composing = last.old
-                            }
-                            previousConfirmed = null
-                            return
-                        }
-                    } else if (connection.deleteSurroundingText(last.new.length + 1, 0)) {
-                        if (telex && connection.setComposingText(last.old, 1)) {
-                            // Do not immediately expand an undone shortcut again on the next space.
-                            literal = if (last.old == last.new) last.keys else ""
-                            composing = last.old
-                        } else if (!connection.commitText(last.old, 1)) connection.commitText(last.new + " ", 1)
-                        previousConfirmed = null
-                        return
-                    }
-                } finally {
-                    connection.endBatchEdit()
-                }
-            }
+            if (last != null && reopenWord(connection, last)) return
             sendDownUpKeyEvents(android.view.KeyEvent.KEYCODE_DEL)
             return
         }
@@ -685,7 +667,6 @@ class KivBoardIme : InputMethodService() {
         }
         val vniDigit = vni && canCompose && composing.isNotEmpty() && key in '0'.code..'9'.code
         if (key >= 0 && !key.toChar().isLetter() && !vniDigit) {
-            if (key.toChar() in ".,!?;:" && !commitComposition(connection, punctuation = true)) return
             insertText(key.toChar().toString())
             return
         }
@@ -693,22 +674,55 @@ class KivBoardIme : InputMethodService() {
             connection.commitText(key.toChar().toString(), 1)
             return
         }
-        val next = edit(composing, key, inputMode) ?: return
+        if (composing.isEmpty() && telex && !vni && last?.resumesOn(key) == true &&
+            edit(last.new, key, inputMode)?.length == last.new.length && reopenWord(connection, last)) {
+            last = null
+        }
+        val old = composing
+        val keys = if (telex && (canLearn || bilingual) || canLearn && expansions.isNotEmpty())
+            literalKeys(literal, old, key) else ""
+        val next = if (bilingual && key != BACKSPACE && keys.isNotEmpty()) edit(keys, key, 3)
+            else edit(old, key, inputMode)
+        if (next == null) return
         if (vniDigit && next.endsWith(key.toChar())) {
             insertText(key.toChar().toString())
             return
         }
-        literal = if (canLearn && (telex || expansions.isNotEmpty())) literalKeys(literal, composing.isEmpty(), key) else ""
-        if (directTelex) {
-            composing = if (writeWord(connection, next)) next else ""
-            return
-        }
-        composing = if (connection.setComposingText(next, 1)) next else ""
-        if (next.isEmpty()) connection.finishComposingText()
+        val written = if (directTelex) writeWord(connection, next) else connection.setComposingText(next, 1)
+        literal = keys
+        composing = if (written) next else ""
+        if (!directTelex && next.isEmpty()) connection.finishComposingText()
+        if (written && telex) undo = last?.afterEdit(next, key)
     }
 
     private fun InputConnection.matchesSuffix(word: String) =
         getSelectedText(0).isNullOrEmpty() && getTextBeforeCursor(word.length, 0)?.toString() == word
+
+    private fun reopenWord(connection: InputConnection, last: SpaceUndo): Boolean {
+        if (!canCompose || !connection.matchesSuffix(last.new + " ")) return false
+        connection.beginBatchEdit()
+        try {
+            if (last.old == last.new && (directTelex || last.caret > last.old.length)) {
+                if (!connection.deleteSurroundingText(1, 0)) return false
+                val end = last.caret - 1
+                if (directTelex || connection.setComposingRegion(end - last.old.length, end)) {
+                    literal = last.keys
+                    composing = last.old
+                }
+            } else {
+                if (!connection.deleteSurroundingText(last.new.length + 1, 0)) return false
+                if (telex && connection.setComposingText(last.old, 1)) {
+                    // Do not immediately expand an undone shortcut again on the next space.
+                    literal = if (last.old == last.new) last.keys else ""
+                    composing = last.old
+                } else if (!connection.commitText(last.old, 1)) connection.commitText(last.new + " ", 1)
+            }
+            previousConfirmed = null
+            return true
+        } finally {
+            connection.endBatchEdit()
+        }
+    }
 
     // Live search widgets may discard composing spans on each query update.
     // Only replace the changed suffix of text this IME just inserted.
@@ -800,26 +814,20 @@ class KivBoardIme : InputMethodService() {
 
     private fun commitComposition(
         connection: InputConnection, applyCorrection: Boolean = false, space: Boolean = false,
-        punctuation: Boolean = false,
     ): Boolean {
         if (composing.isEmpty()) return true
         val typed = edit(composing, COMMIT, inputMode) ?: return false
         val ordinary = canLearn && !searchField && !emailField
         val shortcut = if (space && ordinary) expansions[literal.lowercase()] else null
-        val english = if (shortcut == null && (applyCorrection || punctuation) && ordinary && telex && !vni &&
-            KeyboardLanguage.EN in languages && preferences.getBoolean(BILINGUAL, true) &&
-            literal.length >= 3 && literal != typed && englishLiteral(literal) &&
-            correct(typed.lowercase(), true, "", false) == null) literal else null
-        val replacement = shortcut ?: english
-        if (replacement != null) {
-            if (!writeWord(connection, replacement)) return false
-            val original = if (shortcut != null) literal else typed
-            if (space) undo = spaceUndo(original, replacement, literal, telex)
+        if (shortcut != null) {
+            if (!writeWord(connection, shortcut)) return false
+            if (space) undo = spaceUndo(literal, shortcut, literal, telex)
             previousConfirmed = null
             composing = ""
             return true
         }
-        val useDictionary = applyCorrection && canLearn && activeLanguage.hasDictionary
+        val english = bilingual && literal == typed && englishLiteral(typed)
+        val useDictionary = applyCorrection && canLearn && activeLanguage.hasDictionary && !english
         val replace = useDictionary && preferences.getBoolean("correction", false)
         val learn = useDictionary && !searchField && preferences.getBoolean("personalization", false)
         val storage = if (telex) "learned_vi" else "learned_en"

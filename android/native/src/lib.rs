@@ -98,6 +98,8 @@ pub extern "system" fn Java_com_kivboard_android_KivBoardIme_edit(
     let edit = match mode {
         1 => handle_telex(&composing, event),
         2 => handle_vni(&composing, event),
+        // In bilingual mode the IME passes the full literal key history.
+        3 => Some(EditAction::SetComposition(bilingual_telex(&composing))),
         _ => handle_key(&composing, event),
     };
     let result = match edit {
@@ -282,6 +284,27 @@ fn english_literal(input: &str) -> bool {
         .is_ok()
 }
 
+fn bilingual_telex(keys: &str) -> String {
+    let mut word = String::new();
+    for key in keys.chars() {
+        let mut utf8 = [0; 4];
+        if let Some(EditAction::SetComposition(next)) =
+            handle_telex(&word, KeyEvent::InsertText(key.encode_utf8(&mut utf8)))
+        {
+            word = next;
+        }
+    }
+    if keys.len() >= 3
+        && keys != word
+        && english_literal(keys)
+        && !dictionary(JNI_TRUE).is_some_and(|model| model.frequency(&word.to_lowercase()) > 0)
+    {
+        keys.to_owned()
+    } else {
+        word
+    }
+}
+
 // SAFETY: This symbol matches the native method on KivBoardIme.
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_com_kivboard_android_KivBoardIme_englishLiteral(
@@ -302,6 +325,27 @@ mod tests {
         }
         for keys in ["tieengs", "vieetj", "do that"] {
             assert!(!super::english_literal(keys));
+        }
+    }
+
+    #[test]
+    fn bilingual_composition_preserves_recognized_english_and_telex() {
+        super::LARGE_VI.get_or_init(|| {
+            super::LanguageModel::with_counts(
+                include_str!("../../../core/data/vi.txt"),
+                include_str!("../../../core/data/vi.counts"),
+            )
+        });
+        for (keys, expected) in [
+            ("Test", "Test"),
+            ("was", "was"),
+            ("dof", "dò"),
+            ("how", "how"),
+            ("bans", "bán"),
+            ("duawf", "dừa"),
+            ("tieengs", "tiếng"),
+        ] {
+            assert_eq!(super::bilingual_telex(keys), expected);
         }
     }
 }

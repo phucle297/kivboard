@@ -48,6 +48,17 @@ class FeaturesTest {
         assertEquals(SpaceUndo("brb", "Hello", "brb"), spaceUndo("brb", "Hello", "brb", false))
     }
 
+    @Test fun toneCanResumeOnlyAfterErasingTheNextWord() {
+        val space = spaceUndo("do", "do", "do", true)!!
+        assertFalse(space.resumesOn('f'.code))
+        val typed = space.afterEdit("q", 'q'.code)!!
+        assertFalse(typed.resumesOn('f'.code))
+        val erased = typed.afterEdit("", BACKSPACE)!!
+        assertTrue(erased.resumesOn('f'.code))
+        assertFalse(erased.resumesOn('b'.code))
+        assertNull(SpaceUndo("brb", "Hello", "brb").afterEdit("q", 'q'.code))
+    }
+
     @Test fun pinnedClipsSurviveExpiryAndCopiesDoNotUnpinThem() {
         val now = CLIP_LIFETIME * 2
         val pinned = Clip("favorite", 1, true)
@@ -231,11 +242,12 @@ class FeaturesTest {
         assertFalse(profile.snapshot().contains("mai"))
     }
 
-    @Test fun searchUriSupportsOnlyComposition() {
+    @Test fun urlAndSearchUriSupportCompositionWithoutSuggestions() {
         val uri = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
         val search = EditorInfo.IME_ACTION_SEARCH
         assertEquals(EditorPolicy(true, false, true), editorPolicy(uri, search or EditorInfo.IME_FLAG_NO_EXTRACT_UI))
-        assertFalse(editorPolicy(uri, EditorInfo.IME_ACTION_GO).compose)
+        assertEquals(EditorPolicy(true, false, true), editorPolicy(uri, EditorInfo.IME_ACTION_GO))
+        assertEquals(EditorPolicy(true, false, true), editorPolicy(uri, EditorInfo.IME_ACTION_NONE))
         for (variation in listOf(InputType.TYPE_TEXT_VARIATION_PASSWORD,
             InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD, InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS)) {
             assertFalse(editorPolicy(InputType.TYPE_CLASS_TEXT or variation, search).compose)
@@ -246,11 +258,12 @@ class FeaturesTest {
 
     @Test fun literalSpellingIsBoundedAndResetsOnEdit() {
         var raw = ""
-        for (key in "test") raw = literalKeys(raw, raw.isEmpty(), key.code)
+        for (key in "test") raw = literalKeys(raw, raw, key.code)
         assertEquals("test", raw)
-        assertEquals("", literalKeys(raw, false, BACKSPACE))
-        assertEquals("", literalKeys("", false, 'a'.code))
-        assertEquals("", literalKeys("a".repeat(32), false, 'a'.code))
+        assertEquals("tes", literalKeys(raw, "test", BACKSPACE))
+        assertEquals("", literalKeys(raw, "tét", BACKSPACE))
+        assertEquals("", literalKeys("", "tét", 'a'.code))
+        assertEquals("", literalKeys("a".repeat(32), "â", 'a'.code))
     }
 
     private val emoji by lazy { EmojiCatalog(File("src/main/assets/emoji.tsv").inputStream()) }

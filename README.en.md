@@ -33,7 +33,7 @@ To try KivBoard on an emulator, install the debug APK, enable KivBoard in Androi
 
 Turn on **Keyboard → Show number row** to add `1–0` above the letters. This setting is off by default.
 
-With Vietnamese active, enable **Vietnamese VNI with number row** to use numeric modifiers, for example `tie61ng` → `tiếng`. Telex remains the default. Type `w` for `ư`, `W` for `Ư`, `ww` for a literal `w`, and `twf` for `từ`. With both English and Vietnamese enabled, **Keep English words in Telex** preserves a recognized English spelling when its Telex result is absent from the Vietnamese dictionary.
+With Vietnamese active, enable **Vietnamese VNI with number row** to use numeric modifiers, for example `tie61ng` → `tiếng`. Telex remains the default. Type `w` for `ư`, `W` for `Ư`, `ww` for a literal `w`, and `duawf` for `dừa`. With both English and Vietnamese enabled, **Keep English words in Telex** shows recognized English words as you type, without overriding a known Vietnamese result.
 
 In **Text shortcuts**, enter one mapping per line such as `brb=Be right back`. Type the shortcut followed by Space in a normal text field. Press Backspace immediately after Space to undo a replacement or autocorrection. Enable **Swipe left on Delete** to delete one word. Under **Keyboard**, choose one-handed mode for portrait typing or reorder toolbar shortcuts.
 

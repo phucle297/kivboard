@@ -35,6 +35,10 @@ fn enters_all_tones_and_vietnamese_letter_shapes() {
         ("mowis", "mới"),
         ("tuwf", "từ"),
         ("truowngf", "trường"),
+        ("duawf", "dừa"),
+        ("dduawf", "đừa"),
+        ("huasw", "hứa"),
+        ("quawts", "quắt"),
     ] {
         assert_eq!(type_keys(keys), expected, "{keys}");
     }
@@ -99,6 +103,7 @@ fn replaces_or_removes_marks_and_escapes_literal_keys() {
         ("ddd", "dd"),
         ("ddaaufz", "dau"),
         ("truoww", "truow"),
+        ("duaww", "duaw"),
     ] {
         assert_eq!(type_keys(keys), expected, "{keys}");
     }

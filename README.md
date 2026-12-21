@@ -33,7 +33,7 @@ Mỗi lần push lên `main`, [Android release APK](https://github.com/phucle297
 
 Bật **Keyboard → Hiện hàng phím số** để thêm `1–0` phía trên hàng chữ. Tùy chọn này mặc định tắt.
 
-Trong **Typing**, bật **Gõ VNI với hàng số** để dùng phím số khi bàn phím tiếng Việt đang hoạt động. Ví dụ, `tie61ng` → `tiếng`. Mặc định dùng Telex, với `w` → `ư`, `W` → `Ư`, `ww` → `w` và `twf` → `từ`. Khi bật cả tiếng Việt và tiếng Anh, **Giữ từ tiếng Anh khi gõ Telex** ưu tiên chuỗi phím tiếng Anh có trong từ điển nếu kết quả Telex không có trong từ điển tiếng Việt.
+Trong **Typing**, bật **Gõ VNI với hàng số** để dùng phím số khi bàn phím tiếng Việt đang hoạt động. Ví dụ, `tie61ng` → `tiếng`. Mặc định dùng Telex, với `w` → `ư`, `W` → `Ư`, `ww` → `w` và `duawf` → `dừa`. Khi bật cả tiếng Việt và tiếng Anh, **Giữ từ tiếng Anh khi gõ Telex** hiển thị từ tiếng Anh đã nhận diện ngay khi gõ, đồng thời vẫn ưu tiên kết quả Telex có trong từ điển tiếng Việt.
 
 Vào **Gõ tắt**, nhập mỗi dòng một mục như `dc=địa chỉ`, rồi gõ `dc` và nhấn cách trong ô văn bản thường. Nhấn xóa ngay sau dấu cách để hoàn tác việc mở rộng hoặc tự sửa. Để xóa nhanh một từ, bật **Vuốt phím xóa sang trái để xóa một từ**. Trong **Keyboard**, chọn bàn phím một tay ở màn hình dọc hoặc đổi thứ tự các nút trên thanh công cụ.
 
