@@ -88,6 +88,11 @@ tasks.configureEach {
 
 dependencies {
     implementation("com.google.android.play:feature-delivery:2.1.0")
+    constraints {
+        implementation("androidx.fragment:fragment:1.9.2") {
+            because("Play Feature Delivery pulls in obsolete Fragment 1.0.0 via play-services-basement")
+        }
+    }
     testImplementation("junit:junit:4.13.2")
 }
 
