@@ -65,6 +65,13 @@ internal data class KeyboardTheme(val dark: Boolean, val highlight: Highlight = 
     val onAccent = contrastInk(accent)
     val fill = custom?.let { mix(it, letter, 32) } ?: if (dark) highlight.darkFill else highlight.lightFill
     val accentText = if (contrastInk(accent) == contrastInk(surface)) mix(accent, ink, 65) else accent
+
+    // Keep the key area independent of the toolbar and settings surfaces.
+    val modifier = if (dark) action else letter
+    val doneFill = if (dark) fill else 0xFFBEC2C5.toInt()
+    val doneInk = if (dark) ink else 0xFF51565C.toInt()
+    fun keyBackgroundColors() = if (dark) intArrayOf(surface, surface) else
+        intArrayOf(0xFFD5D8DD.toInt(), 0xFFDFE2E7.toInt(), 0xFFE0E3E8.toInt())
 }
 
 internal fun resolveTheme(value: String?, night: Boolean, color: String? = null) = KeyboardTheme(

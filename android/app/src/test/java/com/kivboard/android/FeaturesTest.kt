@@ -142,6 +142,32 @@ class FeaturesTest {
         assertEquals(Tool.entries.size, order.size)
     }
 
+    @Test fun keyboardColorsDoNotRecolorTheToolbarOrDarkMode() {
+        val light = KeyboardTheme(false)
+        assertEquals("#E1E2E8", colorHex(light.surface))
+        assertEquals("#F6F6F8", colorHex(light.action))
+        assertEquals("#FFFFFF", colorHex(light.modifier))
+        assertEquals(listOf("#D5D8DD", "#DFE2E7", "#E0E3E8"), light.keyBackgroundColors().map(::colorHex))
+        assertEquals("#BEC2C5", colorHex(light.doneFill))
+        assertNotEquals(contrastInk(light.doneFill), contrastInk(light.doneInk))
+        val dark = KeyboardTheme(true)
+        assertTrue(dark.keyBackgroundColors().all { it == dark.surface })
+        assertEquals(dark.action, dark.modifier)
+        assertEquals(dark.fill, dark.doneFill)
+        assertEquals(dark.ink, dark.doneInk)
+    }
+
+    @Test fun doneUsesAnArrowAndOtherEditorActionsKeepTheirIconsOrLabels() {
+        assertEquals(R.drawable.key_done, editorActionIcon(EditorInfo.IME_ACTION_DONE))
+        assertEquals(R.drawable.key_search, editorActionIcon(EditorInfo.IME_ACTION_SEARCH))
+        assertEquals(R.drawable.key_enter, editorActionIcon(EditorInfo.IME_ACTION_NONE))
+        assertEquals(R.drawable.key_enter, editorActionIcon(EditorInfo.IME_ACTION_UNSPECIFIED))
+        for (action in listOf(EditorInfo.IME_ACTION_GO, EditorInfo.IME_ACTION_SEND,
+            EditorInfo.IME_ACTION_NEXT, EditorInfo.IME_ACTION_PREVIOUS)) {
+            assertNull(editorActionIcon(action))
+        }
+    }
+
     @Test fun customHighlightsRoundTripAndKeepTheMostRecentFive() {
         val rgb = 0xFFFFCE25.toInt()
         assertEquals(rgb, parseHex(" #ffce25 "))

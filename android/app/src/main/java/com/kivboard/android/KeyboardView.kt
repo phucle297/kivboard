@@ -35,6 +35,14 @@ internal const val KEYBOARD_HEIGHT = "keyboard_height_percent"
 internal const val SPLIT_LANDSCAPE = "split_landscape"
 internal const val NUMBER_ROW = "number_row"
 internal const val DIGITS = "1234567890"
+internal fun editorActionIcon(action: Int): Int? = when (action) {
+    EditorInfo.IME_ACTION_SEARCH -> R.drawable.key_search
+    EditorInfo.IME_ACTION_DONE -> R.drawable.key_done
+    EditorInfo.IME_ACTION_GO, EditorInfo.IME_ACTION_SEND,
+    EditorInfo.IME_ACTION_NEXT, EditorInfo.IME_ACTION_PREVIOUS -> null
+    else -> R.drawable.key_enter
+}
+
 internal fun primarySymbols(numberRow: Boolean, includeComma: Boolean = false): String {
     val page = if (numberRow) "!@#$%^&*()" + "-/:;[]{}\"" + "?'_+=<>"
         else DIGITS + "-/:;()&@\"" + "?!'#+=*"
@@ -212,9 +220,10 @@ internal class KeyboardView(
         EditorInfo.IME_ACTION_DONE -> R.string.action_done
         else -> null
     }?.let { context.getString(it) }
+    private val actionIcon = editorActionIcon(action)
 
     private fun enterKey(weight: Int = 2) = Key(
-        if (action == EditorInfo.IME_ACTION_SEARCH) "" else actionLabel.orEmpty(),
+        if (actionIcon != null) "" else actionLabel.orEmpty(),
         ENTER, weight, actionLabel ?: "Enter",
     )
 
@@ -320,7 +329,7 @@ internal class KeyboardView(
     private external fun adaptTap(bounds: IntArray, index: Int, x: Float, y: Float, state: FloatArray, learn: Boolean): Int
 
     init {
-        setBackgroundColor(palette.surface)
+        background = GradientDrawable(GradientDrawable.Orientation.TL_BR, palette.keyBackgroundColors())
         setPadding(sidePadding, dp(4), sidePadding, dp(4))
         if (Build.VERSION.SDK_INT >= 30) {
             setOnApplyWindowInsetsListener { view, insets ->
@@ -332,6 +341,8 @@ internal class KeyboardView(
         }
         for ((index, key) in keys.withIndex()) {
             val letterIndex = letters.indexOf(index)
+            val utility = key.code == LANGUAGE || key.code == VOICE || key.code == HIDE_KEYBOARD
+            val done = key.code == ENTER && action == EditorInfo.IME_ACTION_DONE
             var touchX = Float.NaN
             var touchY = Float.NaN
             var selected = letterIndex
@@ -369,24 +380,21 @@ internal class KeyboardView(
                     return super.dispatchTouchEvent(event)
                 }
 
-                private fun icon(id: Int) = context.getDrawable(id)?.mutate()?.apply { setTint(palette.ink) }
+                private fun icon(id: Int) = context.getDrawable(id)?.mutate()?.apply {
+                    setTint(if (done) palette.doneInk else palette.ink)
+                }
                 private val keyIcon = when (key.code) {
                     LANGUAGE -> icon(R.drawable.key_globe)
                     VOICE -> icon(R.drawable.key_mic)
                     HIDE_KEYBOARD -> icon(R.drawable.key_hide_keyboard)
                     EMOJI -> icon(R.drawable.key_emoji)
                     BACKSPACE -> icon(R.drawable.key_backspace)
-                    ENTER -> when {
-                        action == EditorInfo.IME_ACTION_SEARCH -> icon(R.drawable.key_search)
-                        actionLabel == null -> icon(R.drawable.key_enter)
-                        else -> null
-                    }
+                    ENTER -> actionIcon?.let { icon(it) }
                     shiftCode -> icon(R.drawable.key_shift)
                     else -> null
                 }
                 private val activeShift = if (key.code == shiftCode) icon(R.drawable.key_shift_on) else null
                 private val lockedShift = if (key.code == shiftCode) icon(R.drawable.key_caps_lock) else null
-                private val utility = key.code == LANGUAGE || key.code == VOICE || key.code == HIDE_KEYBOARD
                 private val iconSize = when (key.code) {
                     shiftCode -> portrait?.shiftIcon
                     BACKSPACE -> portrait?.deleteIcon
@@ -443,13 +451,16 @@ internal class KeyboardView(
                     cornerRadius = portrait?.cornerRadius ?: dp(8).toFloat()
                     setColor(when (key.code) {
                         LANGUAGE, VOICE, HIDE_KEYBOARD -> palette.surface
-                        ENTER -> palette.fill
+                        shiftCode, BACKSPACE -> palette.modifier
+                        ENTER -> if (done) palette.doneFill else palette.fill
                         in 'a'.code..'z'.code, in '0'.code..'9'.code, ' '.code, EMOJI, ','.code, '.'.code -> palette.letter
                         else -> palette.action
                     })
                 }
                 backgroundTintList = null
-                background = Keycap(RippleDrawable(ColorStateList.valueOf(palette.ripple), cap, null))
+                // The utility row shows the gradient through its ripple mask.
+                val ripple = ColorStateList.valueOf(palette.ripple)
+                background = Keycap(if (utility) RippleDrawable(ripple, null, cap) else RippleDrawable(ripple, cap, null))
                 if (key.code == ' '.code) enableCursorDrag(this)
                 if (key.code == BACKSPACE) enableDeleteRepeat(this)
                 if (portrait != null && key.code == '.'.code) {
