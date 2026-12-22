@@ -6,7 +6,7 @@ use kivboard_core::correction::correction;
 use kivboard_core::glide::decode_glide;
 use kivboard_core::language::LanguageModel;
 use kivboard_core::layout::{KeyBounds, Layout};
-use kivboard_core::telex::{handle_telex, handle_vni};
+use kivboard_core::telex::{handle_telex, handle_vni, unlikely_vietnamese};
 use kivboard_core::touch::Point;
 use kivboard_core::{EditAction, KeyEvent, handle_key};
 use std::sync::{LazyLock, OnceLock};
@@ -296,8 +296,8 @@ fn bilingual_telex(keys: &str) -> String {
     }
     if keys.len() >= 3
         && keys != word
-        && english_literal(keys)
-        && !dictionary(JNI_TRUE).is_some_and(|model| model.frequency(&word.to_lowercase()) > 0)
+        && (english_literal(keys) || unlikely_vietnamese(&word))
+        && dictionary(JNI_TRUE).is_none_or(|model| model.frequency(&word.to_lowercase()) == 0)
     {
         keys.to_owned()
     } else {
@@ -329,6 +329,16 @@ mod tests {
     }
 
     #[test]
+    fn bilingual_composition_recovers_unlisted_words_while_typing() {
+        for keys in [
+            "wuwa", "wuw", "WuWa", "WUWA", "Wukong", "kivboard", "webapp",
+        ] {
+            assert!(!super::english_literal(keys), "{keys}");
+            assert_eq!(super::bilingual_telex(keys), keys);
+        }
+    }
+
+    #[test]
     fn bilingual_composition_preserves_recognized_english_and_telex() {
         super::LARGE_VI.get_or_init(|| {
             super::LanguageModel::with_counts(
@@ -341,6 +351,18 @@ mod tests {
             ("was", "was"),
             ("dof", "dò"),
             ("how", "how"),
+            ("w", "ư"),
+            ("ww", "w"),
+            ("wu", "ưu"),
+            ("wa", "ưa"),
+            ("ws", "ứ"),
+            ("uw", "ư"),
+            ("uow", "ươ"),
+            ("twf", "từ"),
+            ("Xiusuu", "Xíuuu"),
+            ("truowngf", "trường"),
+            ("quawts", "quắt"),
+            ("gias", "giá"),
             ("bans", "bán"),
             ("duawf", "dừa"),
             ("tieengs", "tiếng"),

@@ -112,6 +112,30 @@ fn vowel(c: char) -> Option<(char, usize)> {
         .find_map(|row| row.iter().position(|&v| v == c).map(|tone| (row[0], tone)))
 }
 
+/// Strong evidence that Telex marked a foreign word. Allow unfinished
+/// syllables and unmarked results from explicit escapes such as `mass`.
+#[must_use]
+pub fn unlikely_vietnamese(word: &str) -> bool {
+    if word.is_ascii() {
+        return false;
+    }
+    let mut previous = None;
+    let mut past_vowels = false;
+    for c in word.chars().flat_map(char::to_lowercase) {
+        let Some((base, _)) = vowel(c) else {
+            past_vowels |= previous.is_some();
+            continue;
+        };
+        // A second vowel group belongs to another syllable. Allow ưo
+        // while typing ươ, alongside ưa, ưi and ưu.
+        if past_vowels || previous == Some('ư') && !matches!(base, 'a' | 'i' | 'u' | 'o' | 'ơ') {
+            return true;
+        }
+        previous = Some(base);
+    }
+    false
+}
+
 fn accented(base: char, tone: usize) -> char {
     VOWELS.iter().find(|row| row[0] == base).unwrap()[tone]
 }
