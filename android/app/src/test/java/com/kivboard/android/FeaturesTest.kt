@@ -17,9 +17,27 @@ class FeaturesTest {
         assertEquals(13f, reference.cornerRadius, 0.5f)
         val weights = reference.spaceRowWeights
         assertEquals(738 - 2 * reference.sidePadding, weights.sum())
-        val spaceLeft = reference.sidePadding + weights.take(3).sum() + (weights[3] - reference.spaceWidth) / 2
+        assertEquals(listOf(91, 91, 345, 73, 126), weights)
+        val spaceLeft = reference.sidePadding + weights.take(2).sum() + (weights[2] - reference.spaceWidth) / 2
         assertEquals(193, spaceLeft)
         assertEquals(528, spaceLeft + reference.spaceWidth)
+    }
+
+    @Test fun portraitUtilitiesKeepTheirCentresAndBothSymbolLayoutsOfferComma() {
+        val keys = PortraitKeys(738, "phone")
+        for (hide in listOf(false, true)) {
+            val weights = keys.utilityWeights(hide)
+            assertEquals(if (hide) 4 else 3, weights.size)
+            assertEquals(726, weights.sum())
+            assertEquals(73, keys.sidePadding + weights.first() / 2)
+            assertEquals(665, 738 - keys.sidePadding - weights.last() / 2)
+        }
+        for (numberRow in listOf(false, true)) {
+            val page = primarySymbols(numberRow, includeComma = true)
+            assertEquals(26, page.toSet().size)
+            assertEquals(1, page.count { it == ',' })
+            assertEquals(primarySymbols(numberRow), page.replace(',', '='))
+        }
     }
 
     @Test fun pku110ScalesByPhysicalPanelWidthAtEachRenderingResolution() {
@@ -31,6 +49,11 @@ class FeaturesTest {
         assertEquals(162, native.shiftWidth)
         assertEquals(650, native.spaceWidth)
         assertEquals(25.5f, native.cornerRadius, 0.01f)
+        assertEquals(PortraitKeys.IconSize(78, 72, 1), native.shiftIcon)
+        assertEquals(PortraitKeys.IconSize(75, 84, 1), native.deleteIcon)
+        assertEquals(PortraitKeys.IconSize(72, 73, -2), native.emojiIcon)
+        assertEquals(PortraitKeys.IconSize(103, 102, 28), native.globeIcon)
+        assertEquals(PortraitKeys.IconSize(102, 105, 26), native.voiceIcon)
         for (width in listOf(720, 1080, 1264, 1440)) {
             val keys = PortraitKeys(width, "pku110")
             val pixelsPerReferencePixel = (width / 1440.0) * 510 / 460

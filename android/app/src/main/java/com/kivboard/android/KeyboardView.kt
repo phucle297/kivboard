@@ -35,9 +35,12 @@ internal const val KEYBOARD_HEIGHT = "keyboard_height_percent"
 internal const val SPLIT_LANDSCAPE = "split_landscape"
 internal const val NUMBER_ROW = "number_row"
 internal const val DIGITS = "1234567890"
-internal fun primarySymbols(numberRow: Boolean) = if (numberRow) {
-    "!@#$%^&*()" + "-/:;[]{}\"" + "?'_+=<>"
-} else DIGITS + "-/:;()&@\"" + "?!'#+=*"
+internal fun primarySymbols(numberRow: Boolean, includeComma: Boolean = false): String {
+    val page = if (numberRow) "!@#$%^&*()" + "-/:;[]{}\"" + "?'_+=<>"
+        else DIGITS + "-/:;()&@\"" + "?!'#+=*"
+    // The equals sign is also on the second symbols page.
+    return if (includeComma) page.replace('=', ',') else page
+}
 internal const val MIN_KEYBOARD_HEIGHT = 80
 internal const val MAX_KEYBOARD_HEIGHT = 125
 internal const val DEFAULT_KEYBOARD_HEIGHT = 100
@@ -81,11 +84,27 @@ internal class PortraitKeys(width: Int, model: String) {
     val shiftWidth = (146 * scale).roundToInt()
     val spaceWidth = (586 * scale).roundToInt()
     val cornerRadius = 23 * scale
-    // Reference screen coordinates between the two 6 px gutters. Share
-    // the area before Space with the comma, keeping the period and Return.
-    val spaceRowWeights = listOf(66, 60, 56, 345, 73, 126)
+    // 123, emoji, Space, period and Return between the two 6 px gutters.
+    val spaceRowWeights = listOf(91, 91, 345, 73, 126)
     val gapX = (19 * scale).roundToInt()
     val gapY = rowHeight(100) - (135 * scale).roundToInt()
+
+    // Centres on the reference are 73 px from the screen edges. The
+    // optional dismiss key occupies part of the otherwise empty middle.
+    fun utilityWeights(hide: Boolean) = if (hide) listOf(134, 134, 324, 134) else listOf(134, 458, 134)
+
+    // Drawable viewports include transparent margins. Size them independently
+    // of Android's dp density, leaving the full button available for taps.
+    private fun icon(width: Int, height: Int, dy: Int = 0) =
+        IconSize((width * scale).roundToInt(), (height * scale).roundToInt(), (dy * scale).roundToInt())
+
+    data class IconSize(val width: Int, val height: Int, val offsetY: Int)
+    val shiftIcon = icon(70, 65, 1)
+    val deleteIcon = icon(68, 76, 1)
+    val emojiIcon = icon(65, 66, -2)
+    val enterIcon = icon(65, 65)
+    val globeIcon = icon(93, 92, 25)
+    val voiceIcon = icon(92, 95, 23)
 
     fun rowHeight(percent: Int) =
         (168 * scale * percent.coerceIn(MIN_KEYBOARD_HEIGHT, MAX_KEYBOARD_HEIGHT) / 100).roundToInt()
@@ -98,11 +117,14 @@ private class Keycap(cap: Drawable) : DrawableWrapper(cap) {
         private set
     var gapY = 0
         private set
+    var offsetX = 0
+        private set
 
-    fun setGaps(x: Int, y: Int) {
-        if (gapX == x && gapY == y) return
+    fun setGaps(x: Int, y: Int, offset: Int) {
+        if (gapX == x && gapY == y && offsetX == offset) return
         gapX = x
         gapY = y
+        offsetX = offset
         onBoundsChange(bounds)
         invalidateSelf()
     }
@@ -110,8 +132,9 @@ private class Keycap(cap: Drawable) : DrawableWrapper(cap) {
     override fun onBoundsChange(bounds: Rect) {
         val x = gapX.coerceAtMost(bounds.width())
         val y = gapY.coerceAtMost(bounds.height())
-        drawable?.setBounds(bounds.left + x / 2, bounds.top + y / 2,
-            bounds.right - (x - x / 2), bounds.bottom - (y - y / 2))
+        val left = (x / 2 + offsetX).coerceIn(0, x)
+        drawable?.setBounds(bounds.left + left, bounds.top + y / 2,
+            bounds.right - (x - left), bounds.bottom - (y - y / 2))
     }
 }
 
@@ -155,8 +178,13 @@ internal class KeyboardView(
 
     private val shiftCode = -8
     private val symbolsCode = -9
+    private val portrait = resources.configuration.let {
+        if (!oneHanded && !split && numberPad == null && it.orientation == Configuration.ORIENTATION_PORTRAIT &&
+            it.smallestScreenWidthDp < 600 && it.screenHeightDp >= it.screenWidthDp * 1.5f
+        ) PortraitKeys(resources.displayMetrics.widthPixels, Build.MODEL) else null
+    }
     private val symbolKeys = listOf(
-        primarySymbols(hasNumberRow),
+        primarySymbols(hasNumberRow, includeComma = portrait != null),
         "[]{}#%^*+=" + "_\\|~<>€£¥" + "•©®™§°…",
     ) + if (inputLanguage.accents.isEmpty()) emptyList() else
         listOf(inputLanguage.accents, inputLanguage.accents.map { if (it == 'ß') 'ẞ' else it.uppercaseChar() }.joinToString("")).map { accents ->
@@ -213,8 +241,9 @@ internal class KeyboardView(
             else -> keys
         }
     } + listOf(
-        listOf(Key("123", symbolsCode, 3, "Numbers and symbols"), Key("", EMOJI, description = "Emoji"),
-            Key(",", ','.code), Key("VI", ' '.code, 8, "Space"), Key(".", '.'.code), enterKey(3)),
+        listOfNotNull(Key("123", symbolsCode, 3, "Numbers and symbols"), Key("", EMOJI, description = "Emoji"),
+            Key(",", ','.code).takeIf { portrait == null }, Key("VI", ' '.code, 8, "Space"),
+            Key(".", '.'.code), enterKey(3)),
         listOfNotNull(Key("", LANGUAGE, 4), Key("", HIDE_KEYBOARD, 4, "Hide keyboard").takeIf { hasHideKey }) +
             listOf(null, Key("", VOICE, 4)),
     )
@@ -233,16 +262,12 @@ internal class KeyboardView(
             row.take(at) + listOf(null) + row.drop(at)
         } else row
     } else rows
-    private val portrait = resources.configuration.let {
-        if (!oneHanded && !split && numberPad == null && it.orientation == Configuration.ORIENTATION_PORTRAIT &&
-            it.smallestScreenWidthDp < 600 && it.screenHeightDp >= it.screenWidthDp * 1.5f
-        ) PortraitKeys(resources.displayMetrics.widthPixels, Build.MODEL) else null
-    }
     private val weights = cellsByRow.flatMapIndexed { index, row ->
         // Stagger the gap with the rows and keep every letter two units wide.
         // The bottom row straddles the gap with a shared, centered space bar.
         val widths = when {
             portrait != null && index == spaceRow -> portrait.spaceRowWeights
+            portrait != null && index == rows.lastIndex -> portrait.utilityWeights(hasHideKey)
             split && numberPad == null && index == spaceRow -> listOf(3, 2, 2, 10, 2, 5)
             else -> row.mapIndexed { column, key ->
                 key?.weight ?: when {
@@ -346,6 +371,9 @@ internal class KeyboardView(
 
                 private fun icon(id: Int) = context.getDrawable(id)?.mutate()?.apply { setTint(palette.ink) }
                 private val keyIcon = when (key.code) {
+                    LANGUAGE -> icon(R.drawable.key_globe)
+                    VOICE -> icon(R.drawable.key_mic)
+                    HIDE_KEYBOARD -> icon(R.drawable.key_hide_keyboard)
                     EMOJI -> icon(R.drawable.key_emoji)
                     BACKSPACE -> icon(R.drawable.key_backspace)
                     ENTER -> when {
@@ -358,11 +386,21 @@ internal class KeyboardView(
                 }
                 private val activeShift = if (key.code == shiftCode) icon(R.drawable.key_shift_on) else null
                 private val lockedShift = if (key.code == shiftCode) icon(R.drawable.key_caps_lock) else null
+                private val utility = key.code == LANGUAGE || key.code == VOICE || key.code == HIDE_KEYBOARD
+                private val iconSize = when (key.code) {
+                    shiftCode -> portrait?.shiftIcon
+                    BACKSPACE -> portrait?.deleteIcon
+                    EMOJI -> portrait?.emojiIcon
+                    ENTER -> portrait?.enterIcon
+                    LANGUAGE, HIDE_KEYBOARD -> portrait?.globeIcon
+                    VOICE -> portrait?.voiceIcon
+                    else -> null
+                }
 
                 override fun onDraw(canvas: Canvas) {
                     if (trackpad) return
                     super.onDraw(canvas)
-                    if (key.code == shiftCode && symbols) return
+                    if (text.isNotEmpty()) return
                     val drawable = when {
                         key.code != shiftCode -> keyIcon
                         capsLocked -> lockedShift
@@ -371,17 +409,15 @@ internal class KeyboardView(
                     }
                     drawable?.let { icon ->
                         val face = background as Keycap
-                        val cap = minOf(width - face.gapX, height - face.gapY)
-                        val size = (cap * 0.76f).roundToInt().coerceIn(0, icon.intrinsicWidth)
-                        val x = (width - size) / 2
-                        val y = (height - size) / 2
-                        icon.setBounds(x, y, x + size, y + size)
+                        val cap = minOf(width - face.gapX, height - face.gapY).coerceAtLeast(0)
+                        val limit = if (utility) minOf(width, height) else (cap * 0.76f).roundToInt()
+                        val w = minOf(limit, iconSize?.width ?: icon.intrinsicWidth)
+                        val h = minOf(limit, iconSize?.height ?: icon.intrinsicHeight)
+                        val x = (width - w) / 2 + face.offsetX
+                        val y = ((height - h) / 2 + (iconSize?.offsetY ?: 0)).coerceIn(0, height - h)
+                        icon.setBounds(x, y, x + w, y + h)
                         icon.draw(canvas)
                     }
-                }
-
-                override fun onDrawForeground(canvas: Canvas) {
-                    if (!trackpad) super.onDrawForeground(canvas)
                 }
             }.apply {
                 text = key.label
@@ -396,20 +432,13 @@ internal class KeyboardView(
                 if (portrait != null) {
                     includeFontPadding = false
                     letterSpacing = 0f
+                    if (key.code == symbolsCode) textScaleX = 0.96f
                     if (key.code == ' '.code) {
                         gravity = Gravity.BOTTOM or Gravity.END
                         textScaleX = 0.72f
                         setTextColor((palette.ink and 0x00ffffff) or 0x43000000)
                     }
                 }
-                val icon = when (key.code) {
-                    LANGUAGE -> R.drawable.key_globe
-                    HIDE_KEYBOARD -> R.drawable.key_hide_keyboard
-                    VOICE -> R.drawable.key_mic
-                    else -> 0
-                }
-                foregroundGravity = Gravity.CENTER
-                if (icon != 0) foreground = context.getDrawable(icon)?.mutate()?.apply { setTint(palette.ink) }
                 val cap = GradientDrawable().apply {
                     cornerRadius = portrait?.cornerRadius ?: dp(8).toFloat()
                     setColor(when (key.code) {
@@ -423,6 +452,14 @@ internal class KeyboardView(
                 background = Keycap(RippleDrawable(ColorStateList.valueOf(palette.ripple), cap, null))
                 if (key.code == ' '.code) enableCursorDrag(this)
                 if (key.code == BACKSPACE) enableDeleteRepeat(this)
+                if (portrait != null && key.code == '.'.code) {
+                    setOnLongClickListener {
+                        profile.interrupt()
+                        shiftState.interruptDoubleTap()
+                        onKey(','.code)
+                        true
+                    }
+                }
                 setOnClickListener {
                     if (key.code != BACKSPACE) profile.interrupt()
                     if (key.code != shiftCode) shiftState.interruptDoubleTap()
@@ -732,14 +769,12 @@ internal class KeyboardView(
     fun showListening(active: Boolean) {
         if (numberPad != null) return
         microphone.text = if (active) "×" else ""
-        microphone.foreground?.alpha = if (active) 0 else 255
         microphone.contentDescription = if (active) "Cancel dictation" else "Voice input"
     }
 
     fun emojiSearch(active: Boolean) {
         if (numberPad != null) return
         language.text = if (active) context.getString(R.string.abc) else ""
-        language.foreground?.alpha = if (active) 0 else 255
         language.isLongClickable = !active
         if (active) language.contentDescription = context.getString(R.string.emoji_letters)
     }
@@ -878,11 +913,20 @@ internal class KeyboardView(
                 }
                 (gap + extraX).coerceAtLeast(2)
             }
-            (key.background as Keycap).setGaps(gapX, gapY)
+            // Align the outer faces with Q and P without moving the shared
+            // touch boundaries beside Z and M.
+            val faceOffset = if (portrait == null) 0 else when (keys[i].code) {
+                shiftCode -> (portrait.gapX - (w - portrait.shiftWidth)) / 2
+                BACKSPACE -> ((w - portrait.shiftWidth) - portrait.gapX) / 2
+                else -> 0
+            }
+            (key.background as Keycap).setGaps(gapX, gapY, faceOffset.coerceIn(-gapX / 2, gapX / 2))
             val nominalSp = when (keys[i].code) {
                 in '0'.code..'9'.code -> 19f
                 ENTER -> 14f
-                ' '.code, LANGUAGE, symbolsCode -> 15f
+                symbolsCode -> if (portrait != null) 16.5f else 15f
+                '.'.code -> if (portrait != null) 24f else 22f
+                ' '.code, LANGUAGE -> 15f
                 shiftCode -> if (symbols) 13f else 22f
                 else -> 22f
             }
@@ -890,6 +934,11 @@ internal class KeyboardView(
             val capHeight = (h - gapY).coerceAtLeast(0)
             val capWidth = (w - gapX).coerceAtLeast(0)
             val metrics = resources.displayMetrics
+            if (portrait != null) when (keys[i].code) {
+                '.'.code -> key.setPadding(0, 0, 0, capHeight / 6)
+                symbolsCode -> key.setPadding(0, 0, 0, capHeight / 38)
+                shiftCode -> key.setPadding(0, 0, (-2 * faceOffset).coerceIn(0, gapX), 0)
+            }
             if (portrait != null && keys[i].code in 'a'.code..'z'.code) {
                 // Centre lowercase by x-height. Capitals and symbols use
                 // the normal centred baseline.

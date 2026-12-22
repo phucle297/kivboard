@@ -43,6 +43,8 @@ In **Text shortcuts**, enter one mapping per line such as `brb=Be right back`. T
 
 Double-tap **Shift** to turn on Caps Lock. A line appears under the arrow. Tap Shift once to unlock. Hold **Space** until the key labels disappear, then drag to move the cursor. Lift your finger to resume typing. A quick tap still inserts a space.
 
+On the full-width portrait phone layout, hold the period key to type a comma or tap **123** and select the comma. The equals sign is on the **#+=** page.
+
 Tap the globe to switch VI/EN or hold it to open settings. Tap **123** for numbers and symbols or **Shift** to capitalize the next letter. In ordinary text fields, tap the mic after granting permission and installing an on-device speech pack (Android 12+). Tap × to cancel. Tap the smiley to open the emoji picker. Tap **ABC** at bottom left to return to letters or the mic at bottom right to dictate. Choose a category along the bottom or tap **Search** and type `developer`. Hold a supported emoji to choose a skin tone. Enable history in settings to keep up to 16 recent emoji. The mic and emoji keys are disabled in private fields.
 
 Dark, Light and System apply to both the keyboard and settings. Under **Highlight color**, choose blue (default), purple, pink, orange, yellow, green or gray. Tap **Add color** to enter a hex code or use the RGB sliders. Hold a custom color to edit or delete it. The palette keeps the five most recently saved colors. The new 100% default uses 90% of the previous row height. Key size defaults to 4/5. Choose 5/5 for narrower gaps. Email address fields stay lowercase after a period. Tap Shift to capitalize manually.
