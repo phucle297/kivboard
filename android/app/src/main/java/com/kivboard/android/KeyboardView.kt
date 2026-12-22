@@ -79,6 +79,11 @@ internal class PortraitKeys(width: Int, model: String) {
     val sidePadding = ((width - 1269 * scale) / 2).roundToInt()
     val letterWidth = (108 * scale).roundToInt()
     val shiftWidth = (146 * scale).roundToInt()
+    val spaceWidth = (586 * scale).roundToInt()
+    val cornerRadius = 23 * scale
+    // Reference screen coordinates between the two 6 px gutters. Share
+    // the area before Space with the comma, keeping the period and Return.
+    val spaceRowWeights = listOf(66, 60, 56, 345, 73, 126)
     val gapX = (19 * scale).roundToInt()
     val gapY = rowHeight(100) - (135 * scale).roundToInt()
 
@@ -228,15 +233,24 @@ internal class KeyboardView(
             row.take(at) + listOf(null) + row.drop(at)
         } else row
     } else rows
+    private val portrait = resources.configuration.let {
+        if (!oneHanded && !split && numberPad == null && it.orientation == Configuration.ORIENTATION_PORTRAIT &&
+            it.smallestScreenWidthDp < 600 && it.screenHeightDp >= it.screenWidthDp * 1.5f
+        ) PortraitKeys(resources.displayMetrics.widthPixels, Build.MODEL) else null
+    }
     private val weights = cellsByRow.flatMapIndexed { index, row ->
         // Stagger the gap with the rows and keep every letter two units wide.
         // The bottom row straddles the gap with a shared, centered space bar.
-        val widths = if (split && numberPad == null && index == spaceRow) listOf(3, 2, 2, 10, 2, 5) else row.mapIndexed { column, key ->
-            key?.weight ?: when {
-                numberPad != null -> 2
-                index == rows.lastIndex -> if (hasHideKey) 8 else 12
-                split && column == splitColumn(index) -> 4
-                else -> 1
+        val widths = when {
+            portrait != null && index == spaceRow -> portrait.spaceRowWeights
+            split && numberPad == null && index == spaceRow -> listOf(3, 2, 2, 10, 2, 5)
+            else -> row.mapIndexed { column, key ->
+                key?.weight ?: when {
+                    numberPad != null -> 2
+                    index == rows.lastIndex -> if (hasHideKey) 8 else 12
+                    split && column == splitColumn(index) -> 4
+                    else -> 1
+                }
             }
         }
         if (index == 0) widths else listOf(0) + widths
@@ -259,11 +273,6 @@ internal class KeyboardView(
             field = size
             requestLayout()
         }
-    private val portrait = resources.configuration.let {
-        if (!oneHanded && !split && numberPad == null && it.orientation == Configuration.ORIENTATION_PORTRAIT &&
-            it.smallestScreenWidthDp < 600 && it.screenHeightDp >= it.screenWidthDp * 1.5f
-        ) PortraitKeys(resources.displayMetrics.widthPixels, Build.MODEL) else null
-    }
     private val sidePadding = portrait?.sidePadding ?: dp(4)
     var resizing = false
         set(value) {
@@ -384,6 +393,15 @@ internal class KeyboardView(
                 minWidth = 0
                 minimumWidth = 0
                 setPadding(0, 0, 0, 0)
+                if (portrait != null) {
+                    includeFontPadding = false
+                    letterSpacing = 0f
+                    if (key.code == ' '.code) {
+                        gravity = Gravity.BOTTOM or Gravity.END
+                        textScaleX = 0.72f
+                        setTextColor((palette.ink and 0x00ffffff) or 0x43000000)
+                    }
+                }
                 val icon = when (key.code) {
                     LANGUAGE -> R.drawable.key_globe
                     HIDE_KEYBOARD -> R.drawable.key_hide_keyboard
@@ -393,7 +411,7 @@ internal class KeyboardView(
                 foregroundGravity = Gravity.CENTER
                 if (icon != 0) foreground = context.getDrawable(icon)?.mutate()?.apply { setTint(palette.ink) }
                 val cap = GradientDrawable().apply {
-                    cornerRadius = dp(8).toFloat()
+                    cornerRadius = portrait?.cornerRadius ?: dp(8).toFloat()
                     setColor(when (key.code) {
                         LANGUAGE, VOICE, HIDE_KEYBOARD -> palette.surface
                         ENTER -> palette.fill
@@ -726,9 +744,9 @@ internal class KeyboardView(
         if (active) language.contentDescription = context.getString(R.string.emoji_letters)
     }
 
-    fun showLanguage(next: KeyboardLanguage?) {
+    fun showLanguage(next: KeyboardLanguage?, bilingual: Boolean) {
         if (numberPad != null) return
-        space.text = inputLanguage.tag.uppercase()
+        space.text = if (portrait != null && bilingual) "VI EN" else inputLanguage.tag.uppercase()
         language.contentDescription = if (next != null) "Switch to ${next.title}. Hold for settings"
             else "Open language settings"
     }
@@ -854,7 +872,9 @@ internal class KeyboardView(
             val gapX = if (portrait == null) insetX * 2 else {
                 val gap = when (keys[i].code) {
                     shiftCode, BACKSPACE -> w - portrait.shiftWidth
-                    else -> if (keys[i].weight == 2) w - portrait.letterWidth else portrait.gapX
+                    ' '.code -> w - portrait.spaceWidth
+                    in 'a'.code..'z'.code, in '0'.code..'9'.code -> w - portrait.letterWidth
+                    else -> portrait.gapX
                 }
                 (gap + extraX).coerceAtLeast(2)
             }
@@ -870,9 +890,27 @@ internal class KeyboardView(
             val capHeight = (h - gapY).coerceAtLeast(0)
             val capWidth = (w - gapX).coerceAtLeast(0)
             val metrics = resources.displayMetrics
+            if (portrait != null && keys[i].code in 'a'.code..'z'.code) {
+                // Centre lowercase by x-height. Capitals and symbols use
+                // the normal centred baseline.
+                val lower = !symbols && !shifted
+                key.setPadding(0, 0, 0, if (lower) (capHeight * 0.09f).roundToInt() else 0)
+                val stretch = if (lower) 1.02f else 1f
+                if (key.textScaleX != stretch) key.textScaleX = stretch
+            }
             labelPaint.set(key.paint)
-            labelPaint.textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, nominalSp, metrics) *
-                capHeight / dp(if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) 34 else 44)
+            labelPaint.textSize = when {
+                portrait == null -> TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, nominalSp, metrics) *
+                    capHeight / dp(if (landscape) 34 else 44)
+                keys[i].code == ' '.code -> {
+                    key.setPadding(0, 0, gapX / 2 + capHeight / 8, gapY / 2 + capHeight / 14)
+                    capHeight * 0.285f
+                }
+                // At standard font scale the reference has a 72 px em
+                // on a 135 px face. Honour Android's font size preference.
+                else -> TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, nominalSp, metrics) /
+                    (22f * metrics.density) * capHeight * (72f / 135f)
+            }
             labelPaint.getFontMetrics(labelMetrics)
             val labelHeight = labelMetrics.bottom - labelMetrics.top
             val labelWidth = labelPaint.measureText(key.text, 0, key.text.length)

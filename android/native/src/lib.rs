@@ -294,6 +294,18 @@ fn bilingual_telex(keys: &str) -> String {
             word = next;
         }
     }
+    // An explicit ow after a Vietnamese onset must show ơ immediately.
+    // The untoned syllable can be missing from the corpus even when its
+    // toned form is present (hơ → hở). A second w already escapes in Telex.
+    const ONSETS: &[&str] = &[
+        "", "b", "c", "ch", "d", "đ", "g", "gi", "h", "kh", "l", "m", "n", "ng", "nh", "ph", "qu",
+        "r", "s", "t", "th", "tr", "v", "x",
+    ];
+    if let Some(onset) = word.strip_suffix(['ơ', 'Ơ'])
+        && ONSETS.contains(&onset.to_lowercase().as_str())
+    {
+        return word;
+    }
     if keys.len() >= 3
         && keys != word
         && (english_literal(keys) || unlikely_vietnamese(&word))
@@ -339,6 +351,31 @@ mod tests {
     }
 
     #[test]
+    fn bilingual_telex_shows_the_horn_before_a_tone_or_escape() {
+        for (keys, expected) in [
+            ("h", "h"),
+            ("ho", "ho"),
+            ("how", "hơ"),
+            ("howr", "hở"),
+            ("howw", "how"),
+            ("How", "Hơ"),
+            ("Howr", "Hở"),
+            ("Howw", "How"),
+            ("HOW", "HƠ"),
+            ("HOWW", "HOW"),
+            ("cow", "cơ"),
+            ("coww", "cow"),
+            ("show", "show"),
+            ("know", "know"),
+            ("window", "window"),
+            ("however", "however"),
+            ("wuwa", "wuwa"),
+        ] {
+            assert_eq!(super::bilingual_telex(keys), expected, "{keys}");
+        }
+    }
+
+    #[test]
     fn bilingual_composition_preserves_recognized_english_and_telex() {
         super::LARGE_VI.get_or_init(|| {
             super::LanguageModel::with_counts(
@@ -350,7 +387,7 @@ mod tests {
             ("Test", "Test"),
             ("was", "was"),
             ("dof", "dò"),
-            ("how", "how"),
+            ("how", "hơ"),
             ("w", "ư"),
             ("ww", "w"),
             ("wu", "ưu"),

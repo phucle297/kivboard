@@ -13,6 +13,13 @@ class FeaturesTest {
         assertEquals(77, reference.rowHeight(100) - reference.gapY)
         assertEquals(96, reference.rowHeight(100))
         assertEquals(6, reference.sidePadding)
+        assertEquals(335, reference.spaceWidth)
+        assertEquals(13f, reference.cornerRadius, 0.5f)
+        val weights = reference.spaceRowWeights
+        assertEquals(738 - 2 * reference.sidePadding, weights.sum())
+        val spaceLeft = reference.sidePadding + weights.take(3).sum() + (weights[3] - reference.spaceWidth) / 2
+        assertEquals(193, spaceLeft)
+        assertEquals(528, spaceLeft + reference.spaceWidth)
     }
 
     @Test fun pku110ScalesByPhysicalPanelWidthAtEachRenderingResolution() {
@@ -22,10 +29,13 @@ class FeaturesTest {
         assertEquals(186, native.rowHeight(100))
         assertEquals(17, native.sidePadding)
         assertEquals(162, native.shiftWidth)
+        assertEquals(650, native.spaceWidth)
+        assertEquals(25.5f, native.cornerRadius, 0.01f)
         for (width in listOf(720, 1080, 1264, 1440)) {
             val keys = PortraitKeys(width, "pku110")
             val pixelsPerReferencePixel = (width / 1440.0) * 510 / 460
             assertEquals(108 * pixelsPerReferencePixel, keys.letterWidth.toDouble(), 0.5)
+            assertEquals(586 * pixelsPerReferencePixel, keys.spaceWidth.toDouble(), 0.5)
             assertEquals(135 * pixelsPerReferencePixel, (keys.rowHeight(100) - keys.gapY).toDouble(), 0.5)
             assertEquals(1269 * pixelsPerReferencePixel, (width - 2 * keys.sidePadding).toDouble(), 1.0)
             assertTrue(keys.rowHeight(80) < keys.rowHeight(100))

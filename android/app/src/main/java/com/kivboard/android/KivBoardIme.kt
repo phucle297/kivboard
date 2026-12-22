@@ -307,7 +307,7 @@ class KivBoardIme : InputMethodService() {
             cachedPredictions = ""
             typingBar?.let { updateWords(it) }
         }
-        keyboard?.showLanguage(nextLanguage)
+        keyboard?.showLanguage(nextLanguage, bilingual)
         configureTools()
         if (resizeBar?.visibility != View.VISIBLE && emojis?.visibility != View.VISIBLE) {
             typingBar?.visibility = typingBarVisibility()
@@ -380,7 +380,7 @@ class KivBoardIme : InputMethodService() {
         updateWords(top)
         val bar = EmojiBar(this, preferences, palette, ::type, { open, search ->
             keyboard?.emojiSearch(open && search)
-            if (!search) keyboard?.showLanguage(nextLanguage)
+            if (!search) keyboard?.showLanguage(nextLanguage, bilingual)
             top.visibility = if (open) View.GONE else typingBarVisibility()
             keyboard?.visibility = if (open && !search) View.GONE else View.VISIBLE
             updateAutoShift()
@@ -399,7 +399,7 @@ class KivBoardIme : InputMethodService() {
         keys.heightPercent = savedHeight()
         keys.keycapSize = preferences.savedKeycapSize()
         keys.showListening(false)
-        keys.showLanguage(nextLanguage)
+        keys.showLanguage(nextLanguage, bilingual)
         keys.resetTouch(canLearn, canCompose)
         val resize = ResizeBar(this, palette, keys) { percent ->
             endResize()

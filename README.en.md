@@ -35,6 +35,8 @@ Turn on **Keyboard → Show number row** to add `1–0` above the letters. This 
 
 With Vietnamese active, enable **Vietnamese VNI with number row** to use numeric modifiers, for example `tie61ng` → `tiếng`. Telex remains the default. Type `w` for `ư`, `W` for `Ư`, `ww` for a literal `w`, and `duawf` for `dừa`.
 
+In Telex, typing `how` gives `hơ` even with bilingual input enabled. Add `r` for `hở` or another `w` for the English word `how`.
+
 With both English and Vietnamese enabled, **Keep English words in Telex** preserves recognized English words and restores your original letters when the result looks unlikely to be a Vietnamese syllable. For example, typing `wuwa` shows `ư` → `ưu` → `wuw` → `wuwa`. Known Vietnamese words still take priority.
 
 In **Text shortcuts**, enter one mapping per line such as `brb=Be right back`. Type the shortcut followed by Space in a normal text field. Press Backspace immediately after Space to undo a replacement or autocorrection. Enable **Swipe left on Delete** to delete one word. Under **Keyboard**, choose one-handed mode for portrait typing or reorder toolbar shortcuts.
