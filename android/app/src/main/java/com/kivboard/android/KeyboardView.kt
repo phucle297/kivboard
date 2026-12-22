@@ -6,10 +6,11 @@ import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Rect
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
+import android.graphics.drawable.DrawableWrapper
 import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.RippleDrawable
 import android.os.Build
 import android.os.Bundle
@@ -66,6 +67,49 @@ internal fun keyboardRowHeight(screenHeightDp: Int, percent: Int, landscape: Boo
         .roundToInt().coerceIn(28, maximum)
 }
 
+// Portrait Safari keyboard on iPhone 15 Plus, measured at 738 × 1600 and
+// normalized to 1290 px wide. The 10 letter columns span 1269 px.
+internal class PortraitKeys(width: Int, model: String) {
+    // Android density is a UI preference. On PKU110 use panel PPI and
+    // account for a lower rendering resolution on the same physical panel.
+    private val scale = if (model.equals("PKU110", ignoreCase = true)) {
+        width / 1440f * (510f / 460f)
+    } else width / 1290f
+
+    val sidePadding = ((width - 1269 * scale) / 2).roundToInt()
+    val letterWidth = (108 * scale).roundToInt()
+    val shiftWidth = (146 * scale).roundToInt()
+    val gapX = (19 * scale).roundToInt()
+    val gapY = rowHeight(100) - (135 * scale).roundToInt()
+
+    fun rowHeight(percent: Int) =
+        (168 * scale * percent.coerceIn(MIN_KEYBOARD_HEIGHT, MAX_KEYBOARD_HEIGHT) / 100).roundToInt()
+}
+
+// An odd gap needs one extra pixel on just one side of the face. The
+// button still fills its entire cell, including the space between faces.
+private class Keycap(cap: Drawable) : DrawableWrapper(cap) {
+    var gapX = 0
+        private set
+    var gapY = 0
+        private set
+
+    fun setGaps(x: Int, y: Int) {
+        if (gapX == x && gapY == y) return
+        gapX = x
+        gapY = y
+        onBoundsChange(bounds)
+        invalidateSelf()
+    }
+
+    override fun onBoundsChange(bounds: Rect) {
+        val x = gapX.coerceAtMost(bounds.width())
+        val y = gapY.coerceAtMost(bounds.height())
+        drawable?.setBounds(bounds.left + x / 2, bounds.top + y / 2,
+            bounds.right - (x - x / 2), bounds.bottom - (y - y / 2))
+    }
+}
+
 // Constructed only by the IME with required callbacks, never inflated from XML.
 @android.annotation.SuppressLint("ViewConstructor")
 internal class KeyboardView(
@@ -73,6 +117,7 @@ internal class KeyboardView(
     val palette: KeyboardTheme,
     val letterRows: List<String>,
     val split: Boolean,
+    oneHanded: Boolean,
     inputLanguage: KeyboardLanguage,
     val hasHideKey: Boolean,
     val hasNumberRow: Boolean,
@@ -212,16 +257,14 @@ internal class KeyboardView(
             val size = value.coerceIn(MIN_KEYCAP_SIZE, MAX_KEYCAP_SIZE)
             if (field == size) return
             field = size
-            for (i in 0 until childCount) {
-                val key = getChildAt(i)
-                val cap = (key.background as? InsetDrawable)?.drawable ?: continue
-                key.background = insetKeycap(cap)
-            }
             requestLayout()
         }
-    private val capInsetX get() = dp(keycapInsetX(keycapSize))
-    private val capInsetY get() = (resources.displayMetrics.density * keycapInsetY(keycapSize,
-        resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE)).roundToInt().coerceAtLeast(1)
+    private val portrait = resources.configuration.let {
+        if (!oneHanded && !split && numberPad == null && it.orientation == Configuration.ORIENTATION_PORTRAIT &&
+            it.smallestScreenWidthDp < 600 && it.screenHeightDp >= it.screenWidthDp * 1.5f
+        ) PortraitKeys(resources.displayMetrics.widthPixels, Build.MODEL) else null
+    }
+    private val sidePadding = portrait?.sidePadding ?: dp(4)
     var resizing = false
         set(value) {
             field = value
@@ -244,12 +287,12 @@ internal class KeyboardView(
 
     init {
         setBackgroundColor(palette.surface)
-        setPadding(dp(4), dp(4), dp(4), dp(4))
+        setPadding(sidePadding, dp(4), sidePadding, dp(4))
         if (Build.VERSION.SDK_INT >= 30) {
             setOnApplyWindowInsetsListener { view, insets ->
                 val safe = (view.rootWindowInsets ?: insets)
                     .getInsetsIgnoringVisibility(WindowInsets.Type.navigationBars() or WindowInsets.Type.displayCutout())
-                view.setPadding(dp(4) + safe.left, dp(4), dp(4) + safe.right, dp(4) + safe.bottom)
+                view.setPadding(sidePadding + safe.left, dp(4), sidePadding + safe.right, dp(4) + safe.bottom)
                 insets
             }
         }
@@ -318,7 +361,8 @@ internal class KeyboardView(
                         else -> keyIcon
                     }
                     drawable?.let { icon ->
-                        val cap = minOf(width - capInsetX * 2, height - capInsetY * 2)
+                        val face = background as Keycap
+                        val cap = minOf(width - face.gapX, height - face.gapY)
                         val size = (cap * 0.76f).roundToInt().coerceIn(0, icon.intrinsicWidth)
                         val x = (width - size) / 2
                         val y = (height - size) / 2
@@ -358,7 +402,7 @@ internal class KeyboardView(
                     })
                 }
                 backgroundTintList = null
-                background = insetKeycap(RippleDrawable(ColorStateList.valueOf(palette.ripple), cap, null))
+                background = Keycap(RippleDrawable(ColorStateList.valueOf(palette.ripple), cap, null))
                 if (key.code == ' '.code) enableCursorDrag(this)
                 if (key.code == BACKSPACE) enableDeleteRepeat(this)
                 setOnClickListener {
@@ -699,7 +743,7 @@ internal class KeyboardView(
         // on each move while gliding or using the space bar as a trackpad.
         if (y >= paddingTop && x >= paddingLeft + width / 10f &&
             x < width - paddingRight - width / 10f) return super.dispatchTouchEvent(event)
-        val pad = dp(4)
+        val pad = sidePadding
         if (x < paddingLeft - pad || x >= width - paddingRight + pad || y < 0)
             return super.dispatchTouchEvent(event)
         val targetY = y.coerceAtLeast(paddingTop.toFloat())
@@ -781,7 +825,7 @@ internal class KeyboardView(
         return null
     }
 
-    fun rowHeightPx(percent: Int): Int = resources.configuration.let {
+    fun rowHeightPx(percent: Int): Int = portrait?.rowHeight(percent) ?: resources.configuration.let {
         dp(keyboardRowHeight(it.screenHeightDp, percent, it.orientation == Configuration.ORIENTATION_LANDSCAPE))
     }
 
@@ -795,11 +839,26 @@ internal class KeyboardView(
             val offset = keyCells[key] * 4
             cells.copyInto(letterBounds, index * 4, offset, offset + 4)
         }
+        val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        val insetX = dp(keycapInsetX(keycapSize))
+        fun insetY(size: Int) =
+            (resources.displayMetrics.density * keycapInsetY(size, landscape)).roundToInt().coerceAtLeast(1)
+        val extraX = 2 * (insetX - dp(keycapInsetX(DEFAULT_KEYCAP_SIZE)))
+        val gapY = if (portrait == null) insetY(keycapSize) * 2 else
+            (portrait.gapY + 2 * (insetY(keycapSize) - insetY(DEFAULT_KEYCAP_SIZE))).coerceAtLeast(2)
         for (i in 0 until childCount) {
             val offset = keyCells[i] * 4
             val w = if (cells == null) 0 else cells[offset + 2] - cells[offset]
             val h = if (cells == null) 0 else cells[offset + 3] - cells[offset + 1]
             val key = getChildAt(i) as Button
+            val gapX = if (portrait == null) insetX * 2 else {
+                val gap = when (keys[i].code) {
+                    shiftCode, BACKSPACE -> w - portrait.shiftWidth
+                    else -> if (keys[i].weight == 2) w - portrait.letterWidth else portrait.gapX
+                }
+                (gap + extraX).coerceAtLeast(2)
+            }
+            (key.background as Keycap).setGaps(gapX, gapY)
             val nominalSp = when (keys[i].code) {
                 in '0'.code..'9'.code -> 19f
                 ENTER -> 14f
@@ -808,8 +867,8 @@ internal class KeyboardView(
                 else -> 22f
             }
             // Measured key cells include the background insets; fit labels inside the keycap.
-            val capHeight = (h - capInsetY * 2).coerceAtLeast(0)
-            val capWidth = (w - capInsetX * 2).coerceAtLeast(0)
+            val capHeight = (h - gapY).coerceAtLeast(0)
+            val capWidth = (w - gapX).coerceAtLeast(0)
             val metrics = resources.displayMetrics
             labelPaint.set(key.paint)
             labelPaint.textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, nominalSp, metrics) *
@@ -843,9 +902,6 @@ internal class KeyboardView(
         if (resizing) canvas.drawRect(paddingLeft.toFloat(), 1f,
             (width - paddingRight).toFloat(), (height - paddingBottom).toFloat(), resizeOutline)
     }
-
-    private fun insetKeycap(cap: Drawable) =
-        InsetDrawable(cap, capInsetX, capInsetY, capInsetX, capInsetY)
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).roundToInt()
 }

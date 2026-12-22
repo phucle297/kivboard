@@ -7,6 +7,32 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class FeaturesTest {
+    @Test fun portraitLetterFacesFollowTheSafariReference() {
+        val reference = PortraitKeys(738, "phone")
+        assertEquals(62, reference.letterWidth)
+        assertEquals(77, reference.rowHeight(100) - reference.gapY)
+        assertEquals(96, reference.rowHeight(100))
+        assertEquals(6, reference.sidePadding)
+    }
+
+    @Test fun pku110ScalesByPhysicalPanelWidthAtEachRenderingResolution() {
+        val native = PortraitKeys(1440, "PKU110")
+        assertEquals(120, native.letterWidth)
+        assertEquals(150, native.rowHeight(DEFAULT_KEYBOARD_HEIGHT) - native.gapY)
+        assertEquals(186, native.rowHeight(100))
+        assertEquals(17, native.sidePadding)
+        assertEquals(162, native.shiftWidth)
+        for (width in listOf(720, 1080, 1264, 1440)) {
+            val keys = PortraitKeys(width, "pku110")
+            val pixelsPerReferencePixel = (width / 1440.0) * 510 / 460
+            assertEquals(108 * pixelsPerReferencePixel, keys.letterWidth.toDouble(), 0.5)
+            assertEquals(135 * pixelsPerReferencePixel, (keys.rowHeight(100) - keys.gapY).toDouble(), 0.5)
+            assertEquals(1269 * pixelsPerReferencePixel, (width - 2 * keys.sidePadding).toDouble(), 1.0)
+            assertTrue(keys.rowHeight(80) < keys.rowHeight(100))
+            assertTrue(keys.rowHeight(100) < keys.rowHeight(125))
+        }
+    }
+
     @Test fun touchProfilesIsolatePosturesAndOnlySaveAggregates() {
         val keys = (0..2).map { touchProfileKey(false, false, it) } +
             listOf(touchProfileKey(true, false, 0), touchProfileKey(true, true, 0))

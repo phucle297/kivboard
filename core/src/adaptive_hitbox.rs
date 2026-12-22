@@ -94,8 +94,8 @@ impl Profile {
         let common = self.estimate(X);
         let a = self.estimate(LEFT);
         let b = self.estimate(RIGHT);
-        // Use the same estimate on both sides of a shared edge. Independent
-        // thumb offsets matter most when they would cancel in a global mean.
+        // Use the same estimate on both sides of a shared edge. The thumbs
+        // can have very different offsets even when both drift the same way.
         let local = if edge.abs() <= 1. {
             (a + b) * 0.5
         } else if edge < 0. {
@@ -103,25 +103,28 @@ impl Profile {
         } else {
             b
         };
-        let weight = if a * b < 0. {
-            (a.abs().min(b.abs()) / 0.045).min(1.)
-        } else {
+        let samples = self.0[LEFT].min(self.0[RIGHT]);
+        let evidence = if samples < 5. {
             0.
+        } else {
+            (samples / 10.).min(1.)
         };
+        // A recent change of grip is visible in the short global window
+        // before it reaches the slower per-thumb means.
+        let lag = (common - common.clamp(a.min(b), a.max(b))).abs();
+        let weight = evidence * ((a - b).abs() / 0.09).min(1.) * (1. - lag / 0.035).max(0.);
         let mean = common + (local - common) * weight;
         mean.signum() * ((mean.abs() - 0.028).max(0.) * 1.5).min(LIMIT)
     }
 
-    fn vertical(&self, target_row: usize) -> f32 {
-        let local = self.estimate(target_row);
+    fn vertical(&self, first: usize, second: usize) -> f32 {
+        // Both directions must agree on the boundary. A poorly sampled row
+        // contributes little, and equal opposing offsets cancel.
+        let n = self.0[first] + self.0[second];
+        let local = (self.estimate(first) * self.0[first] + self.estimate(second) * self.0[second])
+            / n.max(1.);
         let common = self.estimate(Y);
-        // Favour a well-sampled row when different rows cancel each other.
-        let scale = if common * local < 0. || common.abs() < 0.04 {
-            1.
-        } else {
-            0.5
-        };
-        let weight = (self.0[target_row] / 16.).min(1.) * scale;
+        let weight = (n / 20.).min(1.);
         let mean = common + (local - common) * weight;
         mean.signum() * ((mean.abs() - 0.035).max(0.) * 1.25).min(LIMIT)
     }
@@ -138,8 +141,11 @@ impl Profile {
         let edge = if p.x < 0. { k.left } else { k.right };
         let dx = self.horizontal(edge as f32 - midpoint(keys));
         if p.y.abs() >= 0.5 - LIMIT {
-            // A staggered row can have two neighbours along the same edge.
-            // Require vertical crossing AND proximity to the other key's column.
+            // Near a staggered corner the closest centre may be across the
+            // row boundary. Compare squared distances, giving less weight
+            // to horizontal precision on the narrower axis.
+            let x = (p.x - dx).abs();
+            let nearest_x = x.min(1. - x);
             for (i, other) in keys.iter().enumerate() {
                 let adjacent = if p.y < 0. {
                     other.bottom == k.top
@@ -150,8 +156,13 @@ impl Profile {
                     continue;
                 }
                 let q = relative_position(other, point);
-                let dy = self.vertical(row(keys, other));
-                if (p.y - dy).abs() >= 0.5 && (q.x - dx).abs() < 0.38 {
+                let other_x = (q.x - dx).abs();
+                if other_x >= 0.5 {
+                    continue;
+                }
+                let dy = self.vertical(row(keys, k), row(keys, other));
+                let advantage = 0.3 * (nearest_x * nearest_x - other_x * other_x);
+                if (p.y - dy).abs() + advantage > 0.5 {
                     return i;
                 }
             }

@@ -84,3 +84,54 @@ fn vertical_adaptation_respects_stagger_and_outer_edges() {
     assert_eq!(model.select(&keys, 3, Point { x: 140., y: 115. }), 3);
     assert_eq!(model.select(&keys, 1, Point { x: 150., y: 1. }), 1);
 }
+
+#[test]
+fn one_thumb_drifting_must_not_move_the_other_thumbs_edge() {
+    let layout = Layout::fit(&[&[1; 4]], 400, 100).unwrap();
+    let keys = layout.keys();
+    let mut model = Profile::default();
+    for _ in 0..20 {
+        model.observe(keys, 0, Point { x: 70., y: 50. });
+        model.observe(keys, 3, Point { x: 351., y: 50. });
+    }
+    assert_eq!(model.select(keys, 1, Point { x: 106., y: 50. }), 0);
+    assert_eq!(model.select(keys, 3, Point { x: 306., y: 50. }), 3);
+}
+
+#[test]
+fn opposing_rows_cannot_steal_each_others_taps_at_the_same_boundary() {
+    let layout = Layout::fit(&[&[1], &[1]], 100, 200).unwrap();
+    let keys = layout.keys();
+    let mut model = Profile::default();
+    for _ in 0..20 {
+        model.observe(keys, 0, Point { x: 50., y: 70. });
+        model.observe(keys, 1, Point { x: 50., y: 130. });
+    }
+    for y in 88..112 {
+        let base = usize::from(y >= 100);
+        assert_eq!(
+            model.select(
+                keys,
+                base,
+                Point {
+                    x: 50.,
+                    y: y as f32
+                }
+            ),
+            base
+        );
+    }
+}
+
+#[test]
+fn staggered_corner_favors_the_closer_center_only_near_the_edge() {
+    let layout = Layout::fit(&[&[2, 2], &[1, 2, 1]], 200, 200).unwrap();
+    let mut keys = layout.keys().to_vec();
+    keys.remove(4);
+    keys.remove(2);
+    let model = Profile::default();
+    assert_eq!(model.select(&keys, 0, Point { x: 99., y: 98. }), 2);
+    assert_eq!(model.select(&keys, 1, Point { x: 101., y: 98. }), 2);
+    assert_eq!(model.select(&keys, 0, Point { x: 99., y: 87. }), 0);
+    assert_eq!(model.select(&keys, 0, Point { x: 50., y: 99. }), 0);
+}

@@ -389,7 +389,7 @@ class KivBoardIme : InputMethodService() {
         }
         emojis = bar
         val profileKey = currentProfileKey()
-        val keys = KeyboardView(this, palette, rows, splitLandscape(), activeLanguage, hasHideKey,
+        val keys = KeyboardView(this, palette, rows, splitLandscape(), currentHand != 0, activeLanguage, hasHideKey,
             numberRow(), numberPad, currentAction, profileKey, TouchProfile(preferences.getString(profileKey, null)),
             ::type, ::openSettings, ::glideEnabled, ::typeGlide,
             ::cursorEnabled, ::moveCursor, ::deleteRepeatedly,
