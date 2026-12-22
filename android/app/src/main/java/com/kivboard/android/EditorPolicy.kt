@@ -51,8 +51,10 @@ internal fun sentenceStart(before: CharSequence?): Boolean {
 internal fun editorPolicy(type: Int, options: Int): EditorPolicy {
     val variation = type and InputType.TYPE_MASK_VARIATION
     val actionSearch = options and EditorInfo.IME_MASK_ACTION == EditorInfo.IME_ACTION_SEARCH
+    // Some live query fields disable suggestions and use Done instead of Search.
     val restricted = variation == InputType.TYPE_TEXT_VARIATION_FILTER ||
-        variation == InputType.TYPE_TEXT_VARIATION_URI
+        variation == InputType.TYPE_TEXT_VARIATION_URI ||
+        type and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS != 0
     val compose = type and InputType.TYPE_MASK_CLASS == InputType.TYPE_CLASS_TEXT && when (variation) {
         InputType.TYPE_TEXT_VARIATION_NORMAL, InputType.TYPE_TEXT_VARIATION_SHORT_MESSAGE,
         InputType.TYPE_TEXT_VARIATION_LONG_MESSAGE, InputType.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT,
@@ -61,11 +63,20 @@ internal fun editorPolicy(type: Int, options: Int): EditorPolicy {
     }
     return EditorPolicy(
         compose,
-        compose && !restricted && type and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS == 0 &&
-            options and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING == 0,
+        compose && !restricted && options and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING == 0,
         compose && (restricted || actionSearch),
     )
 }
+
+// A search widget can retire its connection between a selection update and
+// restartInput, even twice during one replacement. A missing read can wait for
+// the next connection, but never authorizes a replacement.
+internal fun keepSearchWord(start: Int, end: Int, suffixMatches: Boolean?) =
+    start == end && suffixMatches != false
+
+internal fun matchesWordBeforeCursor(text: CharSequence, start: Int, end: Int, word: String) =
+    start == end && start in word.length..text.length &&
+        text.regionMatches(start - word.length, word, 0, word.length)
 
 // Backspace after a space can reopen an unchanged Vietnamese syllable, too.
 internal data class SpaceUndo(

@@ -256,6 +256,34 @@ class FeaturesTest {
         assertFalse(editorPolicy(InputType.TYPE_CLASS_TEXT, search or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING).suggest)
     }
 
+    @Test fun liveQueriesWithoutSearchActionStillSupportTelex() {
+        val query = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+        assertEquals(EditorPolicy(true, false, true), editorPolicy(query, EditorInfo.IME_ACTION_DONE))
+        for (variation in listOf(InputType.TYPE_TEXT_VARIATION_PASSWORD,
+            InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD, InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD,
+            InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS)) {
+            assertEquals(EditorPolicy(false, false, false), editorPolicy(query or variation, EditorInfo.IME_ACTION_SEARCH))
+        }
+    }
+
+    @Test fun searchRestartsKeepTheWordOnlyUntilSelectionOrTextChanges() {
+        assertTrue(keepSearchWord(3, 3, null))
+        assertTrue(keepSearchWord(3, 3, true))
+        assertFalse(keepSearchWord(3, 3, false))
+        assertFalse(keepSearchWord(1, 3, null))
+        assertFalse(keepSearchWord(1, 3, true))
+    }
+
+    @Test fun directEditsRequireTheExactWordBeforeACollapsedCursor() {
+        val query = "áo tiếng việt"
+        assertTrue(matchesWordBeforeCursor(query, 8, 8, "tiếng"))
+        assertFalse(matchesWordBeforeCursor(query, 8, 9, "tiếng"))
+        assertFalse(matchesWordBeforeCursor(query, 7, 7, "tiếng"))
+        assertFalse(matchesWordBeforeCursor(query, 8, 8, "tiêng"))
+        assertFalse(matchesWordBeforeCursor(query, -1, -1, "tiếng"))
+        assertFalse(matchesWordBeforeCursor(query, 30, 30, "tiếng"))
+    }
+
     @Test fun literalSpellingIsBoundedAndResetsOnEdit() {
         var raw = ""
         for (key in "test") raw = literalKeys(raw, raw, key.code)

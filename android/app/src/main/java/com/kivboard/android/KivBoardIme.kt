@@ -2,6 +2,7 @@ package com.kivboard.android
 
 import android.content.Intent
 import android.inputmethodservice.InputMethodService
+import android.os.Build
 import android.os.SystemClock
 import android.text.InputType
 import android.view.KeyEvent
@@ -211,7 +212,9 @@ class KivBoardIme : InputMethodService() {
         canCompose = policy.compose
         canLearn = policy.suggest
         searchField = policy.search
-        if (directTelex && pending != null && currentInputConnection?.matchesSuffix(pending) == true) {
+        if (directTelex && pending != null && attribute != null && keepSearchWord(
+                attribute.initialSelStart, attribute.initialSelEnd, currentInputConnection?.matchesSuffix(pending),
+            )) {
             literal = pendingKeys
             composing = pending
         }
@@ -268,7 +271,7 @@ class KivBoardIme : InputMethodService() {
             else spaceCaret = newSelEnd
         }
         if (directTelex && composing.isNotEmpty()) {
-            if (newSelStart != newSelEnd || currentInputConnection?.matchesSuffix(composing) != true)
+            if (!keepSearchWord(newSelStart, newSelEnd, currentInputConnection?.matchesSuffix(composing)))
                 composing = ""
         } else if (composing.isNotEmpty() && (newSelStart != candidatesEnd || newSelEnd != candidatesEnd)) {
             composing = ""
@@ -645,7 +648,7 @@ class KivBoardIme : InputMethodService() {
             showKeyboard()
             return
         }
-        if (directTelex && composing.isNotEmpty() && !connection.matchesSuffix(composing)) composing = ""
+        if (directTelex && composing.isNotEmpty() && connection.matchesSuffix(composing) != true) composing = ""
         if (key == BACKSPACE && composing.isEmpty()) {
             if (last != null && reopenWord(connection, last)) return
             sendDownUpKeyEvents(android.view.KeyEvent.KEYCODE_DEL)
@@ -695,11 +698,19 @@ class KivBoardIme : InputMethodService() {
         if (written && telex) undo = last?.afterEdit(next, key)
     }
 
-    private fun InputConnection.matchesSuffix(word: String) =
-        getSelectedText(0).isNullOrEmpty() && getTextBeforeCursor(word.length, 0)?.toString() == word
+    private fun InputConnection.matchesSuffix(word: String): Boolean? {
+        // Read the selection and its prefix together when the editor supports it.
+        if (Build.VERSION.SDK_INT >= 31) {
+            getSurroundingText(word.length, 0, 0)?.let {
+                return matchesWordBeforeCursor(it.text, it.selectionStart, it.selectionEnd, word)
+            }
+        }
+        if (!getSelectedText(0).isNullOrEmpty()) return false
+        return getTextBeforeCursor(word.length, 0)?.endsWith(word)
+    }
 
     private fun reopenWord(connection: InputConnection, last: SpaceUndo): Boolean {
-        if (!canCompose || !connection.matchesSuffix(last.new + " ")) return false
+        if (!canCompose || connection.matchesSuffix(last.new + " ") != true) return false
         connection.beginBatchEdit()
         try {
             if (last.old == last.new && (directTelex || last.caret > last.old.length)) {
@@ -731,9 +742,21 @@ class KivBoardIme : InputMethodService() {
         if (text == composing) return true
         val shared = composing.commonPrefixWith(text).length
         if (shared == composing.length) return connection.commitText(text.substring(shared), 1)
+        // A query listener can restart input between deletion and insertion.
+        // Use one editor operation when the absolute cursor position is known.
+        if (Build.VERSION.SDK_INT >= 34) {
+            val context = connection.getSurroundingText(composing.length, 0, 0)
+            if (context != null && context.offset >= 0) {
+                if (!matchesWordBeforeCursor(context.text, context.selectionStart, context.selectionEnd, composing))
+                    return false
+                val end = context.offset + context.selectionStart
+                val start = end - (composing.length - shared)
+                return connection.replaceText(start, end, text.substring(shared), 1, null)
+            }
+        }
         connection.beginBatchEdit()
         return try {
-            if (!connection.matchesSuffix(composing)) return false
+            if (connection.matchesSuffix(composing) != true) return false
             val removed = composing.substring(shared)
             if (!connection.deleteSurroundingText(removed.length, 0)) return false
             if (shared == text.length || connection.commitText(text.substring(shared), 1)) true
