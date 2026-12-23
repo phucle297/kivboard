@@ -90,10 +90,11 @@ internal class PortraitKeys(width: Int, model: String) {
     val sidePadding = ((width - 1269 * scale) / 2).roundToInt()
     val letterWidth = (108 * scale).roundToInt()
     val shiftWidth = (146 * scale).roundToInt()
-    val spaceWidth = (586 * scale).roundToInt()
+    val spaceWidth = (607 * scale).roundToInt()
     val cornerRadius = 23 * scale
-    // 123, emoji, Space, period and Return between the two 6 px gutters.
-    val spaceRowWeights = listOf(91, 91, 345, 73, 126)
+    // Give Space 12 more reference pixels on its right edge. Move the
+    // visible edge and touch boundary together, keeping Return in place.
+    val spaceRowWeights = listOf(91, 91, 357, 61, 126)
     val gapX = (19 * scale).roundToInt()
     val gapY = rowHeight(100) - (135 * scale).roundToInt()
 

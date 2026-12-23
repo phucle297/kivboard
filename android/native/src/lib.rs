@@ -284,6 +284,39 @@ fn english_literal(input: &str) -> bool {
         .is_ok()
 }
 
+// A direct modifier on a Vietnamese vowel wins even if the resulting
+// syllable is missing from the dictionary. Keep the same priority when
+// the modifier is repeated to escape it (his → hí, hiss → his).
+fn explicit_telex(keys: &str) -> bool {
+    let lower = keys.to_ascii_lowercase();
+    let vowels = ['a', 'e', 'i', 'o', 'u', 'y'];
+    let Some(first_vowel) = lower.find(vowels) else {
+        return false;
+    };
+    // In "gi" and "qu" the second letter joins the onset before a vowel.
+    let (onset, rhyme) =
+        if (lower.starts_with("gi") || lower.starts_with("qu")) && lower[2..].starts_with(vowels) {
+            lower.split_at(2)
+        } else {
+            lower.split_at(first_vowel)
+        };
+    const ONSETS: &[&str] = &[
+        "", "b", "c", "ch", "d", "dd", "g", "gh", "gi", "h", "k", "kh", "l", "m", "n", "ng", "ngh",
+        "nh", "p", "ph", "qu", "r", "s", "t", "th", "tr", "v", "x",
+    ];
+    if !ONSETS.contains(&onset) {
+        return false;
+    }
+    let [vowel, modifier, rest @ ..] = rhyme.as_bytes() else {
+        return false;
+    };
+    let tone = |key: &u8| b"sfrxj".contains(key);
+    let shape = matches!((vowel, modifier), (b'a' | b'o' | b'u', b'w'))
+        || vowel == modifier && b"aeo".contains(vowel);
+    (shape || tone(modifier))
+        && (rest.is_empty() || rest == [*modifier] || shape && matches!(rest, [key] if tone(key)))
+}
+
 fn bilingual_telex(keys: &str) -> String {
     let mut word = String::new();
     for key in keys.chars() {
@@ -294,21 +327,10 @@ fn bilingual_telex(keys: &str) -> String {
             word = next;
         }
     }
-    // An explicit ow after a Vietnamese onset must show ơ immediately.
-    // The untoned syllable can be missing from the corpus even when its
-    // toned form is present (hơ → hở). A second w already escapes in Telex.
-    const ONSETS: &[&str] = &[
-        "", "b", "c", "ch", "d", "đ", "g", "gi", "h", "kh", "l", "m", "n", "ng", "nh", "ph", "qu",
-        "r", "s", "t", "th", "tr", "v", "x",
-    ];
-    if let Some(onset) = word.strip_suffix(['ơ', 'Ơ'])
-        && ONSETS.contains(&onset.to_lowercase().as_str())
-    {
-        return word;
-    }
     if keys.len() >= 3
         && keys != word
         && (english_literal(keys) || unlikely_vietnamese(&word))
+        && !explicit_telex(keys)
         && dictionary(JNI_TRUE).is_none_or(|model| model.frequency(&word.to_lowercase()) == 0)
     {
         keys.to_owned()
@@ -351,6 +373,32 @@ mod tests {
     }
 
     #[test]
+    fn bilingual_telex_prioritizes_modifiers_and_their_escapes() {
+        for (keys, expected) in [
+            ("hi", "hi"),
+            ("his", "hí"),
+            ("hiss", "his"),
+            ("His", "Hí"),
+            ("Hiss", "His"),
+            ("HIS", "HÍ"),
+            ("HISS", "HIS"),
+            ("the", "the"),
+            ("thee", "thê"),
+            ("theee", "thee"),
+            ("Thee", "Thê"),
+            ("thees", "thế"),
+            ("her", "hẻ"),
+            ("herr", "her"),
+            ("see", "sê"),
+            ("seee", "see"),
+            ("seeking", "seeking"),
+            ("history", "history"),
+        ] {
+            assert_eq!(super::bilingual_telex(keys), expected, "{keys}");
+        }
+    }
+
+    #[test]
     fn bilingual_telex_shows_the_horn_before_a_tone_or_escape() {
         for (keys, expected) in [
             ("h", "h"),
@@ -386,6 +434,12 @@ mod tests {
         for (keys, expected) in [
             ("Test", "Test"),
             ("was", "was"),
+            ("his", "hí"),
+            ("hiss", "his"),
+            ("thee", "thê"),
+            ("theee", "thee"),
+            ("history", "history"),
+            ("class", "class"),
             ("dof", "dò"),
             ("how", "hơ"),
             ("w", "ư"),

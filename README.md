@@ -35,9 +35,9 @@ Bật **Keyboard → Hiện hàng phím số** để thêm `1–0` phía trên h
 
 Trong **Typing**, bật **Gõ VNI với hàng số** để dùng phím số khi bàn phím tiếng Việt đang hoạt động. Ví dụ, `tie61ng` → `tiếng`. Mặc định dùng Telex, với `w` → `ư`, `W` → `Ư`, `ww` → `w` và `duawf` → `dừa`.
 
-Khi dùng Telex, gõ `how` để được `hơ` ngay cả khi đang bật chế độ song ngữ. Gõ tiếp `r` để được `hở` hoặc thêm một chữ `w` để viết từ tiếng Anh `how`.
+Ở chế độ VI, bàn phím ưu tiên Telex khi bạn gõ dấu ngay sau nguyên âm, kể cả khi chuỗi phím trùng với một từ tiếng Anh. Ví dụ, `his` → `hí`, `His` → `Hí`, `thee` → `thê`, `how` → `hơ` và `howr` → `hở`. Gõ lặp phím vừa dùng để lấy lại chữ gốc, như `hiss` → `his`, `theee` → `thee` hoặc `howw` → `how`.
 
-Khi bật cả tiếng Việt và tiếng Anh, **Giữ từ tiếng Anh khi gõ Telex** giữ nguyên các từ tiếng Anh đã nhận diện và khôi phục các chữ đã gõ nếu kết quả Telex có vẻ không phải là một âm tiết tiếng Việt. Ví dụ, khi gõ `wuwa`, bạn sẽ thấy lần lượt `ư` → `ưu` → `wuw` → `wuwa`. Bàn phím vẫn ưu tiên kết quả có trong từ điển tiếng Việt.
+Khi bật cả tiếng Việt và tiếng Anh, **Giữ từ tiếng Anh khi gõ Telex** có thể khôi phục chữ gốc khi bạn gõ tiếp thành từ tiếng Anh như `history` hoặc khi kết quả khó là một âm tiết tiếng Việt. Ví dụ, khi gõ `wuwa`, bạn sẽ thấy lần lượt `ư` → `ưu` → `wuw` → `wuwa`.
 
 Vào **Gõ tắt**, nhập mỗi dòng một mục như `dc=địa chỉ`, rồi gõ `dc` và nhấn cách trong ô văn bản thường. Nhấn xóa ngay sau dấu cách để hoàn tác việc mở rộng hoặc tự sửa. Để xóa nhanh một từ, bật **Vuốt phím xóa sang trái để xóa một từ**. Trong **Keyboard**, chọn bàn phím một tay ở màn hình dọc hoặc đổi thứ tự các nút trên thanh công cụ.
 
