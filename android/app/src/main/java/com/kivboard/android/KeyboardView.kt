@@ -211,6 +211,10 @@ internal class KeyboardView(
     private val shifted get() = shiftState.shifted
     val capsLocked get() = shiftState.locked
     private var symbols = false
+        set(value) {
+            if (field != value && symbolGrid !== baseGrid) requestLayout()
+            field = value
+        }
     private val numberRows = if (hasNumberRow) listOf(DIGITS.map { Key(it.toString(), it.code) }) else emptyList()
     private val actionLabel = when (action) {
         EditorInfo.IME_ACTION_SEARCH -> R.string.action_search
@@ -243,11 +247,11 @@ internal class KeyboardView(
         )
     }
 
-    private val rows = if (numberPad != null) numericRows(numberPad) else numberRows + letterRows.mapIndexed { row, letters ->
+    private fun textRows(layout: List<String>) = numberRows + layout.mapIndexed { row, letters ->
         val keys = letters.map { Key(it.toString(), it.code) }
-        when (row) {
-            1 -> listOf(null) + keys + null // Half-key gutters stagger the home row.
-            2 -> listOf(Key("", shiftCode, 3, "Shift")) + keys + Key("", BACKSPACE, 3, "Backspace")
+        when {
+            rowGutter(row, keys.size) -> listOf(null) + keys + null
+            row == 2 -> listOf(Key("", shiftCode, 3, "Shift")) + keys + Key("", BACKSPACE, 3, "Backspace")
             else -> keys
         }
     } + listOf(
@@ -263,35 +267,51 @@ internal class KeyboardView(
     private lateinit var shift: Button
     private lateinit var mode: Button
     private lateinit var space: Button
+    private val rows = if (numberPad != null) numericRows(numberPad) else textRows(letterRows)
+    private val keys = rows.flatten().filterNotNull()
     val rowCount get() = rows.size
     private val spaceRow = numberRows.size + letterRows.size
-    private fun splitColumn(index: Int) = if (index == numberRows.size + 1) 6 else 5
-    private val cellsByRow = if (split && numberPad == null) rows.mapIndexed { index, row ->
-        if (index < spaceRow) {
-            val at = splitColumn(index)
-            row.take(at) + listOf(null) + row.drop(at)
-        } else row
-    } else rows
-    private val weights = cellsByRow.flatMapIndexed { index, row ->
-        // Stagger the gap with the rows and keep every letter two units wide.
-        // The bottom row straddles the gap with a shared, centered space bar.
-        val widths = when {
-            portrait != null && index == spaceRow -> portrait.spaceRowWeights
-            portrait != null && index == rows.lastIndex -> portrait.utilityWeights(hasHideKey)
-            split && numberPad == null && index == spaceRow -> listOf(3, 2, 2, 10, 2, 5)
-            else -> row.mapIndexed { column, key ->
-                key?.weight ?: when {
-                    numberPad != null -> 2
-                    index == rows.lastIndex -> if (hasHideKey) 8 else 12
-                    split && column == splitColumn(index) -> 4
-                    else -> 1
+    private data class Grid(val weights: IntArray, val keyCells: IntArray)
+
+    // Keep one set of buttons (and listeners) when Shift moves to a different
+    // slot on 123. Number-pad keys and the shared bottom rows never move.
+    private fun gridFor(layout: List<List<Key?>>): Grid {
+        val cells = IntArray(keys.size)
+        val slots = keys.withIndex().associate { it.value.code to it.index }
+        var cell = 0
+        val weights = buildList {
+            layout.forEachIndexed { index, row ->
+                if (index != 0) add(0)
+                val splitAt = if (split && numberPad == null && index < spaceRow) (row.size + 1) / 2 else -1
+                val widths = when {
+                    portrait != null && index == spaceRow -> portrait.spaceRowWeights
+                    portrait != null && index == rows.lastIndex -> portrait.utilityWeights(hasHideKey)
+                    split && numberPad == null && index == spaceRow -> listOf(3, 2, 2, 10, 2, 5)
+                    else -> null
+                }
+                row.forEachIndexed { column, key ->
+                    if (column == splitAt) {
+                        add(4)
+                        cell++
+                    }
+                    if (key != null) cells[slots.getValue(key.code)] = cell
+                    add(widths?.get(column) ?: key?.weight ?: when {
+                        numberPad != null -> 2
+                        index == rows.lastIndex -> if (hasHideKey) 8 else 12
+                        else -> 1
+                    })
+                    cell++
                 }
             }
         }
-        if (index == 0) widths else listOf(0) + widths
-    }.toIntArray()
-    private val keyCells = cellsByRow.flatten().mapIndexedNotNull { index, key -> index.takeIf { key != null } }
-    private val keys = rows.flatten().filterNotNull()
+        return Grid(weights.toIntArray(), cells)
+    }
+    private val baseGrid = gridFor(rows)
+    private val symbolGrid by lazy {
+        val slots = symbolSlotRows(letterRows)
+        if (slots == letterRows) baseGrid else gridFor(textRows(slots))
+    }
+    private val grid get() = if (symbols) symbolGrid else baseGrid
     private val letters = keys.indices.filter { keys[it].code in 'a'.code..'z'.code }
     private var bounds: IntArray? = null
     private val letterBounds = IntArray(letters.size * 4)
@@ -898,6 +918,7 @@ internal class KeyboardView(
         val width = MeasureSpec.getSize(widthMeasureSpec)
         // Keep room for the editor on short displays, including landscape.
         val height = resolveSize(rowHeightPx(heightPercent) * rows.size + paddingTop + paddingBottom, heightMeasureSpec)
+        val (weights, keyCells) = grid
         val cells = fit(weights, width - paddingLeft - paddingRight, height - paddingTop - paddingBottom)
         bounds = cells
         if (cells != null) letters.forEachIndexed { index, key ->
@@ -909,6 +930,8 @@ internal class KeyboardView(
         fun insetY(size: Int) =
             (resources.displayMetrics.density * keycapInsetY(size, landscape)).roundToInt().coerceAtLeast(1)
         val extraX = 2 * (insetX - dp(keycapInsetX(DEFAULT_KEYCAP_SIZE)))
+        // Dvorak's top and bottom rows use a different key pitch.
+        val variablePitch = !symbols && letterRows.last().length != 7
         val gapY = if (portrait == null) insetY(keycapSize) * 2 else
             (portrait.gapY + 2 * (insetY(keycapSize) - insetY(DEFAULT_KEYCAP_SIZE))).coerceAtLeast(2)
         for (i in 0 until childCount) {
@@ -918,16 +941,17 @@ internal class KeyboardView(
             val key = getChildAt(i) as Button
             val gapX = if (portrait == null) insetX * 2 else {
                 val gap = when (keys[i].code) {
-                    shiftCode, BACKSPACE -> w - portrait.shiftWidth
+                    shiftCode, BACKSPACE -> if (variablePitch) portrait.gapX else w - portrait.shiftWidth
+                    in 'a'.code..'z'.code -> if (variablePitch) portrait.gapX else w - portrait.letterWidth
                     ' '.code -> w - portrait.spaceWidth
-                    in 'a'.code..'z'.code, in '0'.code..'9'.code -> w - portrait.letterWidth
+                    in '0'.code..'9'.code -> w - portrait.letterWidth
                     else -> portrait.gapX
                 }
                 (gap + extraX).coerceAtLeast(2)
             }
             // Align the outer faces with Q and P without moving the shared
             // touch boundaries beside Z and M.
-            val faceOffset = if (portrait == null) 0 else when (keys[i].code) {
+            val faceOffset = if (portrait == null || variablePitch) 0 else when (keys[i].code) {
                 shiftCode -> (portrait.gapX - (w - portrait.shiftWidth)) / 2
                 BACKSPACE -> ((w - portrait.shiftWidth) - portrait.gapX) / 2
                 else -> 0
@@ -987,6 +1011,7 @@ internal class KeyboardView(
 
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
         val cells = bounds
+        val keyCells = grid.keyCells
         for (i in 0 until childCount) {
             val offset = keyCells[i] * 4
             val child: View = getChildAt(i)

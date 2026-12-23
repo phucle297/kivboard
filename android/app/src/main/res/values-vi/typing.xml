@@ -35,7 +35,14 @@
     <string name="resize_help">Mở KivBoard, nhấn biểu tượng ↕ trên thanh công cụ, rồi kéo thanh phía trên. Nhấn OK để lưu cho hướng màn hình hiện tại.</string>
     <string name="key_size_help">Cỡ phím %1$d/%2$d · Kéo sang phải để thu hẹp khe phím</string>
     <string name="speech_failed">Không thể yêu cầu gói giọng nói %1$s</string>
-    <string name="layout_label">Bố cục chữ · %1$s  ›</string>
+    <string name="layout_title">Bố cục chữ</string>
+    <string name="layout_auto">Theo ngôn ngữ</string>
+    <string name="layout_auto_hint">Tự đổi khi chuyển ngôn ngữ gõ</string>
+    <string name="layout_custom">Tùy chỉnh</string>
+    <string name="layout_custom_hint">Tự sắp xếp 26 chữ cái</string>
+    <string name="layout_error">Dùng 10, 9 và 7 chữ cái không trùng nhau.</string>
+    <string name="layout_apply">Áp dụng · %1$s</string>
+    <string name="layout_save">Lưu</string>
     <string name="custom_help">Dùng mỗi chữ cái a–z một lần trên ba hàng. Áp dụng khi mở lại bàn phím.</string>
     <plurals name="row_length">
         <item quantity="other">Hàng %1$d · %2$d chữ cái</item>

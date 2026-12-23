@@ -431,6 +431,27 @@ class FeaturesTest {
         assertEquals(KeyboardTheme(false), resolveTheme("system", false))
     }
 
+    @Test fun presetsKeepTheirLetterRowsAndAllTwentySixSymbolSlots() {
+        assertEquals(qwertyRows, letterPresets["QWERTY"])
+        assertEquals(KeyboardLanguage.FR.layout, letterPresets["AZERTY"])
+        assertEquals(KeyboardLanguage.DE.layout, letterPresets["QWERTZ"])
+        assertEquals(listOf("pyfgcrl", "aoeuidhtns", "qjkxbmwvz"), letterPresets["Dvorak"])
+        assertEquals("arstdhneio", letterPresets.getValue("Colemak")[1])
+        assertEquals("xcdvzkh", letterPresets.getValue("Colemak-DH")[2])
+        assertEquals("crstbfneia", letterPresets.getValue("Canary")[1])
+        assertEquals("ashtgyneoi", letterPresets.getValue("Workman")[1])
+        for ((name, rows) in letterPresets) {
+            assertEquals(name, ('a'..'z').toList(), rows.joinToString("").toList().sorted())
+            val slots = symbolSlotRows(rows)
+            assertEquals(name, listOf(10, 9, 7), slots.map { it.length })
+            assertEquals(name, rows.joinToString(""), slots.joinToString(""))
+        }
+        assertTrue(rowGutter(0, 9))
+        assertTrue(rowGutter(1, 9))
+        assertFalse(rowGutter(2, 9))
+        assertFalse(rowGutter(1, 10))
+    }
+
     @Test fun layoutSettingsRejectCorruptionAndRestoreQwerty() {
         assertEquals(qwertyRows, parseLetterRows(null) ?: qwertyRows)
         val saved = "qwertyuiop\nasdfghjkl\nzxcvbnm"

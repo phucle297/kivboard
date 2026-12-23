@@ -35,7 +35,14 @@
     <string name="resize_help">Open KivBoard, tap ↕ on the toolbar, then drag the top handle. Tap OK to save for the current orientation.</string>
     <string name="key_size_help">Key size %1$d/%2$d · Slide right for smaller gaps</string>
     <string name="speech_failed">Could not request the %1$s speech pack</string>
-    <string name="layout_label">Letter layout · %1$s  ›</string>
+    <string name="layout_title">Letter layout</string>
+    <string name="layout_auto">By language</string>
+    <string name="layout_auto_hint">Follows the current keyboard language</string>
+    <string name="layout_custom">Custom layout</string>
+    <string name="layout_custom_hint">Arrange the 26 letters yourself</string>
+    <string name="layout_error">Use 10, 9 and 7 letters, with no repeats.</string>
+    <string name="layout_apply">Apply · %1$s</string>
+    <string name="layout_save">Save</string>
     <string name="custom_help">Use every letter a–z once across three rows. Applies when you reopen the keyboard.</string>
     <plurals name="row_length">
         <item quantity="one">Row %1$d · %2$d letter</item>

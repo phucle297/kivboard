@@ -43,6 +43,8 @@ Vào **Gõ tắt**, nhập mỗi dòng một mục như `dc=địa chỉ`, rồi
 
 Chạm nhanh **Shift** hai lần để khóa chữ hoa. Khi có gạch dưới mũi tên, chạm Shift một lần để tắt khóa. Giữ **Space** đến khi chữ trên phím ẩn đi rồi rê ngón tay để di chuyển con trỏ. Nhấc tay để tiếp tục gõ. Chạm nhanh Space vẫn chèn một khoảng trắng.
 
+Vào **Keyboard → Bố cục chữ**, chạm vào hình xem trước rồi nhấn **Áp dụng**. Có 8 lựa chọn gồm QWERTY, Dvorak, Colemak, Colemak-DH (ANSI), Canary (so le), Workman, AZERTY và QWERTZ. Các bố cục chỉ sắp xếp lại 26 chữ cái, giữ nguyên vị trí dấu câu và các trang ký hiệu. Chọn **Theo ngôn ngữ** để tự đổi bố cục khi chuyển ngôn ngữ, hoặc **Tùy chỉnh** để tự xếp chữ.
+
 Trên điện thoại ở chế độ dọc toàn chiều rộng, nhấn giữ phím dấu chấm để gõ dấu phẩy. Bạn cũng có thể chạm **123** rồi chọn dấu phẩy. Dấu bằng nằm ở trang **#+=**.
 
 Chạm biểu tượng quả địa cầu để đổi VI/EN; giữ để mở cài đặt. Chạm **123** để nhập số và ký hiệu, hoặc **Shift** để viết hoa chữ tiếp theo. Trong ô văn bản thông thường, nhấn biểu tượng mic sau khi cấp quyền và cài gói giọng nói trên thiết bị (Android 12+). Nhấn × để hủy. Chạm mặt cười để mở bảng emoji. Chạm **ABC** ở dưới bên trái để quay lại bàn phím chữ hoặc mic ở dưới bên phải để đọc chính tả. Chọn nhóm ở hàng dưới hoặc nhấn **Tìm kiếm** và gõ `lap trinh`. Giữ emoji có hỗ trợ màu da để chọn biến thể. Muốn lưu tối đa 16 emoji gần đây, bật tùy chọn trong cài đặt. Mic và emoji bị vô hiệu hóa trong trường riêng tư.

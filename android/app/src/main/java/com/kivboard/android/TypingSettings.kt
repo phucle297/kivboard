@@ -311,6 +311,8 @@ class TypingSettings : Activity() {
     private fun renderLanguages(message: String? = null) {
         vietnameseAvailable = vietnameseCorpus() != null
         val enabled = preferences.enabledLanguages(vietnameseAvailable)
+        layoutName.text = layoutTitle(preferences.layoutMode())
+        layoutPreview.rows = preferences.letterRows(preferences.activeLanguage(enabled))
         editLanguages.text = if (editingLanguages) "Done" else "Edit"
         editLanguages.isEnabled = editingLanguages || enabled.size > 1
         languageList.removeAllViews()
@@ -591,71 +593,38 @@ class TypingSettings : Activity() {
         }
     }
 
-    private fun addLayoutPicker(panel: LinearLayout) = with(panel) {
-        val modes = listOf("By language") + letterPresets.keys + "Custom"
-        val label = languageAction("").apply {
-            gravity = Gravity.START or Gravity.CENTER_VERTICAL
-            setPadding(0, 0, 0, 0)
-            textSize = 16f
-        }
-        fun selected() = preferences.getString(LETTER_LAYOUT_MODE, null)
-            ?: if (parseLetterRows(preferences.getString(LETTER_LAYOUT, null)) != null) "Custom" else modes.first()
-        fun refresh() { label.text = getString(R.string.layout_label, selected()) }
-        refresh()
-        label.setOnClickListener {
-            AlertDialog.Builder(context).setTitle("Letter layout").setSingleChoiceItems(
-                modes.toTypedArray(), modes.indexOf(selected()),
-            ) { dialog, index ->
-                dialog.dismiss()
-                val mode = modes[index]
-                if (mode == "Custom") {
-                    val editor = LinearLayout(context).apply {
-                        orientation = LinearLayout.VERTICAL
-                        setPadding(dp(24), dp(8), dp(24), dp(8))
-                    }
-                    val fields = addLayoutEditor(editor)
-                    val custom = AlertDialog.Builder(context).setTitle("Custom letter layout")
-                        .setView(ScrollView(context).apply { addView(editor) })
-                        .setNegativeButton(android.R.string.cancel, null).setPositiveButton("Save", null).show()
-                    custom.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                        val encoded = fields.joinToString("\n") { it.text.toString().lowercase() }
-                        if (parseLetterRows(encoded) == null) {
-                            fields.first().error = "Use 10, 9 and 7 letters, with no repeats."
-                        } else {
-                            preferences.edit().putString(LETTER_LAYOUT, encoded).putString(LETTER_LAYOUT_MODE, mode).apply()
-                            refresh()
-                            custom.dismiss()
-                        }
-                    }
-                } else {
-                    preferences.edit().putString(LETTER_LAYOUT_MODE, mode).apply()
-                    refresh()
-                }
-            }.setNegativeButton(android.R.string.cancel, null).show()
-        }
-        addView(label)
-    }
+    private lateinit var layoutName: TextView
+    private lateinit var layoutPreview: LayoutPreview
 
-    private fun addLayoutEditor(panel: LinearLayout): List<EditText> = with(panel) {
-        addView(TextView(context).apply {
-            text = getString(R.string.custom_help)
-        })
-        val rows = parseLetterRows(preferences.getString(LETTER_LAYOUT, null)) ?: qwertyRows
-        rows.mapIndexed { index, row ->
-            val field = EditText(context).apply {
-                id = View.generateViewId()
-                setSingleLine(true)
-                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-                setText(row)
-            }
-            addView(TextView(context).apply {
-                val length = qwertyRows[index].length
-                text = resources.getQuantityString(R.plurals.row_length, length, index + 1, length)
-                labelFor = field.id
-            })
-            addView(field)
-            field
+    private fun addLayoutPicker(panel: LinearLayout) {
+        val row = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            isFocusable = true
+            setBackgroundResource(android.R.drawable.list_selector_background)
+            setPadding(0, dp(10), 0, dp(10))
+            setOnClickListener { startActivity(android.content.Intent(context, LayoutSettings::class.java)) }
         }
+        row.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(TextView(context).apply {
+                setText(R.string.layout_title)
+                setTextColor(ink)
+                textSize = 16f
+            })
+            layoutName = TextView(context).apply {
+                setTextColor(palette.accentText)
+                textSize = 14f
+            }
+            addView(layoutName)
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        layoutPreview = LayoutPreview(this, palette)
+        row.addView(layoutPreview, dp(100), -2)
+        row.addView(android.widget.ImageView(this).apply {
+            setImageResource(R.drawable.tool_back)
+            setColorFilter(palette.accentText)
+            rotation = 180f
+        }, dp(24), dp(24))
+        panel.addView(row, -1, -2)
     }
 
     private fun preferenceSwitch(label: String, key: String, default: Boolean = false) = Switch(this).apply {
