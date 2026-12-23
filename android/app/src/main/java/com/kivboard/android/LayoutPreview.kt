@@ -40,15 +40,15 @@ internal class LayoutPreview(context: Context, private val theme: KeyboardTheme)
         canvas.scale(scale, scale)
         paint.color = theme.surface
         canvas.drawRoundRect(0f, 0f, 100f, 50f, 5f, 5f, paint)
+        val columns = letterColumns(rows)
+        val unit = 96f / columns
         for ((i, row) in rows.withIndex()) {
-            val modifiers = i == 2
-            val extra = if (modifiers) 3 else if (rowGutter(i, row.length)) 1 else 0
-            val unit = 96f / (row.length + extra)
+            val side = (columns - row.length) * unit / 2
             val y = 2f + i * 11.5f
-            var x = 2f + extra * unit / 2
-            if (modifiers) {
-                key(canvas, 2f, y, unit * 1.5f, theme.modifier, shift)
-                key(canvas, 98f - unit * 1.5f, y, unit * 1.5f, theme.modifier, delete)
+            var x = 2f + side
+            if (i == 2) {
+                key(canvas, 2f, y, side, theme.modifier, shift)
+                key(canvas, 98f - side, y, side, theme.modifier, delete)
             }
             paint.textSize = minOf(6.4f, unit * 0.71f)
             val baseline = y + 5.75f - (paint.ascent() + paint.descent()) / 2

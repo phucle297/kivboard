@@ -38,7 +38,9 @@ internal fun SharedPreferences.letterRows(language: KeyboardLanguage): List<Stri
     else -> letterPresets[mode] ?: language.layout
 }
 
-internal fun rowGutter(row: Int, count: Int) = row < 2 && count == 9
+// Letters span two units. Reserve at least one full key for each modifier
+// and center shorter rows in the same grid, including Dvorak's 7/10/9 rows.
+internal fun letterColumns(rows: List<String>) = maxOf(10, rows[0].length, rows[1].length, rows[2].length + 2)
 
 // Reuse the same 26 buttons on 123 and #+=, with ten slots across the top.
 internal fun symbolSlotRows(rows: List<String>): List<String> {

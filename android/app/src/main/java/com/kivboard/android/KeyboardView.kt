@@ -247,11 +247,12 @@ internal class KeyboardView(
         )
     }
 
-    private fun textRows(layout: List<String>) = numberRows + layout.mapIndexed { row, letters ->
+    private fun textRows(layout: List<String>, columns: Int) = numberRows + layout.mapIndexed { row, letters ->
         val keys = letters.map { Key(it.toString(), it.code) }
+        val side = columns - letters.length
         when {
-            rowGutter(row, keys.size) -> listOf(null) + keys + null
-            row == 2 -> listOf(Key("", shiftCode, 3, "Shift")) + keys + Key("", BACKSPACE, 3, "Backspace")
+            row == 2 -> listOf(Key("", shiftCode, side, "Shift")) + keys + Key("", BACKSPACE, side, "Backspace")
+            side > 0 -> listOf(null) + keys + null
             else -> keys
         }
     } + listOf(
@@ -267,7 +268,8 @@ internal class KeyboardView(
     private lateinit var shift: Button
     private lateinit var mode: Button
     private lateinit var space: Button
-    private val rows = if (numberPad != null) numericRows(numberPad) else textRows(letterRows)
+    private val columns = letterColumns(letterRows)
+    private val rows = if (numberPad != null) numericRows(numberPad) else textRows(letterRows, columns)
     private val keys = rows.flatten().filterNotNull()
     val rowCount get() = rows.size
     private val spaceRow = numberRows.size + letterRows.size
@@ -275,7 +277,7 @@ internal class KeyboardView(
 
     // Keep one set of buttons (and listeners) when Shift moves to a different
     // slot on 123. Number-pad keys and the shared bottom rows never move.
-    private fun gridFor(layout: List<List<Key?>>): Grid {
+    private fun gridFor(layout: List<List<Key?>>, columns: Int): Grid {
         val cells = IntArray(keys.size)
         val slots = keys.withIndex().associate { it.value.code to it.index }
         var cell = 0
@@ -298,7 +300,7 @@ internal class KeyboardView(
                     add(widths?.get(column) ?: key?.weight ?: when {
                         numberPad != null -> 2
                         index == rows.lastIndex -> if (hasHideKey) 8 else 12
-                        else -> 1
+                        else -> columns - (row.size - 2)
                     })
                     cell++
                 }
@@ -306,10 +308,13 @@ internal class KeyboardView(
         }
         return Grid(weights.toIntArray(), cells)
     }
-    private val baseGrid = gridFor(rows)
+    private val baseGrid = gridFor(rows, columns)
     private val symbolGrid by lazy {
         val slots = symbolSlotRows(letterRows)
-        if (slots == letterRows) baseGrid else gridFor(textRows(slots))
+        if (slots == letterRows) baseGrid else {
+            val width = letterColumns(slots)
+            gridFor(textRows(slots, width), width)
+        }
     }
     private val grid get() = if (symbols) symbolGrid else baseGrid
     private val letters = keys.indices.filter { keys[it].code in 'a'.code..'z'.code }
@@ -930,8 +935,7 @@ internal class KeyboardView(
         fun insetY(size: Int) =
             (resources.displayMetrics.density * keycapInsetY(size, landscape)).roundToInt().coerceAtLeast(1)
         val extraX = 2 * (insetX - dp(keycapInsetX(DEFAULT_KEYCAP_SIZE)))
-        // Dvorak's top and bottom rows use a different key pitch.
-        val variablePitch = !symbols && letterRows.last().length != 7
+        val compactLetters = !symbols && columns > 10
         val gapY = if (portrait == null) insetY(keycapSize) * 2 else
             (portrait.gapY + 2 * (insetY(keycapSize) - insetY(DEFAULT_KEYCAP_SIZE))).coerceAtLeast(2)
         for (i in 0 until childCount) {
@@ -941,8 +945,8 @@ internal class KeyboardView(
             val key = getChildAt(i) as Button
             val gapX = if (portrait == null) insetX * 2 else {
                 val gap = when (keys[i].code) {
-                    shiftCode, BACKSPACE -> if (variablePitch) portrait.gapX else w - portrait.shiftWidth
-                    in 'a'.code..'z'.code -> if (variablePitch) portrait.gapX else w - portrait.letterWidth
+                    shiftCode, BACKSPACE -> if (compactLetters) portrait.gapX else w - portrait.shiftWidth
+                    in 'a'.code..'z'.code -> if (compactLetters) portrait.gapX else w - portrait.letterWidth
                     ' '.code -> w - portrait.spaceWidth
                     in '0'.code..'9'.code -> w - portrait.letterWidth
                     else -> portrait.gapX
@@ -951,7 +955,7 @@ internal class KeyboardView(
             }
             // Align the outer faces with Q and P without moving the shared
             // touch boundaries beside Z and M.
-            val faceOffset = if (portrait == null || variablePitch) 0 else when (keys[i].code) {
+            val faceOffset = if (portrait == null || compactLetters) 0 else when (keys[i].code) {
                 shiftCode -> (portrait.gapX - (w - portrait.shiftWidth)) / 2
                 BACKSPACE -> ((w - portrait.shiftWidth) - portrait.gapX) / 2
                 else -> 0

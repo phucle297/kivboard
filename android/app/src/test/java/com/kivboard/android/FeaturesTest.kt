@@ -446,10 +446,13 @@ class FeaturesTest {
             assertEquals(name, listOf(10, 9, 7), slots.map { it.length })
             assertEquals(name, rows.joinToString(""), slots.joinToString(""))
         }
-        assertTrue(rowGutter(0, 9))
-        assertTrue(rowGutter(1, 9))
-        assertFalse(rowGutter(2, 9))
-        assertFalse(rowGutter(1, 10))
+    }
+
+    @Test fun dvorakCentersEachRowOnOnePitchWithFullSizeModifiers() {
+        val rows = letterPresets.getValue("Dvorak")
+        assertEquals(11, letterColumns(rows))
+        assertEquals(listOf(4, 1, 2), rows.map { letterColumns(rows) - it.length })
+        letterPresets.filterKeys { it != "Dvorak" }.values.forEach { assertEquals(10, letterColumns(it)) }
     }
 
     @Test fun layoutSettingsRejectCorruptionAndRestoreQwerty() {
