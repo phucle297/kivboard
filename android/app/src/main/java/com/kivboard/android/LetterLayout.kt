@@ -8,8 +8,7 @@ internal const val BY_LANGUAGE = "By language"
 internal const val CUSTOM_LAYOUT = "Custom"
 internal val qwertyRows = listOf("qwertyuiop", "asdfghjkl", "zxcvbnm")
 
-// Keep the physical rows of each staggered layout. Punctuation stays on
-// KivBoard's existing punctuation keys and symbol pages.
+// Store only the 26 letters for preferences, touch profiles and symbol slots.
 internal val letterPresets by lazy {
     mapOf(
         "QWERTY" to qwertyRows,
@@ -38,9 +37,24 @@ internal fun SharedPreferences.letterRows(language: KeyboardLanguage): List<Stri
     else -> letterPresets[mode] ?: language.layout
 }
 
-// Letters span two units. Reserve at least one full key for each modifier
-// and center shorter rows in the same grid, including Dvorak's 7/10/9 rows.
-internal fun letterColumns(rows: List<String>) = maxOf(10, rows[0].length, rows[1].length, rows[2].length + 2)
+// Shared by the IME and the picker. All rows use QWERTY's ten-column pitch.
+internal class MobileLayout(letters: List<String>) {
+    val dvorak = letters == letterPresets.getValue("Dvorak")
+    val rows = when {
+        dvorak -> listOf("',." + letters[0], letters[1], letters[2].drop(1).dropLast(1))
+        letters[0].length == 9 -> listOf(letters[0] + ";", letters[1], letters[2])
+        else -> letters
+    }
+    val besideSpace = if (dvorak) "qz" else ""
+}
+
+internal fun shiftedMark(ch: Char): Char? = when (ch) {
+    '\'' -> '"'
+    ',' -> '<'
+    '.' -> '>'
+    ';' -> ':'
+    else -> null
+}
 
 // Reuse the same 26 buttons on 123 and #+=, with ten slots across the top.
 internal fun symbolSlotRows(rows: List<String>): List<String> {

@@ -448,11 +448,33 @@ class FeaturesTest {
         }
     }
 
-    @Test fun dvorakCentersEachRowOnOnePitchWithFullSizeModifiers() {
-        val rows = letterPresets.getValue("Dvorak")
-        assertEquals(11, letterColumns(rows))
-        assertEquals(listOf(4, 1, 2), rows.map { letterColumns(rows) - it.length })
-        letterPresets.filterKeys { it != "Dvorak" }.values.forEach { assertEquals(10, letterColumns(it)) }
+    @Test fun mobileLayoutsFillTenColumnsWithoutLosingLetters() {
+        for ((name, letters) in letterPresets) {
+            val mobile = MobileLayout(letters)
+            assertEquals(10, mobile.rows[0].length)
+            assertTrue(mobile.rows[1].length in 9..10)
+            assertEquals(7, mobile.rows[2].length)
+            val chars = mobile.rows.joinToString("") + mobile.besideSpace
+            assertEquals(name, ('a'..'z').toList(), chars.filter { it.isLetter() }.toList().sorted())
+            when (name) {
+                "Dvorak" -> {
+                    assertEquals(listOf("',.pyfgcrl", "aoeuidhtns", "jkxbmwv"), mobile.rows)
+                    assertEquals("qz", mobile.besideSpace)
+                }
+                "Colemak", "Colemak-DH", "Canary", "Workman" -> assertEquals(letters[0] + ";", mobile.rows[0])
+                else -> assertEquals(letters, mobile.rows)
+            }
+        }
+        assertEquals("\"<>:", "',.;".mapNotNull(::shiftedMark).joinToString(""))
+    }
+
+    @Test fun dvorakKeepsSpaceAndReturnAtTheirQwertyWidths() {
+        val p = PortraitKeys(1440, "PKU110")
+        assertEquals(p.spaceRowWeights.sum(), p.dvorakSpaceWeights.sum())
+        assertEquals(p.spaceRowWeights.first(), p.dvorakSpaceWeights.first())
+        assertEquals(p.spaceRowWeights[2], p.dvorakSpaceWeights[2])
+        assertEquals(p.spaceRowWeights.last(), p.dvorakSpaceWeights.last())
+        assertEquals(p.dvorakSpaceWeights[1], p.dvorakSpaceWeights[3])
     }
 
     @Test fun layoutSettingsRejectCorruptionAndRestoreQwerty() {

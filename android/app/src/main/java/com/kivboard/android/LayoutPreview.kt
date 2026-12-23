@@ -11,9 +11,11 @@ import kotlin.math.roundToInt
 // A single drawing per tile keeps the preview light and avoids creating
 // hundreds of buttons or starting an IME inside Settings.
 internal class LayoutPreview(context: Context, private val theme: KeyboardTheme) : View(context) {
+    private var mobile = MobileLayout(qwertyRows)
     var rows = qwertyRows
         set(value) {
             field = value
+            mobile = MobileLayout(value)
             invalidate()
         }
 
@@ -40,10 +42,9 @@ internal class LayoutPreview(context: Context, private val theme: KeyboardTheme)
         canvas.scale(scale, scale)
         paint.color = theme.surface
         canvas.drawRoundRect(0f, 0f, 100f, 50f, 5f, 5f, paint)
-        val columns = letterColumns(rows)
-        val unit = 96f / columns
-        for ((i, row) in rows.withIndex()) {
-            val side = (columns - row.length) * unit / 2
+        val unit = 9.6f
+        for ((i, row) in mobile.rows.withIndex()) {
+            val side = (10 - row.length) * unit / 2
             val y = 2f + i * 11.5f
             var x = 2f + side
             if (i == 2) {
@@ -59,15 +60,28 @@ internal class LayoutPreview(context: Context, private val theme: KeyboardTheme)
                 x += unit
             }
         }
-        key(canvas, 2f, 36.5f, 12f, theme.action)
-        key(canvas, 14f, 36.5f, 12f, theme.action, emoji)
-        key(canvas, 26f, 36.5f, 47f, theme.letter)
-        key(canvas, 73f, 36.5f, 8f, theme.letter)
+        if (mobile.dvorak) {
+            key(canvas, 2f, 36.5f, 12f, theme.action)
+            key(canvas, 14.2f, 36.5f, unit, theme.letter)
+            key(canvas, 24f, 36.5f, 47f, theme.letter)
+            key(canvas, 71.2f, 36.5f, unit, theme.letter)
+            paint.textSize = 6.4f
+            paint.color = theme.ink
+            val baseline = 42.25f - (paint.ascent() + paint.descent()) / 2
+            canvas.drawText("Q", 19f, baseline, paint)
+            canvas.drawText("Z", 76f, baseline, paint)
+        } else {
+            key(canvas, 2f, 36.5f, 12f, theme.action)
+            key(canvas, 14f, 36.5f, 12f, theme.action, emoji)
+            key(canvas, 26f, 36.5f, 47f, theme.letter)
+            key(canvas, 73f, 36.5f, 8f, theme.letter)
+            paint.color = theme.ink
+            canvas.drawCircle(77f, 44f, 0.8f, paint)
+        }
         key(canvas, 81f, 36.5f, 17f, theme.fill, enter)
         paint.color = theme.ink
         paint.textSize = 4.5f
         canvas.drawText("123", 8f, 44f, paint)
-        canvas.drawCircle(77f, 44f, 0.8f, paint)
         canvas.restore()
     }
 

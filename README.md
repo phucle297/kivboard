@@ -43,7 +43,9 @@ Vào **Gõ tắt**, nhập mỗi dòng một mục như `dc=địa chỉ`, rồi
 
 Chạm nhanh **Shift** hai lần để khóa chữ hoa. Khi có gạch dưới mũi tên, chạm Shift một lần để tắt khóa. Giữ **Space** đến khi chữ trên phím ẩn đi rồi rê ngón tay để di chuyển con trỏ. Nhấc tay để tiếp tục gõ. Chạm nhanh Space vẫn chèn một khoảng trắng.
 
-Vào **Keyboard → Bố cục chữ**, chạm vào hình xem trước rồi nhấn **Áp dụng**. Có 8 lựa chọn gồm QWERTY, Dvorak, Colemak, Colemak-DH (ANSI), Canary (so le), Workman, AZERTY và QWERTZ. Các bố cục chỉ sắp xếp lại 26 chữ cái, giữ nguyên vị trí dấu câu và các trang ký hiệu. Chọn **Theo ngôn ngữ** để tự đổi bố cục khi chuyển ngôn ngữ, hoặc **Tùy chỉnh** để tự xếp chữ.
+Vào **Keyboard → Bố cục chữ**, chạm vào hình xem trước rồi nhấn **Áp dụng**. Có 8 lựa chọn gồm QWERTY, Dvorak, Colemak, Colemak-DH (ANSI), Canary (so le), Workman, AZERTY và QWERTZ. Chọn **Theo ngôn ngữ** để tự đổi bố cục khi chuyển ngôn ngữ, hoặc **Tùy chỉnh** để tự xếp chữ.
+
+Trên Dvorak, hàng trên bắt đầu bằng `'`, `,`, `.` và hai phím Q, Z nằm hai bên Space. Colemak, Colemak-DH, Canary và Workman có thêm `;` ở cuối hàng trên. Nhấn **Shift** để gõ `"`, `<`, `>` hoặc `:` trên các phím này. Các trang ký hiệu **123** và **#+=** giữ nguyên.
 
 Trên điện thoại ở chế độ dọc toàn chiều rộng, nhấn giữ phím dấu chấm để gõ dấu phẩy. Bạn cũng có thể chạm **123** rồi chọn dấu phẩy. Dấu bằng nằm ở trang **#+=**.
 

@@ -95,6 +95,9 @@ internal class PortraitKeys(width: Int, model: String) {
     // Give Space 12 more reference pixels on its right edge. Move the
     // visible edge and touch boundary together, keeping Return in place.
     val spaceRowWeights = listOf(91, 91, 357, 61, 126)
+    // Split the emoji and period cells equally between Q and Z. Their faces
+    // use letterWidth, leaving 123, Space and Enter at the QWERTY widths.
+    val dvorakSpaceWeights = listOf(91, 76, 357, 76, 126)
     val gapX = (19 * scale).roundToInt()
     val gapY = rowHeight(100) - (135 * scale).roundToInt()
 
@@ -247,18 +250,25 @@ internal class KeyboardView(
         )
     }
 
-    private fun textRows(layout: List<String>, columns: Int) = numberRows + layout.mapIndexed { row, letters ->
+    private fun textRows(layout: List<String>, besideSpace: String = "") = numberRows + layout.mapIndexed { row, letters ->
         val keys = letters.map { Key(it.toString(), it.code) }
-        val side = columns - letters.length
+        val side = 10 - letters.length
         when {
             row == 2 -> listOf(Key("", shiftCode, side, "Shift")) + keys + Key("", BACKSPACE, side, "Backspace")
             side > 0 -> listOf(null) + keys + null
             else -> keys
         }
     } + listOf(
-        listOfNotNull(Key("123", symbolsCode, 3, "Numbers and symbols"), Key("", EMOJI, description = "Emoji"),
-            Key(",", ','.code).takeIf { portrait == null }, Key("VI", ' '.code, 8, "Space"),
-            Key(".", '.'.code), enterKey(3)),
+        buildList {
+            add(Key("123", symbolsCode, 3, "Numbers and symbols"))
+            if (portrait == null || besideSpace.isEmpty()) add(Key("", EMOJI, description = "Emoji"))
+            if (besideSpace.isNotEmpty()) add(Key(besideSpace.first().toString(), besideSpace.first().code))
+            else if (portrait == null) add(Key(",", ','.code))
+            add(Key("VI", ' '.code, 8, "Space"))
+            val right = besideSpace.lastOrNull() ?: '.'
+            add(Key(right.toString(), right.code))
+            add(enterKey(3))
+        },
         listOfNotNull(Key("", LANGUAGE, 4), Key("", HIDE_KEYBOARD, 4, "Hide keyboard").takeIf { hasHideKey }) +
             listOf(null, Key("", VOICE, 4)),
     )
@@ -268,17 +278,22 @@ internal class KeyboardView(
     private lateinit var shift: Button
     private lateinit var mode: Button
     private lateinit var space: Button
-    private val columns = letterColumns(letterRows)
-    private val rows = if (numberPad != null) numericRows(numberPad) else textRows(letterRows, columns)
-    private val keys = rows.flatten().filterNotNull()
+    private val mobile = MobileLayout(letterRows)
+    private val rows = if (numberPad != null) numericRows(numberPad) else textRows(mobile.rows, mobile.besideSpace)
+    private val symbolRows = if (numberPad != null || mobile.rows == letterRows)
+        rows else textRows(symbolSlotRows(letterRows))
+    // Put the 26 letters in symbol-slot order. Extra punctuation is only on ABC.
+    private val keys = if (symbolRows === rows) rows.flatten().filterNotNull() else
+        (symbolRows + rows).flatten().filterNotNull().distinctBy { it.code }
+    private val marks = keys.indices.filter { numberPad == null && keys[it].label.length == 1 &&
+        keys[it].label[0] in mobile.rows[0] && shiftedMark(keys[it].label[0]) != null }
     val rowCount get() = rows.size
     private val spaceRow = numberRows.size + letterRows.size
     private data class Grid(val weights: IntArray, val keyCells: IntArray)
 
-    // Keep one set of buttons (and listeners) when Shift moves to a different
-    // slot on 123. Number-pad keys and the shared bottom rows never move.
-    private fun gridFor(layout: List<List<Key?>>, columns: Int): Grid {
-        val cells = IntArray(keys.size)
+    // A missing cell hides the button on that layer without changing its listener.
+    private fun gridFor(layout: List<List<Key?>>): Grid {
+        val cells = IntArray(keys.size) { -1 }
         val slots = keys.withIndex().associate { it.value.code to it.index }
         var cell = 0
         val weights = buildList {
@@ -286,7 +301,8 @@ internal class KeyboardView(
                 if (index != 0) add(0)
                 val splitAt = if (split && numberPad == null && index < spaceRow) (row.size + 1) / 2 else -1
                 val widths = when {
-                    portrait != null && index == spaceRow -> portrait.spaceRowWeights
+                    portrait != null && index == spaceRow -> if (mobile.dvorak && layout === rows)
+                        portrait.dvorakSpaceWeights else portrait.spaceRowWeights
                     portrait != null && index == rows.lastIndex -> portrait.utilityWeights(hasHideKey)
                     split && numberPad == null && index == spaceRow -> listOf(3, 2, 2, 10, 2, 5)
                     else -> null
@@ -300,7 +316,7 @@ internal class KeyboardView(
                     add(widths?.get(column) ?: key?.weight ?: when {
                         numberPad != null -> 2
                         index == rows.lastIndex -> if (hasHideKey) 8 else 12
-                        else -> columns - (row.size - 2)
+                        else -> 1
                     })
                     cell++
                 }
@@ -308,14 +324,8 @@ internal class KeyboardView(
         }
         return Grid(weights.toIntArray(), cells)
     }
-    private val baseGrid = gridFor(rows, columns)
-    private val symbolGrid by lazy {
-        val slots = symbolSlotRows(letterRows)
-        if (slots == letterRows) baseGrid else {
-            val width = letterColumns(slots)
-            gridFor(textRows(slots, width), width)
-        }
-    }
+    private val baseGrid = gridFor(rows)
+    private val symbolGrid by lazy { if (symbolRows === rows) baseGrid else gridFor(symbolRows) }
     private val grid get() = if (symbols) symbolGrid else baseGrid
     private val letters = keys.indices.filter { keys[it].code in 'a'.code..'z'.code }
     private var bounds: IntArray? = null
@@ -367,6 +377,7 @@ internal class KeyboardView(
         }
         for ((index, key) in keys.withIndex()) {
             val letterIndex = letters.indexOf(index)
+            val mark = index in marks
             val utility = key.code == LANGUAGE || key.code == VOICE || key.code == HIDE_KEYBOARD
             val done = key.code == ENTER && action == EditorInfo.IME_ACTION_DONE
             var touchX = Float.NaN
@@ -454,6 +465,7 @@ internal class KeyboardView(
                     }
                 }
             }.apply {
+                if (baseGrid.keyCells[index] < 0) visibility = GONE
                 text = key.label
                 contentDescription = key.description
                 isAllCaps = false
@@ -479,7 +491,7 @@ internal class KeyboardView(
                         LANGUAGE, VOICE, HIDE_KEYBOARD -> palette.surface
                         shiftCode, BACKSPACE -> palette.modifier
                         ENTER -> if (done) palette.doneFill else palette.fill
-                        in 'a'.code..'z'.code, in '0'.code..'9'.code, ' '.code, EMOJI, ','.code, '.'.code -> palette.letter
+                        in 'a'.code..'z'.code, in '0'.code..'9'.code, ' '.code, EMOJI, ','.code, '.'.code, '\''.code, ';'.code -> palette.letter
                         else -> palette.action
                     })
                 }
@@ -489,7 +501,7 @@ internal class KeyboardView(
                 background = Keycap(if (utility) RippleDrawable(ripple, null, cap) else RippleDrawable(ripple, cap, null))
                 if (key.code == ' '.code) enableCursorDrag(this)
                 if (key.code == BACKSPACE) enableDeleteRepeat(this)
-                if (portrait != null && key.code == '.'.code) {
+                if (portrait != null && key.code == '.'.code && !mark) {
                     setOnLongClickListener {
                         profile.interrupt()
                         shiftState.interruptDoubleTap()
@@ -520,6 +532,7 @@ internal class KeyboardView(
                     touchX = Float.NaN
                     selected = letterIndex
                     val code = when {
+                        mark && !symbols -> text.single().code
                         letterIndex < 0 -> key.code
                         symbols -> symbolKeys[symbolPage][letterIndex].code
                         else -> {
@@ -527,7 +540,7 @@ internal class KeyboardView(
                             if (shifted) letter.uppercaseChar().code else letter.code
                         }
                     }
-                    if (!symbols && letterIndex >= 0) consumeShift()
+                    if (!symbols && (letterIndex >= 0 || mark)) consumeShift()
                     onKey(code)
                 }
                 if (key.code == EMOJI) emoji = this
@@ -548,6 +561,15 @@ internal class KeyboardView(
 
     private fun updateKeys() {
         if (numberPad != null) return
+        if (symbolRows !== rows) {
+            val slots = grid.keyCells
+            for (i in keys.indices) getChildAt(i).visibility = if (slots[i] < 0) GONE else VISIBLE
+        }
+        for (i in marks) {
+            val ch = keys[i].code.toChar()
+            val manualShift = !symbols && (shiftState.singleShift || capsLocked)
+            (getChildAt(i) as Button).text = (if (manualShift) shiftedMark(ch) ?: ch else ch).toString()
+        }
         letters.forEachIndexed { index, key ->
             val letter = keys[key].code.toChar()
             (getChildAt(key) as Button).text = when {
@@ -837,14 +859,17 @@ internal class KeyboardView(
         if (x < paddingLeft - pad || x >= width - paddingRight + pad || y < 0)
             return super.dispatchTouchEvent(event)
         val targetY = y.coerceAtLeast(paddingTop.toFloat())
-        val first = (0 until childCount).firstOrNull {
-            val key = getChildAt(it)
-            targetY >= key.top && targetY < key.bottom
-        } ?: return super.dispatchTouchEvent(event)
-        val left = getChildAt(first)
-        val right = getChildAt((childCount - 1 downTo first).first { getChildAt(it).top == left.top })
-        if (right.right <= left.left) return super.dispatchTouchEvent(event)
-        val targetX = x.coerceIn(left.left.toFloat(), right.right - 1f)
+        // Dvorak moves Q/Z and punctuation across rows, so child order isn't visual order.
+        var left = width
+        var right = 0
+        for (i in 0 until childCount) {
+            val key = getChildAt(i)
+            if (key.visibility != VISIBLE || targetY < key.top || targetY >= key.bottom) continue
+            left = minOf(left, key.left)
+            right = maxOf(right, key.right)
+        }
+        if (right <= left) return super.dispatchTouchEvent(event)
+        val targetX = x.coerceIn(left.toFloat(), right - 1f)
         if (x == targetX && y == targetY) return super.dispatchTouchEvent(event)
         val adjusted = MotionEvent.obtain(event)
         return try {
@@ -935,27 +960,27 @@ internal class KeyboardView(
         fun insetY(size: Int) =
             (resources.displayMetrics.density * keycapInsetY(size, landscape)).roundToInt().coerceAtLeast(1)
         val extraX = 2 * (insetX - dp(keycapInsetX(DEFAULT_KEYCAP_SIZE)))
-        val compactLetters = !symbols && columns > 10
         val gapY = if (portrait == null) insetY(keycapSize) * 2 else
             (portrait.gapY + 2 * (insetY(keycapSize) - insetY(DEFAULT_KEYCAP_SIZE))).coerceAtLeast(2)
         for (i in 0 until childCount) {
+            if (keyCells[i] < 0) continue
             val offset = keyCells[i] * 4
             val w = if (cells == null) 0 else cells[offset + 2] - cells[offset]
             val h = if (cells == null) 0 else cells[offset + 3] - cells[offset + 1]
             val key = getChildAt(i) as Button
             val gapX = if (portrait == null) insetX * 2 else {
                 val gap = when (keys[i].code) {
-                    shiftCode, BACKSPACE -> if (compactLetters) portrait.gapX else w - portrait.shiftWidth
-                    in 'a'.code..'z'.code -> if (compactLetters) portrait.gapX else w - portrait.letterWidth
+                    shiftCode, BACKSPACE -> w - portrait.shiftWidth
+                    in 'a'.code..'z'.code -> w - portrait.letterWidth
                     ' '.code -> w - portrait.spaceWidth
                     in '0'.code..'9'.code -> w - portrait.letterWidth
-                    else -> portrait.gapX
+                    else -> if (!symbols && i in marks) w - portrait.letterWidth else portrait.gapX
                 }
                 (gap + extraX).coerceAtLeast(2)
             }
             // Align the outer faces with Q and P without moving the shared
             // touch boundaries beside Z and M.
-            val faceOffset = if (portrait == null || compactLetters) 0 else when (keys[i].code) {
+            val faceOffset = if (portrait == null) 0 else when (keys[i].code) {
                 shiftCode -> (portrait.gapX - (w - portrait.shiftWidth)) / 2
                 BACKSPACE -> ((w - portrait.shiftWidth) - portrait.gapX) / 2
                 else -> 0
@@ -1019,7 +1044,7 @@ internal class KeyboardView(
         for (i in 0 until childCount) {
             val offset = keyCells[i] * 4
             val child: View = getChildAt(i)
-            if (cells == null) child.layout(0, 0, 0, 0)
+            if (cells == null || offset < 0) child.layout(0, 0, 0, 0)
             else child.layout(paddingLeft + cells[offset], paddingTop + cells[offset + 1],
                 paddingLeft + cells[offset + 2], paddingTop + cells[offset + 3])
         }

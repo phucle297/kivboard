@@ -43,7 +43,9 @@ In **Text shortcuts**, enter one mapping per line such as `brb=Be right back`. T
 
 Double-tap **Shift** to turn on Caps Lock. A line appears under the arrow. Tap Shift once to unlock. Hold **Space** until the key labels disappear, then drag to move the cursor. Lift your finger to resume typing. A quick tap still inserts a space.
 
-Open **Keyboard → Letter layout**, tap a preview and press **Apply**. Choose from QWERTY, Dvorak, Colemak, Colemak-DH (ANSI), Canary (staggered), Workman, AZERTY and QWERTZ. These layouts rearrange the 26 letters while keeping punctuation and symbol pages in place. Choose **By language** to switch layouts with the typing language or **Custom** to arrange the letters yourself.
+Open **Keyboard → Letter layout**, tap a preview and press **Apply**. Choose from QWERTY, Dvorak, Colemak, Colemak-DH (ANSI), Canary (staggered), Workman, AZERTY and QWERTZ. Choose **By language** to switch layouts with the typing language or **Custom** to arrange the letters yourself.
+
+On Dvorak the top row starts with `'`, `,`, `.` and Q and Z sit on either side of Space. Colemak, Colemak-DH, Canary and Workman add `;` at the end of the top row. Tap **Shift** to type `"`, `<`, `>` or `:` on these keys. The **123** and **#+=** symbol pages stay the same.
 
 On the full-width portrait phone layout, hold the period key to type a comma or tap **123** and select the comma. The equals sign is on the **#+=** page.
 
