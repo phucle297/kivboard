@@ -57,10 +57,15 @@ class KivBoardIme : InputMethodService() {
     private var destroyed = false
     private var englishStarted = false
     private var vietnameseStarted = false
+    // A live search field can accept keys temporarily but refuse context reads.
+    // Keep what was actually appended separate from the intended Telex word.
+    private var deferredSuffix: String? = null
+    private val visibleWord get() = deferredSuffix ?: composing
     private var composing = ""
         set(value) {
             field = value
             if (value.isEmpty()) {
+                deferredSuffix = null
                 literal = ""
                 contextWords = ""
                 cachedPredictions = ""
@@ -74,7 +79,7 @@ class KivBoardIme : InputMethodService() {
     private var canLearn = false
     private val preferences by lazy { getSharedPreferences("typing", MODE_PRIVATE) }
     private val keycapListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-        if (key == null) keyboard?.profile = TouchProfile(null)
+        if (key == null || key == "reset_touch") keyboard?.profile = TouchProfile(null)
         if (key == null || key == "history_reset" || key == "personalization") {
             profiles.clear()
             previousConfirmed = null
@@ -140,12 +145,13 @@ class KivBoardIme : InputMethodService() {
         clips = ClipboardHistory(this, { isInputViewShown && !recordClipboard }) { clipboard?.refresh() }
         worker = android.os.HandlerThread("KivBoard-suggestions").apply { start() }
         suggestions = android.os.Handler(worker.looper)
+        preferences.migrateLayouts()
         preferences.registerOnSharedPreferenceChangeListener(keycapListener)
         refreshLanguage()
     }
 
     private fun refreshLanguage() {
-        if (!vietnameseReady && preferences.getStringSet(ENABLED_LANGUAGES, null)?.contains("vi") != false) {
+        if (!vietnameseReady && "vi" in preferences.languageTags()) {
             vietnameseReady = try {
                 assets.open("vi.txt").use { true }
             } catch (_: java.io.IOException) { false }
@@ -201,6 +207,7 @@ class KivBoardIme : InputMethodService() {
         voice.cancel()
         val pending = composing.takeIf { restarting && directTelex && it.isNotEmpty() }
         val pendingKeys = literal
+        val pendingSuffix = deferredSuffix
         super.onStartInput(attribute, restarting)
         composing = ""
         lastSpaceAt = 0L
@@ -213,10 +220,12 @@ class KivBoardIme : InputMethodService() {
         canLearn = policy.suggest
         searchField = policy.search
         if (directTelex && pending != null && attribute != null && keepSearchWord(
-                attribute.initialSelStart, attribute.initialSelEnd, currentInputConnection?.matchesSuffix(pending),
+                attribute.initialSelStart, attribute.initialSelEnd, currentInputConnection?.matchesSuffix(pendingSuffix ?: pending),
             )) {
             literal = pendingKeys
             composing = pending
+            deferredSuffix = pendingSuffix
+            currentInputConnection?.let { retryDeferredWord(it) }
         }
         keyboard?.resetTouch(canLearn, canCompose)
         allowClipboard = canPaste(type)
@@ -253,7 +262,7 @@ class KivBoardIme : InputMethodService() {
         voice.cancel()
         undo = null
         super.onFinishInputView(finishingInput)
-        composing = ""
+        if (finishingInput || !directTelex) composing = ""
     }
 
     override fun onUpdateSelection(
@@ -271,8 +280,9 @@ class KivBoardIme : InputMethodService() {
             else spaceCaret = newSelEnd
         }
         if (directTelex && composing.isNotEmpty()) {
-            if (!keepSearchWord(newSelStart, newSelEnd, currentInputConnection?.matchesSuffix(composing)))
+            if (!keepSearchWord(newSelStart, newSelEnd, currentInputConnection?.matchesSuffix(visibleWord)))
                 composing = ""
+            else if (deferredSuffix != null) currentInputConnection?.let { retryDeferredWord(it) }
         } else if (composing.isNotEmpty() && (newSelStart != candidatesEnd || newSelEnd != candidatesEnd)) {
             composing = ""
             currentInputConnection?.finishComposingText()
@@ -350,7 +360,7 @@ class KivBoardIme : InputMethodService() {
         return if (old == 0) DEFAULT_KEYBOARD_HEIGHT else rescaleLegacyHeight(old)
     }
 
-    private fun currentProfileKey() = touchProfileKey(isLandscape(), splitLandscape(), hand())
+    private fun currentProfileKey() = touchProfileKey(isLandscape(), splitLandscape(), hand(), savedLetterRows())
 
     private fun saveTouchProfile() {
         val keys = keyboard ?: return
@@ -475,10 +485,8 @@ class KivBoardIme : InputMethodService() {
         val mode = inputMode
         val cached = cachedPredictions
         val learned = if (word.length >= 3) learnedWords() else emptySet()
-        val original = literal.takeIf { mode == 1 && it.length >= 3 && it != word &&
-            KeyboardLanguage.EN in languages }
+        val original = literal.takeIf { bilingual && it.length >= 3 && it != word }
         suggestions.post {
-            val english = original?.takeIf { englishLiteral(it) }
             val replacement = if (word.length >= 3) {
                 val typed = edit(word, COMMIT, mode) ?: word
                 correct(typed, vi, learned.joinToString(" "), true)?.takeUnless { it == typed }
@@ -494,8 +502,8 @@ class KivBoardIme : InputMethodService() {
                     ordered
                 } else {
                     val candidates = (listOfNotNull(replacement) + options).distinct()
-                    if (english == null) candidates.take(2)
-                    else (candidates.filterNot { it == english }.take(1) + english)
+                    if (original == null) candidates.take(2)
+                    else (candidates.filterNot { it == original }.take(1) + original)
                 }
                 bar.showWords(word, ranked)
             }
@@ -504,7 +512,7 @@ class KivBoardIme : InputMethodService() {
 
     private fun updateAutoShift(collapsed: Boolean = true) {
         val active = canLearn && composing.isEmpty() && emojis?.visibility != View.VISIBLE
-        val capitalize = active && !emailField && preferences.getBoolean("auto_capitalize", true)
+        val capitalize = active && !searchField && !emailField && preferences.getBoolean("auto_capitalize", true)
         val predict = active && collapsed && activeLanguage.hasDictionary &&
             typingBar?.visibility == View.VISIBLE && preferences.getBoolean("next_word", true)
         val before = if (capitalize || predict) currentInputConnection?.getTextBeforeCursor(64, 0) else null
@@ -648,7 +656,10 @@ class KivBoardIme : InputMethodService() {
             showKeyboard()
             return
         }
-        if (directTelex && composing.isNotEmpty() && connection.matchesSuffix(composing) != true) composing = ""
+        if (directTelex && composing.isNotEmpty()) {
+            if (connection.matchesSuffix(visibleWord) == false) composing = ""
+            if (key == BACKSPACE && deferredSuffix != null) composing = ""
+        }
         if (key == BACKSPACE && composing.isEmpty()) {
             if (last != null && reopenWord(connection, last)) return
             sendDownUpKeyEvents(android.view.KeyEvent.KEYCODE_DEL)
@@ -673,7 +684,7 @@ class KivBoardIme : InputMethodService() {
             insertText(key.toChar().toString())
             return
         }
-        if (!canCompose) {
+        if (!canCompose || !activeLanguage.hasDictionary && expansions.isEmpty()) {
             connection.commitText(key.toChar().toString(), 1)
             return
         }
@@ -691,22 +702,37 @@ class KivBoardIme : InputMethodService() {
             insertText(key.toChar().toString())
             return
         }
-        val written = if (directTelex) writeWord(connection, next) else connection.setComposingText(next, 1)
+        val written = if (directTelex) {
+            val before = visibleWord
+            when (connection.writeSearchWord(before, next)) {
+                SearchEdit.WRITTEN -> { deferredSuffix = null; true }
+                SearchEdit.UNAVAILABLE -> {
+                    // Append a literal key rather than guessing what to erase.
+                    // Reconcile on the next verified selection, restart or key.
+                    if (key == BACKSPACE) {
+                        sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
+                        false
+                    } else if (connection.commitText(key.toChar().toString(), 1) && before.length < 64) {
+                        deferredSuffix = before + key.toChar()
+                        true
+                    } else false
+                }
+                SearchEdit.CHANGED, SearchEdit.FAILED -> false
+            }
+        } else connection.setComposingText(next, 1)
         literal = keys
         composing = if (written) next else ""
         if (!directTelex && next.isEmpty()) connection.finishComposingText()
         if (written && telex) undo = last?.afterEdit(next, key)
     }
 
-    private fun InputConnection.matchesSuffix(word: String): Boolean? {
-        // Read the selection and its prefix together when the editor supports it.
-        if (Build.VERSION.SDK_INT >= 31) {
-            getSurroundingText(word.length, 0, 0)?.let {
-                return matchesWordBeforeCursor(it.text, it.selectionStart, it.selectionEnd, word)
-            }
+    private fun retryDeferredWord(connection: InputConnection) {
+        val before = deferredSuffix ?: return
+        when (connection.writeSearchWord(before, composing)) {
+            SearchEdit.WRITTEN -> deferredSuffix = null
+            SearchEdit.CHANGED -> composing = ""
+            else -> Unit
         }
-        if (!getSelectedText(0).isNullOrEmpty()) return false
-        return getTextBeforeCursor(word.length, 0)?.endsWith(word)
     }
 
     private fun reopenWord(connection: InputConnection, last: SpaceUndo): Boolean {
@@ -739,39 +765,12 @@ class KivBoardIme : InputMethodService() {
     // Only replace the changed suffix of text this IME just inserted.
     private fun writeWord(connection: InputConnection, text: String): Boolean {
         if (!directTelex || composing.isEmpty()) return connection.commitText(text, 1)
-        if (text == composing) return true
-        val shared = composing.commonPrefixWith(text).length
-        if (shared == composing.length) return connection.commitText(text.substring(shared), 1)
-        // A query listener can restart input between deletion and insertion.
-        // Use one editor operation when the absolute cursor position is known.
-        if (Build.VERSION.SDK_INT >= 34) {
-            val context = connection.getSurroundingText(composing.length, 0, 0)
-            if (context != null && context.offset >= 0) {
-                if (!matchesWordBeforeCursor(context.text, context.selectionStart, context.selectionEnd, composing))
-                    return false
-                val end = context.offset + context.selectionStart
-                val start = end - (composing.length - shared)
-                return connection.replaceText(start, end, text.substring(shared), 1, null)
-            }
-        }
-        connection.beginBatchEdit()
-        return try {
-            if (connection.matchesSuffix(composing) != true) return false
-            val removed = composing.substring(shared)
-            if (!connection.deleteSurroundingText(removed.length, 0)) return false
-            if (shared == text.length || connection.commitText(text.substring(shared), 1)) true
-            else {
-                connection.commitText(removed, 1)
-                false
-            }
-        } finally {
-            connection.endBatchEdit()
-        }
+        return connection.writeSearchWord(visibleWord, text) == SearchEdit.WRITTEN
     }
 
     private fun typeSpace(connection: InputConnection) {
         val now = SystemClock.uptimeMillis()
-        val shortcut = canLearn && preferences.getBoolean("double_space_period", true)
+        val shortcut = canLearn && !searchField && preferences.getBoolean("double_space_period", true)
         val secondTap = shortcut && lastSpaceAt != 0L && now - lastSpaceAt <= 450L
         lastSpaceAt = 0L
         if (secondTap && connection.getSelectedText(0).isNullOrEmpty()) {
@@ -839,6 +838,14 @@ class KivBoardIme : InputMethodService() {
         connection: InputConnection, applyCorrection: Boolean = false, space: Boolean = false,
     ): Boolean {
         if (composing.isEmpty()) return true
+        if (deferredSuffix != null) {
+            retryDeferredWord(connection)
+            if (deferredSuffix != null || composing.isEmpty()) {
+                // A permanently write-only editor keeps the literal spelling.
+                composing = ""
+                return true
+            }
+        }
         val typed = edit(composing, COMMIT, inputMode) ?: return false
         val ordinary = canLearn && !searchField && !emailField
         val shortcut = if (space && ordinary) expansions[literal.lowercase()] else null
@@ -850,7 +857,7 @@ class KivBoardIme : InputMethodService() {
             return true
         }
         val english = bilingual && literal == typed && englishLiteral(typed)
-        val useDictionary = applyCorrection && canLearn && activeLanguage.hasDictionary && !english
+        val useDictionary = applyCorrection && ordinary && activeLanguage.hasDictionary && !english
         val replace = useDictionary && preferences.getBoolean("correction", false)
         val learn = useDictionary && !searchField && preferences.getBoolean("personalization", false)
         val storage = if (telex) "learned_vi" else "learned_en"

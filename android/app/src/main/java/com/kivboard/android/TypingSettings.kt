@@ -10,6 +10,9 @@ import android.os.Bundle
 import android.speech.ModelDownloadListener
 import android.speech.SpeechRecognizer
 import android.text.InputType
+import android.text.Editable
+import android.text.TextWatcher
+import android.widget.ArrayAdapter
 import android.view.Gravity
 import android.view.View
 import android.view.WindowInsets
@@ -33,17 +36,22 @@ class TypingSettings : Activity() {
     private lateinit var editLanguages: Button
     private lateinit var addLanguage: Button
     private lateinit var dismissKeySwitch: Switch
+    private lateinit var vniSwitch: Switch
+    private lateinit var mixedSwitch: Switch
     private val dismissKeyListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
         if (key == VNI) renderLanguages()
         if (key == "hide_keyboard_key") dismissKeySwitch.isChecked = prefs.getBoolean(key, false)
     }
     private var editingLanguages = false
-    private var downloadingVietnamese = false
+    private var downloadingVietnamese: Boolean
+        get() = preferences.getBoolean("vi_requested", false)
+        set(value) { preferences.edit().putBoolean("vi_requested", value).apply() }
     private var vietnameseAvailable = false
     private lateinit var packStatus: TextView
     private var confirmingSession = 0
     private val packListener = SplitInstallStateUpdatedListener { state ->
         if (VIETNAMESE_PACK !in state.moduleNames()) return@SplitInstallStateUpdatedListener
+        if (!downloadingVietnamese) return@SplitInstallStateUpdatedListener
         when (state.status()) {
             SplitInstallSessionStatus.INSTALLED -> {
                 downloadingVietnamese = false
@@ -82,6 +90,7 @@ class TypingSettings : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         if (dark) setTheme(android.R.style.Theme_Material_NoActionBar)
         super.onCreate(savedInstanceState)
+        preferences.migrateLayouts()
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             val inset = dp(16)
@@ -102,8 +111,28 @@ class TypingSettings : Activity() {
                     setAccessibilityHeadingCompat()
                 })
             })
+            section(getString(R.string.hitbox_title)) {
+                addView(TextView(context).apply {
+                    text = getString(R.string.hitbox_body)
+                    setTextColor(ink)
+                    textSize = 15f
+                    setPadding(0, dp(6), 0, dp(10))
+                })
+                addView(TextView(context).apply {
+                    setText(R.string.local_title)
+                    setTextColor(palette.accentText)
+                    setTypeface(typeface, Typeface.BOLD)
+                    textSize = 16f
+                })
+                addView(TextView(context).apply {
+                    setText(R.string.local_body)
+                    setTextColor(ink)
+                    textSize = 14f
+                    setPadding(0, dp(4), 0, 0)
+                })
+            }
+            addLanguageSettings(this)
             section("Keyboard") {
-                addLayoutPicker(this)
                 addView(preferenceSwitch("Show toolbar and suggestions", "show_typing_bar", true))
                 addView(languageAction(getString(R.string.toolbar_order)).apply {
                     setOnClickListener { editToolbar(preferences) }
@@ -119,6 +148,17 @@ class TypingSettings : Activity() {
                     }
                 })
                 addView(preferenceSwitch(getString(R.string.number_row), NUMBER_ROW))
+                addView(languageAction(getString(R.string.reset_touch)).apply {
+                    setOnClickListener {
+                        AlertDialog.Builder(context).setTitle(R.string.reset_touch).setMessage(R.string.reset_touch_help)
+                            .setNegativeButton(android.R.string.cancel, null)
+                            .setPositiveButton(android.R.string.ok) { _, _ ->
+                                val edit = preferences.edit()
+                                preferences.all.keys.filter { it.startsWith("touch_v") }.forEach { edit.remove(it) }
+                                edit.putLong("reset_touch", android.os.SystemClock.elapsedRealtime()).apply()
+                            }.show()
+                    }
+                })
                 dismissKeySwitch = preferenceSwitch("Show dismiss key", "hide_keyboard_key")
                 addView(dismissKeySwitch)
                 addView(EditText(context).apply {
@@ -130,10 +170,11 @@ class TypingSettings : Activity() {
                     backgroundTintList = ColorStateList.valueOf(accent)
                 })
             }
-            addLanguageSettings(this)
             section("Typing") {
-            addView(preferenceSwitch(getString(R.string.vni), VNI))
-            addView(preferenceSwitch(getString(R.string.mixed), BILINGUAL, true))
+            vniSwitch = preferenceSwitch(getString(R.string.vni), VNI)
+            mixedSwitch = preferenceSwitch(getString(R.string.mixed), BILINGUAL, true)
+            addView(vniSwitch)
+            addView(mixedSwitch)
             addView(preferenceSwitch(getString(R.string.swipe_delete), SWIPE_DELETE))
             addView(languageAction(getString(R.string.shortcuts)).apply {
                 setOnClickListener { editShortcuts(preferences) }
@@ -293,13 +334,24 @@ class TypingSettings : Activity() {
         preferences.registerOnSharedPreferenceChangeListener(dismissKeyListener)
         delivery.registerListener(packListener)
         renderLanguages()
+        if (!downloadingVietnamese) return
+        if (vietnameseAvailable) {
+            downloadingVietnamese = false
+            updateLanguage(KeyboardLanguage.VI, add = true, activate = true)
+            return
+        }
         delivery.sessionStates.addOnSuccessListener(this) { sessions ->
+            if (!downloadingVietnamese) return@addOnSuccessListener
             sessions.firstOrNull {
                 VIETNAMESE_PACK in it.moduleNames() && (it.status() in
                     SplitInstallSessionStatus.PENDING..SplitInstallSessionStatus.INSTALLING ||
                     it.status() == SplitInstallSessionStatus.REQUIRES_USER_CONFIRMATION)
-            }?.let(packListener::onStateUpdate)
-        }
+            }?.let(packListener::onStateUpdate) ?: run {
+                downloadingVietnamese = false
+                if (vietnameseCorpus() != null) updateLanguage(KeyboardLanguage.VI, add = true, activate = true)
+                else renderLanguages()
+            }
+        }.addOnFailureListener(this) { if (downloadingVietnamese) showPackError(null) }
     }
 
     override fun onStop() {
@@ -311,29 +363,26 @@ class TypingSettings : Activity() {
     private fun renderLanguages(message: String? = null) {
         vietnameseAvailable = vietnameseCorpus() != null
         val enabled = preferences.enabledLanguages(vietnameseAvailable)
-        layoutName.text = layoutTitle(preferences.layoutMode())
-        layoutPreview.rows = preferences.letterRows(preferences.activeLanguage(enabled))
-        editLanguages.text = if (editingLanguages) "Done" else "Edit"
+        val vi = KeyboardLanguage.VI in enabled
+        vniSwitch.visibility = if (vi) View.VISIBLE else View.GONE
+        mixedSwitch.visibility = if (vi && KeyboardLanguage.EN in enabled && !preferences.getBoolean(VNI, false))
+            View.VISIBLE else View.GONE
+        editLanguages.setText(if (editingLanguages) R.string.languages_done else R.string.languages_edit)
         editLanguages.isEnabled = editingLanguages || enabled.size > 1
         languageList.removeAllViews()
         for (language in enabled) {
             languageList.addView(View(this).apply { setBackgroundColor(canvasColor) }, -1, dp(1))
             languageList.addView(LinearLayout(this).apply {
                 gravity = Gravity.CENTER_VERTICAL
-                addView(TextView(context).apply {
-                    text = when {
-                        language != KeyboardLanguage.VI -> language.title
-                        preferences.getBoolean(VNI, false) -> getString(R.string.vni_title)
-                        else -> getString(R.string.vietnamese_pack_title)
-                    }
-                    textSize = 16f
-                    setTextColor(ink)
-                    gravity = Gravity.CENTER_VERTICAL
-                    minHeight = dp(48)
-                }, LinearLayout.LayoutParams(0, -2, 1f))
-                if (editingLanguages && enabled.size > 1) addView(languageAction("Remove").apply {
+                val title = when {
+                    language != KeyboardLanguage.VI -> language.title
+                    preferences.getBoolean(VNI, false) -> getString(R.string.vni_title)
+                    else -> getString(R.string.vietnamese_pack_title)
+                }
+                addView(layoutPicker(language, title), LinearLayout.LayoutParams(0, -2, 1f))
+                if (editingLanguages && enabled.size > 1) addView(languageAction(getString(R.string.languages_remove)).apply {
                     setTextColor(if (dark) 0xFFFFB4AB.toInt() else 0xFF9C302A.toInt())
-                    contentDescription = "Remove ${language.title}"
+                    contentDescription = "${getString(R.string.languages_remove)} $title"
                     setOnClickListener { updateLanguage(language, add = false) }
                 })
             })
@@ -341,20 +390,20 @@ class TypingSettings : Activity() {
         addLanguage.visibility = if (editingLanguages) View.GONE else View.VISIBLE
         addLanguage.isEnabled = addableLanguages().isNotEmpty()
         packStatus.text = message ?: if (downloadingVietnamese) "Downloading Vietnamese from Google Play…" else
-            if (editingLanguages && enabled.size == 1) "Keep at least one keyboard." else "Tap the globe to switch keyboards."
+            getString(if (enabled.size > 1) R.string.languages_switch else R.string.languages_hint)
     }
 
     private fun addLanguageSettings(panel: LinearLayout) = with(panel) {
-        editLanguages = languageAction("Edit").apply {
+        editLanguages = languageAction(getString(R.string.languages_edit)).apply {
             setOnClickListener {
                 editingLanguages = !editingLanguages
                 renderLanguages()
             }
         }
-        section("Keyboards", editLanguages) {
+        section(getString(R.string.languages_title), editLanguages) {
             languageList = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
             addView(languageList)
-            addLanguage = languageAction("Add New Keyboard").apply {
+            addLanguage = languageAction(getString(R.string.languages_add)).apply {
                 gravity = Gravity.START or Gravity.CENTER_VERTICAL
                 setOnClickListener { chooseLanguage() }
             }
@@ -380,18 +429,43 @@ class TypingSettings : Activity() {
     }
 
     private fun chooseLanguage() {
-        val choices = addableLanguages()
-        AlertDialog.Builder(this).setTitle("Add New Keyboard").setItems(choices.map {
-            if (it == KeyboardLanguage.VI && !vietnameseAvailable) "${it.title} · Google Play" else it.title
-        }.toTypedArray()) { _, index ->
-            val language = choices[index]
+        val locale = resources.configuration.locales[0]
+        val choices = addableLanguages().sortedBy { it.localName(locale) }
+        val labels = choices.associateWith {
+            val local = it.localName(locale)
+            val title = if (it.title.equals(local, ignoreCase = true)) it.title else "${it.title} · $local"
+            if (it == KeyboardLanguage.VI && !vietnameseAvailable) "$title · Google Play" else title
+        }
+        val adapter = ArrayAdapter<String>(this, android.R.layout.simple_list_item_1)
+        val search = EditText(this).apply {
+            hint = getString(R.string.language_search, choices.size)
+            setSingleLine()
+            isSaveEnabled = false
+            setPadding(dp(24), dp(16), dp(24), dp(12))
+        }
+        var visible = choices
+        fun filter(query: String) {
+            visible = choices.filter { it.matches(query, locale) }
+            adapter.clear()
+            adapter.addAll(visible.map(labels::getValue))
+        }
+        search.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(s: Editable?) = filter(s.toString())
+        })
+        filter("")
+        val dialog = AlertDialog.Builder(this).setCustomTitle(search).setAdapter(adapter) { _, index ->
+            val language = visible[index]
             if (language == KeyboardLanguage.VI && !vietnameseAvailable) {
                 downloadingVietnamese = true
                 renderLanguages("Requesting Vietnamese from Google Play…")
                 delivery.startInstall(SplitInstallRequest.newBuilder().addModule(VIETNAMESE_PACK).build())
                     .addOnFailureListener(this) { showPackError((it as? SplitInstallException)?.errorCode) }
-            } else updateLanguage(language, add = true)
+            } else updateLanguage(language, add = true, activate = true)
         }.setNegativeButton(android.R.string.cancel, null).show()
+        // AlertDialog checks the content for text editors, not its custom title.
+        dialog.window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM)
     }
 
     private fun updateLanguage(language: KeyboardLanguage, add: Boolean, activate: Boolean = false) {
@@ -593,38 +667,40 @@ class TypingSettings : Activity() {
         }
     }
 
-    private lateinit var layoutName: TextView
-    private lateinit var layoutPreview: LayoutPreview
-
-    private fun addLayoutPicker(panel: LinearLayout) {
+    private fun layoutPicker(language: KeyboardLanguage, title: String): View {
         val row = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
             isFocusable = true
             setBackgroundResource(android.R.drawable.list_selector_background)
             setPadding(0, dp(10), 0, dp(10))
-            setOnClickListener { startActivity(android.content.Intent(context, LayoutSettings::class.java)) }
+            if (!editingLanguages) setOnClickListener {
+                startActivity(android.content.Intent(context, LayoutSettings::class.java).putExtra(ACTIVE_LANGUAGE, language.tag))
+            }
         }
         row.addView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             addView(TextView(context).apply {
-                setText(R.string.layout_title)
+                text = title
                 setTextColor(ink)
                 textSize = 16f
             })
-            layoutName = TextView(context).apply {
+            val layoutName = TextView(context).apply {
+                val mode = preferences.layoutMode(language)
+                text = if (mode == BY_LANGUAGE) language.defaultLayoutName else layoutTitle(mode)
                 setTextColor(palette.accentText)
                 textSize = 14f
             }
             addView(layoutName)
         }, LinearLayout.LayoutParams(0, -2, 1f))
-        layoutPreview = LayoutPreview(this, palette)
+        if (editingLanguages) return row
+        val layoutPreview = LayoutPreview(this, palette).apply { rows = preferences.letterRows(language) }
         row.addView(layoutPreview, dp(100), -2)
         row.addView(android.widget.ImageView(this).apply {
             setImageResource(R.drawable.tool_back)
             setColorFilter(palette.accentText)
             rotation = 180f
         }, dp(24), dp(24))
-        panel.addView(row, -1, -2)
+        return row
     }
 
     private fun preferenceSwitch(label: String, key: String, default: Boolean = false) = Switch(this).apply {

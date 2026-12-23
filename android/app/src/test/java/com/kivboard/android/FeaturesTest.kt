@@ -98,6 +98,19 @@ class FeaturesTest {
         assertTrue(TouchProfile("bad").state.all { it == 0f })
     }
 
+    @Test fun touchProfilesFollowLayoutAndProtectThePeriodCentre() {
+        val profiles = letterPresets.values.map { touchProfileKey(false, false, 0, it) }
+        assertEquals(profiles.size, profiles.toSet().size)
+        val p = TouchProfile(null)
+        assertEquals(16, p.state.size)
+        p.state[5] = .2f
+        assertEquals(0f, p.spaceExtension(100), 0f)
+        p.state[4] = 12f
+        assertEquals(12f, p.spaceExtension(100), .01f)
+        p.state[5] = -.2f
+        assertEquals(0f, p.spaceExtension(100), 0f)
+    }
+
     @Test fun onlyImmediateDeleteDiscardsTheLastTouch() {
         val profile = TouchProfile(null)
         profile.beforeTap(100)
@@ -241,7 +254,7 @@ class FeaturesTest {
         }
     }
 
-    @Test fun numberPadFollowsNumericClassAndFlagsOnly() {
+    @Test fun numberPadFollowsNumericAndPhoneClasses() {
         val number = InputType.TYPE_CLASS_NUMBER
         val signed = InputType.TYPE_NUMBER_FLAG_SIGNED
         val decimal = InputType.TYPE_NUMBER_FLAG_DECIMAL
@@ -251,7 +264,8 @@ class FeaturesTest {
         assertEquals(NumberPad(false, true), numberPadFor(number or decimal))
         assertEquals(NumberPad(true, true), numberPadFor(number or signed or decimal))
         assertNull(numberPadFor(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS))
-        assertNull(numberPadFor(InputType.TYPE_CLASS_PHONE))
+        assertEquals(NumberPad(false, false, phone = true), numberPadFor(InputType.TYPE_CLASS_PHONE))
+        assertFalse(editorPolicy(InputType.TYPE_CLASS_PHONE, EditorInfo.IME_ACTION_SEARCH).compose)
         assertNull(numberPadFor(InputType.TYPE_CLASS_DATETIME))
         assertNull(numberPadFor(InputType.TYPE_NULL))
     }
@@ -486,10 +500,37 @@ class FeaturesTest {
     }
 
     @Test fun enabledLanguagesSkipUnavailablePacksAndRespectRemoval() {
-        assertEquals(listOf(KeyboardLanguage.EN, KeyboardLanguage.VI), availableLanguages(null, true))
+        assertEquals(listOf(KeyboardLanguage.EN), availableLanguages(null, true))
+        assertEquals(listOf(KeyboardLanguage.EN), availableLanguages(null, false))
+        assertEquals(listOf(KeyboardLanguage.EN, KeyboardLanguage.VI), availableLanguages(setOf("en", "vi"), true))
         assertEquals(listOf(KeyboardLanguage.FR, KeyboardLanguage.DE), availableLanguages(setOf("fr", "vi", "de"), false))
         assertEquals(listOf(KeyboardLanguage.FR), availableLanguages(setOf("fr"), true))
         assertEquals(listOf(KeyboardLanguage.EN), availableLanguages(setOf("vi"), false))
+    }
+
+    @Test fun allLanguagesFitTheirRowsAndCanSwitchToBothSymbolPages() {
+        val all = KeyboardLanguage.entries
+        assertEquals(all.size, all.map { it.tag }.toSet().size)
+        for (language in all) {
+            val rows = language.layout
+            val letters = rows.joinToString("")
+            assertEquals(language.tag, 3, rows.size)
+            assertTrue(language.tag, letters.length >= 26)
+            assertEquals(language.tag, letters.length, letters.toSet().size)
+            assertTrue(language.tag, language.extraPages().all { it.length in 1..26 })
+            assertTrue(language.tag, language.defaultLayoutName.isNotBlank())
+            assertEquals(language.tag, listOf(10, 9, 7), symbolSlotRows(rows).map { it.length })
+            assertEquals(language.tag, rows, MobileLayout(rows).rows)
+            if (language.latin) assertEquals(26, letters.length)
+        }
+        assertTrue(KeyboardLanguage.RU.matches("Russian", java.util.Locale.US))
+        assertTrue(KeyboardLanguage.VI.matches("tieng viet", java.util.Locale.US))
+        assertTrue(KeyboardLanguage.AR.matches("عرب", java.util.Locale.US))
+        assertEquals('İ', KeyboardLanguage.TR.capital('i'))
+        assertEquals(listOf('ñ'), KeyboardLanguage.ES.variants()['n'])
+        assertTrue('é' in KeyboardLanguage.FR.variants().getValue('e'))
+        assertEquals(listOf('ł'), KeyboardLanguage.PL.variants()['l'])
+        assertTrue(KeyboardLanguage.EN.variants().isEmpty())
     }
 
     @Test fun verticalCaretStaysInsideExplicitLines() {

@@ -2,9 +2,15 @@
 
 [English](README.en.md)
 
+**Gõ chính xác hơn với Dynamic Hitbox.** KivBoard điều chỉnh vùng chạm ở mép phím theo cách bạn gõ, giữ nguyên vị trí và kích thước phím. [Kết quả mô phỏng trên QWERTY](docs/hitbox-benchmark.md) mô tả cả những trường hợp điều chỉnh làm tăng số lần bấm nhầm.
+
+**Xử lý ngay trên thiết bị.** KivBoard không có quyền Internet và không gửi nội dung bạn gõ lên mạng. Ứng dụng bạn nhập văn bản vào nhận nội dung đó. Android và Google Play có thể dùng mạng để tải các gói bạn chọn. [Chi tiết quyền riêng tư](android/app/src/main/assets/privacy.txt).
+
+**54 ngôn ngữ.** Bản cài mới chỉ bật tiếng Anh. Mở **Ngôn ngữ và bố cục → Thêm ngôn ngữ**, tìm tên hoặc mã và chọn ngôn ngữ cần dùng. Bản Play tải gói tiếng Việt khi bạn chọn. Các ngôn ngữ khác có sẵn trong ứng dụng. Gợi ý và sửa bằng từ điển hỗ trợ tiếng Anh và tiếng Việt.
+
 **[Tải APK Android mới nhất](https://github.com/phucle297/kivboard/releases/latest/download/KivBoard-release.apk)** · [Các bản phát hành](https://github.com/phucle297/kivboard/releases)
 
-Mở `KivBoard-release.apk` trên Android 8.0 trở lên (arm64-v8a hoặc x86_64) để cài cả tiếng Việt và tiếng Anh. Nếu đang dùng bản debug có chữ ký khác, hãy sao lưu dữ liệu cần giữ trước khi gỡ bản cũ.
+Mở `KivBoard-release.apk` trên Android 8.0 trở lên (arm64-v8a hoặc x86_64) để cài bản có sẵn dữ liệu tiếng Việt. Nếu đang dùng bản debug có chữ ký khác, hãy sao lưu dữ liệu cần giữ trước khi gỡ bản cũ.
 
 KivBoard là dự án bàn phím ưu tiên tiếng Việt, phát triển Android trước. APK debug đăng ký KivBoard làm bàn phím hệ thống và có màn hình cài đặt. Để cài trực tiếp cả tiếng Việt và tiếng Anh trong một APK, chạy `./gradlew -Pstandalone :android:app:assembleDebug`. Bản mặc định vẫn tách gói tiếng Việt để phân phối qua Play.
 
@@ -43,13 +49,13 @@ Vào **Gõ tắt**, nhập mỗi dòng một mục như `dc=địa chỉ`, rồi
 
 Chạm nhanh **Shift** hai lần để khóa chữ hoa. Khi có gạch dưới mũi tên, chạm Shift một lần để tắt khóa. Giữ **Space** đến khi chữ trên phím ẩn đi rồi rê ngón tay để di chuyển con trỏ. Nhấc tay để tiếp tục gõ. Chạm nhanh Space vẫn chèn một khoảng trắng.
 
-Vào **Keyboard → Bố cục chữ**, chạm vào hình xem trước rồi nhấn **Áp dụng**. Có 8 lựa chọn gồm QWERTY, Dvorak, Colemak, Colemak-DH (ANSI), Canary (so le), Workman, AZERTY và QWERTZ. Chọn **Theo ngôn ngữ** để tự đổi bố cục khi chuyển ngôn ngữ, hoặc **Tùy chỉnh** để tự xếp chữ.
+Trong **Ngôn ngữ và bố cục**, chạm từng ngôn ngữ để xem trước bàn phím. Với bảng chữ cái Latin, chọn QWERTY, Dvorak, Colemak, Colemak-DH, Canary, Workman, AZERTY, QWERTZ hoặc **Tùy chỉnh**, rồi nhấn **Áp dụng**. Ví dụ, bạn có thể giữ QWERTY cho tiếng Anh và chọn Canary cho tiếng Việt. Với ngôn ngữ có biến thể chữ Latin, nhấn giữ chữ gốc để nhập ký tự như `ñ` hoặc chọn giữa `é`, `è`, `ê` và `ë`. Bàn phím dùng hệ chữ khác có bố cục riêng. Nhấn **123** rồi nhấn phím chuyển trang để tìm ký tự bổ sung.
 
 Trên Dvorak, hàng trên bắt đầu bằng `'`, `,`, `.` và hai phím Q, Z nằm hai bên Space. Colemak, Colemak-DH, Canary và Workman có thêm `;` ở cuối hàng trên. Nhấn **Shift** để gõ `"`, `<`, `>` hoặc `:` trên các phím này. Các trang ký hiệu **123** và **#+=** giữ nguyên.
 
 Trên điện thoại ở chế độ dọc toàn chiều rộng, nhấn giữ phím dấu chấm để gõ dấu phẩy. Bạn cũng có thể chạm **123** rồi chọn dấu phẩy. Dấu bằng nằm ở trang **#+=**.
 
-Chạm biểu tượng quả địa cầu để đổi VI/EN; giữ để mở cài đặt. Chạm **123** để nhập số và ký hiệu, hoặc **Shift** để viết hoa chữ tiếp theo. Trong ô văn bản thông thường, nhấn biểu tượng mic sau khi cấp quyền và cài gói giọng nói trên thiết bị (Android 12+). Nhấn × để hủy. Chạm mặt cười để mở bảng emoji. Chạm **ABC** ở dưới bên trái để quay lại bàn phím chữ hoặc mic ở dưới bên phải để đọc chính tả. Chọn nhóm ở hàng dưới hoặc nhấn **Tìm kiếm** và gõ `lap trinh`. Giữ emoji có hỗ trợ màu da để chọn biến thể. Muốn lưu tối đa 16 emoji gần đây, bật tùy chọn trong cài đặt. Mic và emoji bị vô hiệu hóa trong trường riêng tư.
+Chạm biểu tượng quả địa cầu để chuyển giữa các ngôn ngữ đã thêm. Giữ phím để mở cài đặt. Chạm **123** để nhập số và ký hiệu, hoặc **Shift** để viết hoa chữ tiếp theo. Trong ô văn bản thông thường, nhấn biểu tượng mic sau khi cấp quyền và cài gói giọng nói trên thiết bị (Android 12+). Nhấn × để hủy. Chạm mặt cười để mở bảng emoji. Chạm **ABC** ở dưới bên trái để quay lại bàn phím chữ hoặc mic ở dưới bên phải để đọc chính tả. Chọn nhóm ở hàng dưới hoặc nhấn **Tìm kiếm** và gõ `lap trinh`. Giữ emoji có hỗ trợ màu da để chọn biến thể. Muốn lưu tối đa 16 emoji gần đây, bật tùy chọn trong cài đặt. Mic và emoji bị vô hiệu hóa trong trường riêng tư.
 
 Dark, Light và System áp dụng cho cả bàn phím và màn hình cài đặt. Trong **Màu nhấn**, chọn xanh nước biển (mặc định), tím, hồng, cam, vàng, xanh lá hoặc xám. Chọn **Thêm màu** để nhập mã HEX hoặc kéo các thanh RGB. Giữ một màu tùy chỉnh để sửa hoặc xóa. Bảng màu giữ 5 màu được lưu gần nhất. Chiều cao mặc định mới hiển thị 100%, tương đương 90% chiều cao hàng phím trước đây. Cỡ phím mặc định là 4/5. Chọn 5/5 để các phím sát nhau hơn. Trong ô địa chỉ email, bàn phím giữ chữ thường sau dấu chấm. Bạn vẫn có thể nhấn Shift để viết hoa.
 
@@ -57,6 +63,6 @@ Chạm biểu tượng **Bảng nhớ tạm** trên thanh công cụ rồi bật
 
 Lịch sử mặc định tắt. Khi bật, KivBoard lưu trên thiết bị tối đa 20 đoạn văn bản, mỗi đoạn tối đa 4.096 ký tự, kể cả khi bàn phím đang ẩn và dịch vụ vẫn chạy. Chạm biểu tượng ghim để giữ mục ở đầu danh sách. Mục không ghim quá một giờ sẽ bị loại khi dịch vụ chạy. Xóa hết hoặc tắt lịch sử cũng xóa các mục đã ghim. KivBoard bỏ qua nội dung được ứng dụng đánh dấu nhạy cảm khi lưu lịch sử. Trong ô mật khẩu, bạn vẫn có thể chọn mục đã lưu hoặc nhấn **Dán nội dung vừa sao chép** ngay cả khi lịch sử đang tắt. Các ứng dụng có thể không đánh dấu dữ liệu nhạy cảm.
 
-Bàn phím tự điều chỉnh vùng chạm gần cạnh giữa các phím chữ, tối đa 12% theo mỗi chiều. Tâm phím luôn giữ nguyên. Khi bạn nhấn xóa ngay sau khi gõ, bàn phím bỏ mẫu chạm vừa học. Chế độ dọc, ngang, chia đôi, một tay trái và một tay phải có thống kê riêng. KivBoard chỉ lưu trên máy trọng số mẫu và độ lệch trung bình đã làm tròn của từng vùng, không lưu chuỗi phím hay tọa độ từng lần chạm cho tính năng này. Ô mật khẩu và ô yêu cầu không cá nhân hóa luôn dùng vùng chạm gốc.
+Bàn phím tự điều chỉnh vùng chạm gần cạnh giữa các phím chữ, tối đa 12% theo mỗi chiều. Tâm phím luôn giữ nguyên. Khi bạn nhấn xóa ngay sau khi gõ, bàn phím bỏ mẫu chạm vừa học. Thống kê được tách theo bố cục và chế độ cầm máy. Khi ngón tay phải thường chạm lệch sang phải, vùng bấm Space có thể mở rộng thêm tối đa 12% chiều rộng phím dấu chấm liền kề. Chọn **Đặt lại vùng chạm** để xóa riêng dữ liệu này. KivBoard chỉ lưu trên máy trọng số mẫu và độ lệch trung bình đã làm tròn của từng vùng, không lưu chuỗi phím hay tọa độ từng lần chạm cho tính năng này. Ô mật khẩu và ô yêu cầu không cá nhân hóa luôn dùng vùng chạm gốc.
 
 Đặt lại cài đặt sẽ xóa bố cục tùy chỉnh, thống kê vùng chạm, từ đã học, lịch sử sao chép và emoji gần đây sau khi xác nhận. Quyền micro do Android quản lý riêng.

@@ -49,6 +49,14 @@ internal fun primarySymbols(numberRow: Boolean, includeComma: Boolean = false): 
     // The equals sign is also on the second symbols page.
     return if (includeComma) page.replace('=', ',') else page
 }
+
+// Each symbols page reuses 26 physical slots, even on larger alphabets.
+// Keep combining marks as individual keys so Android can shape the result.
+internal fun KeyboardLanguage.extraPages(): List<String> =
+    accents.split('|').filter { it.isNotEmpty() }.flatMap { page ->
+        listOf(page, page.map(::capital).joinToString("")).distinct()
+    }
+
 internal const val MIN_KEYBOARD_HEIGHT = 80
 internal const val MAX_KEYBOARD_HEIGHT = 125
 internal const val DEFAULT_KEYBOARD_HEIGHT = 100
@@ -195,18 +203,21 @@ internal class KeyboardView(
             it.smallestScreenWidthDp < 600 && it.screenHeightDp >= it.screenWidthDp * 1.5f
         ) PortraitKeys(resources.displayMetrics.widthPixels, Build.MODEL) else null
     }
+    private val extraPages = inputLanguage.extraPages()
+    private val usesExtraShift = !inputLanguage.hasCase && extraPages.isNotEmpty()
     private val symbolKeys = listOf(
         primarySymbols(hasNumberRow, includeComma = portrait != null),
         "[]{}#%^*+=" + "_\\|~<>€£¥" + "•©®™§°…",
-    ) + if (inputLanguage.accents.isEmpty()) emptyList() else
-        listOf(inputLanguage.accents, inputLanguage.accents.map { if (it == 'ß') 'ẞ' else it.uppercaseChar() }.joinToString("")).map { accents ->
-            (accents + if (hasNumberRow) primarySymbols(true) else "1234567890!?@+-/*=()[]").take(26)
-        }
-    private val symbolPageLabels = listOf("123", "#+=", "àé", "ÀÉ")
-    private val symbolPageDescriptions = listOf("Numbers", "More symbols", "Accented letters", "Capital accented letters")
+    ) + extraPages.map { (it + primarySymbols(hasNumberRow)).take(26) }
+    private val symbolPageLabels = listOf("123", "#+=") + extraPages.mapIndexed { index, page ->
+        if (page.first().isLetter()) page.take(2) else "${index + 1}/${extraPages.size}"
+    }
+    private val symbolPageDescriptions = listOf("Numbers", "More symbols") +
+        extraPages.indices.map { "${inputLanguage.title} ${it + 1}" }
     private val nextSymbolPage get() = (symbolPage + 1) % symbolKeys.size
     private var symbolPage = 0
     private var preview: PopupWindow? = null
+    private var variantsMenu: android.widget.PopupMenu? = null
     private var trackpad = false
     private var cursorTick: Runnable? = null
     private var deleteTick: Runnable? = null
@@ -240,6 +251,13 @@ internal class KeyboardView(
         val backspace = Key("", BACKSPACE, description = "Backspace")
         val zero = Key("0", '0'.code)
         val enter = enterKey()
+        if (pad.phone) {
+            return digits + listOf(
+                listOf(Key("*", '*'.code), zero, Key("#", '#'.code)),
+                listOfNotNull(Key("+", '+'.code), backspace,
+                    Key("", HIDE_KEYBOARD, description = "Hide keyboard").takeIf { hasHideKey }, enter),
+            )
+        }
         if (!pad.signed && !pad.decimal && !hasHideKey) {
             return digits + listOf(listOf(backspace, zero, enter))
         }
@@ -252,7 +270,7 @@ internal class KeyboardView(
 
     private fun textRows(layout: List<String>, besideSpace: String = "") = numberRows + layout.mapIndexed { row, letters ->
         val keys = letters.map { Key(it.toString(), it.code) }
-        val side = 10 - letters.length
+        val side = if (row == 2) (10 - letters.length).coerceAtLeast(2) else 10 - letters.length
         when {
             row == 2 -> listOf(Key("", shiftCode, side, "Shift")) + keys + Key("", BACKSPACE, side, "Backspace")
             side > 0 -> listOf(null) + keys + null
@@ -277,10 +295,11 @@ internal class KeyboardView(
     private lateinit var language: Button
     private lateinit var shift: Button
     private lateinit var mode: Button
+    private var period: Button? = null
     private lateinit var space: Button
     private val mobile = MobileLayout(letterRows)
     private val rows = if (numberPad != null) numericRows(numberPad) else textRows(mobile.rows, mobile.besideSpace)
-    private val symbolRows = if (numberPad != null || mobile.rows == letterRows)
+    private val symbolRows = if (numberPad != null || mobile.rows == letterRows && inputLanguage.latin)
         rows else textRows(symbolSlotRows(letterRows))
     // Put the 26 letters in symbol-slot order. Extra punctuation is only on ABC.
     private val keys = if (symbolRows === rows) rows.flatten().filterNotNull() else
@@ -327,7 +346,10 @@ internal class KeyboardView(
     private val baseGrid = gridFor(rows)
     private val symbolGrid by lazy { if (symbolRows === rows) baseGrid else gridFor(symbolRows) }
     private val grid get() = if (symbols) symbolGrid else baseGrid
-    private val letters = keys.indices.filter { keys[it].code in 'a'.code..'z'.code }
+    private val letters = keys.indices.filter { index ->
+        val code = keys[index].code
+        numberPad == null && code > 0 && letterRows.any { code.toChar() in it }
+    }
     private var bounds: IntArray? = null
     private val letterBounds = IntArray(letters.size * 4)
     var heightPercent = DEFAULT_KEYBOARD_HEIGHT
@@ -373,6 +395,7 @@ internal class KeyboardView(
                 insets
             }
         }
+        val variants = inputLanguage.variants()
         for ((index, key) in keys.withIndex()) {
             val letterIndex = letters.indexOf(index)
             val mark = index in marks
@@ -489,8 +512,8 @@ internal class KeyboardView(
                         LANGUAGE, VOICE, HIDE_KEYBOARD -> palette.surface
                         shiftCode, BACKSPACE -> palette.modifier
                         ENTER -> if (done) palette.doneFill else palette.fill
-                        in 'a'.code..'z'.code, in '0'.code..'9'.code, ' '.code, EMOJI, ','.code, '.'.code, '\''.code, ';'.code -> palette.letter
-                        else -> palette.action
+                        in 'a'.code..'z'.code, in '0'.code..'9'.code, '*'.code, '#'.code, '+'.code, ' '.code, EMOJI, ','.code, '.'.code, '\''.code, ';'.code -> palette.letter
+                        else -> if (letterIndex >= 0) palette.letter else palette.action
                     })
                 }
                 backgroundTintList = null
@@ -499,6 +522,30 @@ internal class KeyboardView(
                 background = Keycap(if (utility) RippleDrawable(ripple, null, cap) else RippleDrawable(ripple, cap, null))
                 if (key.code == ' '.code) enableCursorDrag(this)
                 if (key.code == BACKSPACE) enableDeleteRepeat(this)
+                if (letterIndex >= 0) variants[key.code.toChar()]?.let { choices ->
+                    setOnLongClickListener {
+                        if (symbols) return@setOnLongClickListener false
+                        dismissPreview()
+                        profile.interrupt()
+                        shiftState.interruptDoubleTap()
+                        val values = if (shifted) choices.map(inputLanguage::capital) else choices
+                        fun choose(value: Char) {
+                            consumeShift()
+                            onKey(value.code)
+                        }
+                        if (values.size == 1) choose(values.first())
+                        else {
+                            variantsMenu?.dismiss()
+                            variantsMenu = android.widget.PopupMenu(context, this).apply {
+                                values.forEach { menu.add(it.toString()) }
+                                setOnMenuItemClickListener { item -> choose(item.title!!.single()); true }
+                                setOnDismissListener { variantsMenu = null }
+                                show()
+                            }
+                        }
+                        true
+                    }
+                }
                 if (portrait != null && key.code == '.'.code && !mark) {
                     setOnLongClickListener {
                         profile.interrupt()
@@ -518,7 +565,14 @@ internal class KeyboardView(
                         return@setOnClickListener
                     }
                     if (key.code == shiftCode) {
-                        if (symbols) symbolPage = nextSymbolPage else shiftState.tap(SystemClock.uptimeMillis())
+                        when {
+                            symbols -> symbolPage = nextSymbolPage
+                            usesExtraShift -> {
+                                symbols = true
+                                symbolPage = 2
+                            }
+                            else -> shiftState.tap(SystemClock.uptimeMillis())
+                        }
                         updateKeys()
                         return@setOnClickListener
                     }
@@ -535,7 +589,7 @@ internal class KeyboardView(
                         symbols -> symbolKeys[symbolPage][letterIndex].code
                         else -> {
                             val letter = keys[letters[resolved]].code.toChar()
-                            if (shifted) letter.uppercaseChar().code else letter.code
+                            if (shifted) inputLanguage.capital(letter).code else letter.code
                         }
                     }
                     if (!symbols && (letterIndex >= 0 || mark)) consumeShift()
@@ -546,6 +600,7 @@ internal class KeyboardView(
                 if (key.code == symbolsCode) mode = this
                 if (key.code == shiftCode) shift = this
                 if (key.code == ' '.code) space = this
+                if (key.code == '.'.code) period = this
                 if (key.code == LANGUAGE) {
                     language = this
                     setOnLongClickListener {
@@ -555,6 +610,7 @@ internal class KeyboardView(
                 }
             })
         }
+        if (numberPad == null && !inputLanguage.hasCase) updateKeys()
     }
 
     private fun updateKeys() {
@@ -571,17 +627,22 @@ internal class KeyboardView(
         letters.forEachIndexed { index, key ->
             val letter = keys[key].code.toChar()
             (getChildAt(key) as Button).text = when {
-                symbols -> symbolKeys[symbolPage][index]
-                shifted -> letter.uppercaseChar()
+                symbols -> symbolKeys[symbolPage].getOrNull(index) ?: letter
+                shifted -> inputLanguage.capital(letter)
                 else -> letter
             }.toString()
         }
         mode.text = if (symbols) "ABC" else "123"
         mode.contentDescription = if (symbols) "Letters" else "Numbers and symbols"
-        shift.text = if (symbols) symbolPageLabels[nextSymbolPage] else ""
+        shift.text = when {
+            symbols -> symbolPageLabels[nextSymbolPage]
+            usesExtraShift -> symbolPageLabels[2]
+            else -> ""
+        }
         shift.invalidate()
         shift.contentDescription = when {
             symbols -> symbolPageDescriptions[nextSymbolPage]
+            usesExtraShift -> symbolPageDescriptions[2]
             capsLocked -> context.getString(R.string.caps_lock_on)
             shifted -> "Shift on"
             else -> "Shift"
@@ -591,7 +652,7 @@ internal class KeyboardView(
 
     fun showAutoShift(active: Boolean) {
         val previous = shifted
-        shiftState.setAutomatic(active)
+        shiftState.setAutomatic(active && inputLanguage.hasCase)
         if (previous != shifted) updateKeys()
     }
 
@@ -773,6 +834,8 @@ internal class KeyboardView(
     }
 
     fun cancelKeyHolds() {
+        variantsMenu?.dismiss()
+        variantsMenu = null
         stopCursorHold()
         stopDeleteHold()
     }
@@ -866,6 +929,20 @@ internal class KeyboardView(
         if (numberPad != null || event.pointerCount != 1 || resizing) return super.dispatchTouchEvent(event)
         val x = event.x
         val y = event.y
+        // Route the initial contact to Space so long-press cursor control,
+        // cancellation and multi-key rollover still use normal button dispatch.
+        val dot = period
+        if (adapt && !symbols && event.actionMasked == MotionEvent.ACTION_DOWN && dot != null &&
+            dot.left == space.right && dot.top == space.top && y >= dot.top && y < dot.bottom &&
+            x >= dot.left && x < dot.left + profile.spaceExtension(dot.width)) {
+            val adjusted = MotionEvent.obtain(event)
+            return try {
+                adjusted.setLocation(space.right - 1f, y)
+                super.dispatchTouchEvent(adjusted)
+            } finally {
+                adjusted.recycle()
+            }
+        }
         // Most events are already inside the row. Avoid scanning every key
         // on each move while gliding or using the space bar as a trackpad.
         if (y >= paddingTop && x >= paddingLeft + width / 10f &&
@@ -966,7 +1043,7 @@ internal class KeyboardView(
         val (weights, keyCells) = grid
         val cells = fit(weights, width - paddingLeft - paddingRight, height - paddingTop - paddingBottom)
         bounds = cells
-        if (cells != null) letters.forEachIndexed { index, key ->
+        if (cells != null && !symbols) letters.forEachIndexed { index, key ->
             val offset = keyCells[key] * 4
             cells.copyInto(letterBounds, index * 4, offset, offset + 4)
         }
@@ -1007,7 +1084,7 @@ internal class KeyboardView(
                 symbolsCode -> if (portrait != null) 16.5f else 15f
                 '.'.code -> if (portrait != null) 24f else 22f
                 ' '.code, LANGUAGE -> 15f
-                shiftCode -> if (symbols) 13f else 22f
+                shiftCode -> if (symbols || !inputLanguage.hasCase) 13f else 22f
                 else -> 22f
             }
             // Measured key cells include the background insets; fit labels inside the keycap.

@@ -30,7 +30,7 @@ pub fn adaptive_key(keys: &[KeyBounds], baseline: usize, point: Point, bias: f32
 
 // Each pair is a capped sample weight and a mean in key widths or heights.
 // The same flat representation crosses JNI and is used for local checkpoints.
-pub const PROFILE_LEN: usize = 14;
+pub const PROFILE_LEN: usize = 16;
 const X: usize = 0;
 const LEFT: usize = 2;
 const RIGHT: usize = 4;
@@ -48,13 +48,20 @@ fn midpoint(keys: &[KeyBounds]) -> f32 {
 }
 
 fn row(keys: &[KeyBounds], key: &KeyBounds) -> usize {
-    if key.top == keys[0].top {
-        TOP
-    } else if key.top == keys[keys.len() - 1].top {
-        TOP + 4
-    } else {
-        TOP + 2
+    // JNI supplies letters in symbol-slot order. Dvorak's Q/Z sit beside
+    // Space, so neither array order nor the final key identifies the third row.
+    let mut above = [0; 3];
+    let mut count = 0;
+    for k in keys {
+        if k.top < key.top && !above[..count].contains(&k.top) {
+            above[count] = k.top;
+            count += 1;
+            if count == above.len() {
+                break;
+            }
+        }
     }
+    TOP + 2 * count
 }
 
 impl Profile {
@@ -64,8 +71,8 @@ impl Profile {
         self.0[i + 1] += (value - self.0[i + 1]) / n;
     }
 
-    /// Only completed, unambiguous taps teach the profile. Letter rectangles
-    /// are in row-major order, excluding gaps, number and function keys.
+    /// Only completed, unambiguous letter taps teach the profile. Exclude
+    /// gaps, numbers and function keys.
     pub fn observe(&mut self, keys: &[KeyBounds], index: usize, point: Point) {
         let key = &keys[index];
         let p = relative_position(key, point);

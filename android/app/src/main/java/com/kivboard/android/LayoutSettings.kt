@@ -28,6 +28,9 @@ internal fun Context.layoutTitle(mode: String) = when (mode) {
 
 class LayoutSettings : Activity() {
     private val preferences by lazy { getSharedPreferences("typing", MODE_PRIVATE) }
+    private val language by lazy {
+        KeyboardLanguage.entries.firstOrNull { it.tag == intent.getStringExtra(ACTIVE_LANGUAGE) } ?: KeyboardLanguage.EN
+    }
     private val palette by lazy { keyboardTheme(preferences) }
     private val paper get() = if (palette.dark) 0xFF10151B.toInt() else 0xFFF2F4F8.toInt()
     private val cards = mutableMapOf<String, Pair<View, TextView>>()
@@ -41,7 +44,7 @@ class LayoutSettings : Activity() {
         if (palette.dark) setTheme(android.R.style.Theme_Material_NoActionBar)
         super.onCreate(savedInstanceState)
         customRows = parseLetterRows(savedInstanceState?.getString(LETTER_LAYOUT)
-            ?: preferences.getString(LETTER_LAYOUT, null)) ?: qwertyRows
+            ?: preferences.getString(language.rowsKey, null)) ?: language.layout
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(paper)
@@ -55,7 +58,7 @@ class LayoutSettings : Activity() {
                 contentDescription = getString(R.string.emoji_back)
                 setOnClickListener { finish() }
             }, dp(48), dp(48))
-            addView(label(getString(R.string.layout_title), 22f).apply {
+            addView(label("${getString(R.string.layout_title)} · ${language.tag.uppercase()}", 20f).apply {
                 if (Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true
             })
         })
@@ -64,8 +67,12 @@ class LayoutSettings : Activity() {
             setPadding(dp(10), 0, dp(10), 0)
         }
         content.addView(option(BY_LANGUAGE, R.string.layout_auto_hint), margins())
+        if (!language.latin) {
+            content.addView(LayoutPreview(this, palette).apply { rows = language.layout }, margins())
+        }
         val columns = (resources.configuration.screenWidthDp / 160).coerceIn(1, 4)
-        for (entries in letterPresets.entries.chunked(columns)) {
+        val choices = if (language.latin) letterPresets else emptyMap()
+        for (entries in choices.entries.chunked(columns)) {
             val row = LinearLayout(this)
             for ((mode, rows) in entries) {
                 val check = indicator()
@@ -86,7 +93,7 @@ class LayoutSettings : Activity() {
             repeat(columns - entries.size) { row.addView(View(this), margins(1f)) }
             content.addView(row, -1, -2)
         }
-        content.addView(option(CUSTOM_LAYOUT, R.string.layout_custom_hint), margins())
+        if (language.latin) content.addView(option(CUSTOM_LAYOUT, R.string.layout_custom_hint), margins())
         root.addView(ScrollView(this).apply {
             id = android.R.id.list
             addView(content)
@@ -99,8 +106,8 @@ class LayoutSettings : Activity() {
             background = rounded(palette.accent)
             minHeight = dp(50)
             setOnClickListener {
-                val edit = preferences.edit().putString(LETTER_LAYOUT_MODE, selected)
-                if (selected == CUSTOM_LAYOUT) edit.putString(LETTER_LAYOUT, customRows.joinToString("\n"))
+                val edit = preferences.edit().putString(language.modeKey, selected)
+                if (selected == CUSTOM_LAYOUT) edit.putString(language.rowsKey, customRows.joinToString("\n"))
                 edit.apply()
                 finish()
             }
@@ -119,7 +126,7 @@ class LayoutSettings : Activity() {
                 WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
             window.insetsController?.setSystemBarsAppearance(if (palette.dark) 0 else light, light)
         }
-        select(savedInstanceState?.getString(LETTER_LAYOUT_MODE) ?: preferences.layoutMode())
+        select(savedInstanceState?.getString(LETTER_LAYOUT_MODE) ?: preferences.layoutMode(language))
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -153,7 +160,7 @@ class LayoutSettings : Activity() {
             orientation = LinearLayout.VERTICAL
             addView(label(layoutTitle(mode), 16f))
             addView(TextView(context).apply {
-                setText(hint)
+                text = if (mode == BY_LANGUAGE) language.defaultLayoutName else getString(hint)
                 textSize = 13f
                 setTextColor(if (palette.dark) 0xFFBFCCD9.toInt() else 0xFF596373.toInt())
             })

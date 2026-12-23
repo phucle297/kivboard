@@ -2,9 +2,15 @@
 
 [Tiếng Việt](README.md)
 
+**Reduce mistaps with Dynamic Hitbox.** KivBoard adjusts the boundaries between keys as it learns your tapping patterns. Key sizes and positions stay fixed. The [QWERTY simulation](docs/hitbox-benchmark.md) also shows where adaptation can increase errors.
+
+**On-device typing.** KivBoard has no internet permission and never sends what you type over the network. Your text goes to the app you type into. Android and Google Play may go online for optional downloads. [Privacy details](android/app/src/main/assets/privacy.txt).
+
+**54 languages.** New installations start with English only. Open **Languages and layouts → Add language** and search by name or language code. The Play build downloads Vietnamese on request. Other keyboards are available locally. English and Vietnamese include dictionary suggestions and corrections.
+
 **[Download the latest Android APK](https://github.com/phucle297/kivboard/releases/latest/download/KivBoard-release.apk)** · [All releases](https://github.com/phucle297/kivboard/releases)
 
-Open `KivBoard-release.apk` on Android 8.0 or later (arm64-v8a or x86_64) to install both Vietnamese and English. If you have a debug build signed with another key, back up any data you want to keep before uninstalling it.
+Open `KivBoard-release.apk` on Android 8.0 or later (arm64-v8a or x86_64) to install the build with Vietnamese data included. If you have a debug build signed with another key, back up any data you want to keep before uninstalling it.
 
 KivBoard is a Vietnamese-first keyboard project, starting with Android. The debug APK registers KivBoard as a system keyboard and includes a settings screen. Run `./gradlew -Pstandalone :android:app:assembleDebug` for a single APK with Vietnamese and English. The default build retains the separate Play language pack.
 
@@ -43,13 +49,13 @@ In **Text shortcuts**, enter one mapping per line such as `brb=Be right back`. T
 
 Double-tap **Shift** to turn on Caps Lock. A line appears under the arrow. Tap Shift once to unlock. Hold **Space** until the key labels disappear, then drag to move the cursor. Lift your finger to resume typing. A quick tap still inserts a space.
 
-Open **Keyboard → Letter layout**, tap a preview and press **Apply**. Choose from QWERTY, Dvorak, Colemak, Colemak-DH (ANSI), Canary (staggered), Workman, AZERTY and QWERTZ. Choose **By language** to switch layouts with the typing language or **Custom** to arrange the letters yourself.
+Under **Languages and layouts**, tap a language to preview its keyboard. For Latin alphabets choose QWERTY, Dvorak, Colemak, Colemak-DH, Canary, Workman, AZERTY, QWERTZ or **Custom layout**, then press **Apply**. For example, keep English on QWERTY and use Canary for Vietnamese. For Latin languages with additional characters, hold a letter to type a variant such as `ñ` or choose between `é`, `è`, `ê` and `ë`. Other scripts have dedicated layouts. Tap **123** and use the page key for additional characters.
 
 On Dvorak the top row starts with `'`, `,`, `.` and Q and Z sit on either side of Space. Colemak, Colemak-DH, Canary and Workman add `;` at the end of the top row. Tap **Shift** to type `"`, `<`, `>` or `:` on these keys. The **123** and **#+=** symbol pages stay the same.
 
 On the full-width portrait phone layout, hold the period key to type a comma or tap **123** and select the comma. The equals sign is on the **#+=** page.
 
-Tap the globe to switch VI/EN or hold it to open settings. Tap **123** for numbers and symbols or **Shift** to capitalize the next letter. In ordinary text fields, tap the mic after granting permission and installing an on-device speech pack (Android 12+). Tap × to cancel. Tap the smiley to open the emoji picker. Tap **ABC** at bottom left to return to letters or the mic at bottom right to dictate. Choose a category along the bottom or tap **Search** and type `developer`. Hold a supported emoji to choose a skin tone. Enable history in settings to keep up to 16 recent emoji. The mic and emoji keys are disabled in private fields.
+Tap the globe to switch between enabled languages or hold it to open settings. Tap **123** for numbers and symbols or **Shift** to capitalize the next letter. In ordinary text fields, tap the mic after granting permission and installing an on-device speech pack (Android 12+). Tap × to cancel. Tap the smiley to open the emoji picker. Tap **ABC** at bottom left to return to letters or the mic at bottom right to dictate. Choose a category along the bottom or tap **Search** and type `developer`. Hold a supported emoji to choose a skin tone. Enable history in settings to keep up to 16 recent emoji. The mic and emoji keys are disabled in private fields.
 
 Dark, Light and System apply to both the keyboard and settings. Under **Highlight color**, choose blue (default), purple, pink, orange, yellow, green or gray. Tap **Add color** to enter a hex code or use the RGB sliders. Hold a custom color to edit or delete it. The palette keeps the five most recently saved colors. The new 100% default uses 90% of the previous row height. Key size defaults to 4/5. Choose 5/5 for narrower gaps. Email address fields stay lowercase after a period. Tap Shift to capitalize manually.
 
@@ -57,6 +63,6 @@ Tap **Clipboard** on the toolbar and turn on history to reuse copied text. When 
 
 History is off by default. When enabled, KivBoard stores up to 20 text clips of up to 4,096 characters each on this device, including while the keyboard is hidden and the service is running. Tap the pin to keep a clip at the top. The service removes unpinned clips older than one hour when running. Clearing all clips or disabling history also removes pins. KivBoard skips clips marked sensitive by the source app when recording history. In password fields you can still select a saved clip or tap **Paste current clipboard** even with history off. Some apps may leave sensitive text unmarked.
 
-Letter keys adapt near shared edges by up to 12% in each direction. Key centers stay fixed. Immediate backspace discards the latest tap sample. Portrait, landscape, split, left-handed and right-handed layouts have separate profiles. Only sample weights and rounded average offsets per region are saved locally for this feature. Individual touch coordinates and key sequences are never saved in these profiles. Password fields and editors that disable personalized learning use the original targets.
+Letter keys adapt near shared edges by up to 12% in each direction. Key centers stay fixed. Immediate backspace discards the latest tap sample. Each layout and posture has a separate profile. Consistent rightward drift on the right side can extend Space into the adjacent period key by up to 12% of its width. Choose **Reset touch adjustments** to clear only these profiles. Only sample weights and rounded average offsets per region are saved locally for this feature. Individual touch coordinates and key sequences are never saved in these profiles. Password fields and editors that disable personalized learning use the original targets.
 
 Confirming a reset removes custom layout, touch profiles, learned words, clipboard history and recent emoji. Android manages microphone permission separately.

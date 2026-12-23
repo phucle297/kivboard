@@ -433,6 +433,14 @@ mod tests {
         });
         for (keys, expected) in [
             ("Test", "Test"),
+            ("ios", "ios"),
+            ("iOS", "iOS"),
+            ("vnexpress", "vnexpress"),
+            ("VnExpress", "VnExpress"),
+            ("gios", "gió"),
+            ("nghieeng", "nghiêng"),
+            ("thuowng", "thương"),
+            ("nguwowif", "người"),
             ("was", "was"),
             ("his", "hí"),
             ("hiss", "his"),

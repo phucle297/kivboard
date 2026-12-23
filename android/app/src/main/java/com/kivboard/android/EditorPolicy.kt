@@ -5,9 +5,10 @@ import android.view.inputmethod.EditorInfo
 
 internal data class EditorPolicy(val compose: Boolean, val suggest: Boolean, val search: Boolean)
 
-internal data class NumberPad(val signed: Boolean, val decimal: Boolean)
+internal data class NumberPad(val signed: Boolean, val decimal: Boolean, val phone: Boolean = false)
 
 internal fun numberPadFor(type: Int): NumberPad? {
+    if (type and InputType.TYPE_MASK_CLASS == InputType.TYPE_CLASS_PHONE) return NumberPad(false, false, phone = true)
     if (type and InputType.TYPE_MASK_CLASS != InputType.TYPE_CLASS_NUMBER) return null
     return NumberPad(
         signed = type and InputType.TYPE_NUMBER_FLAG_SIGNED != 0,

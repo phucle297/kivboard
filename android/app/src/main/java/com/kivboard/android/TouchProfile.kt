@@ -2,18 +2,22 @@ package com.kivboard.android
 
 import kotlin.math.roundToInt
 
-internal fun touchProfileKey(landscape: Boolean, split: Boolean, hand: Int): String =
-    "touch_v1_" + when {
+internal fun touchProfileKey(landscape: Boolean, split: Boolean, hand: Int, rows: List<String> = qwertyRows): String {
+    val posture = when {
         landscape -> if (split) "split" else "landscape"
         hand == 1 -> "left"
         hand == 2 -> "right"
         else -> "portrait"
     }
+    // Identify custom layouts without storing their letter sequences here.
+    val layout = letterPresets.entries.firstOrNull { it.value == rows }?.key ?: "custom_${rows.hashCode()}"
+    return "touch_v2_${posture}_$layout"
+}
 
-// Rust Profile: seven pairs of sample weight and normalized mean displacement.
+// Rust Profile: eight pairs of sample weight and normalized mean displacement.
 // Never store the positions, timing, sequence or identities of individual taps.
 internal class TouchProfile(saved: String?) {
-    val state = FloatArray(14)
+    val state = FloatArray(16)
     private val previous = FloatArray(state.size)
     private var lastTap: Long? = null
     var dirty = false
@@ -31,6 +35,15 @@ internal class TouchProfile(saved: String?) {
                 }
             }
         }
+    }
+
+    // Space already has a wider static target. Only extend it into the
+    // period's left fringe when repeated right-thumb taps drift right.
+    fun spaceExtension(periodWidth: Int): Float {
+        val samples = state[4]
+        if (samples < 6f) return 0f
+        val bias = state[5] * (samples / 10f).coerceAtMost(1f)
+        return ((bias - 0.028f) * 1.5f).coerceIn(0f, 0.12f) * periodWidth
     }
 
     fun beforeTap(now: Long) {

@@ -119,9 +119,46 @@ pub fn unlikely_vietnamese(word: &str) -> bool {
     if word.is_ascii() {
         return false;
     }
+    let lowered = word.to_lowercase();
+    let letters: Vec<_> = lowered.chars().collect();
+    let group = nucleus(&letters);
+    if !group.is_empty() {
+        let onset = &letters[..group.start];
+        let ending = &letters[group.end..];
+        // Reject foreign clusters, not single unfinished Vietnamese prefixes.
+        // A marked qu still has u in the first group until the next vowel.
+        if onset.len() > 1
+            && !matches!(
+                onset,
+                ['c', 'h']
+                    | ['g', 'h' | 'i']
+                    | ['k', 'h']
+                    | ['n', 'g' | 'h']
+                    | ['n', 'g', 'h']
+                    | ['p', 'h']
+                    | ['q', 'u']
+                    | ['t', 'h' | 'r']
+            )
+        {
+            return true;
+        }
+        if !matches!(
+            ending,
+            [] | ['c' | 'm' | 'n' | 'p' | 't'] | ['c', 'h'] | ['n', 'g' | 'h']
+        ) {
+            return true;
+        }
+        // "io" is not a Vietnamese nucleus. "gi" in "gió" is an onset.
+        if let [a, b] = &letters[group]
+            && vowel(*a).unwrap().0 == 'i'
+            && vowel(*b).unwrap().0 == 'o'
+        {
+            return true;
+        }
+    }
     let mut previous = None;
     let mut past_vowels = false;
-    for c in word.chars().flat_map(char::to_lowercase) {
+    for c in letters {
         let Some((base, _)) = vowel(c) else {
             past_vowels |= previous.is_some();
             continue;

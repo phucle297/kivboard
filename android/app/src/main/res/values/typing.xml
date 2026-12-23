@@ -36,8 +36,15 @@
     <string name="key_size_help">Key size %1$d/%2$d · Slide right for smaller gaps</string>
     <string name="speech_failed">Could not request the %1$s speech pack</string>
     <string name="layout_title">Letter layout</string>
-    <string name="layout_auto">By language</string>
-    <string name="layout_auto_hint">Follows the current keyboard language</string>
+    <string name="languages_title">Languages and layouts</string>
+    <string name="languages_add">Add language</string>
+    <string name="languages_edit">Edit</string>
+    <string name="languages_done">Done</string>
+    <string name="languages_remove">Remove</string>
+    <string name="languages_hint">Tap a language to choose its layout.</string>
+    <string name="languages_switch">Tap a language to choose its layout. Use the globe key to switch languages.</string>
+    <string name="layout_auto">Default</string>
+    <string name="layout_auto_hint">Use the default layout for this language</string>
     <string name="layout_custom">Custom layout</string>
     <string name="layout_custom_hint">Arrange the 26 letters yourself</string>
     <string name="layout_error">Use 10, 9 and 7 letters, with no repeats.</string>
@@ -49,4 +56,11 @@
         <item quantity="other">Row %1$d · %2$d letters</item>
     </plurals>
     <string name="dictionary_credits">Dictionary sources and credits</string>
+    <string name="hitbox_title">Fewer mistaps with Dynamic Hitbox</string>
+    <string name="hitbox_body">KivBoard learns which way your taps tend to drift and adjusts the edges between keys. The keys stay the same size and in the same place.</string>
+    <string name="local_title">Typing stays on your device</string>
+    <string name="local_body">KivBoard processes taps and suggestions locally and never sends what you type over the internet. Dynamic Hitbox stores only aggregate statistics. The app you type into receives your text as usual. Google Play and Android may go online to download optional packs.</string>
+    <string name="reset_touch">Reset touch adjustments</string>
+    <string name="reset_touch_help">Clear touch adjustments for all layouts? Your other settings will stay the same.</string>
+    <string name="language_search">Search languages (%1$d)</string>
 </resources>

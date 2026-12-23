@@ -42,9 +42,10 @@ internal class LayoutPreview(context: Context, private val theme: KeyboardTheme)
         canvas.scale(scale, scale)
         paint.color = theme.surface
         canvas.drawRoundRect(0f, 0f, 100f, 50f, 5f, 5f, paint)
-        val unit = 9.6f
+        val columns = maxOf(10, mobile.rows[0].length, mobile.rows[1].length, mobile.rows[2].length + 2)
+        val unit = 96f / columns
         for ((i, row) in mobile.rows.withIndex()) {
-            val side = (10 - row.length) * unit / 2
+            val side = (columns - row.length) * unit / 2
             val y = 2f + i * 11.5f
             var x = 2f + side
             if (i == 2) {

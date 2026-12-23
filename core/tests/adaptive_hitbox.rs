@@ -5,6 +5,22 @@ use kivboard_core::{
 };
 
 #[test]
+fn four_rows_use_distinct_vertical_offsets_even_in_symbol_order() {
+    let layout = Layout::fit(&[&[1], &[1], &[1], &[1]], 100, 400).unwrap();
+    let mut keys = layout.keys().to_vec();
+    keys.swap(2, 3);
+    let mut profile = Profile::default();
+    for _ in 0..20 {
+        for (i, y) in [50., 165., 335., 250.].into_iter().enumerate() {
+            profile.observe(&keys, i, Point { x: 50., y });
+        }
+    }
+    assert!(profile.0[11] > 0.14);
+    assert_eq!(profile.0[13], 0.);
+    assert!(profile.0[15] < -0.14);
+}
+
+#[test]
 fn learning_shifts_only_the_shared_edge_and_ignores_ambiguous_taps() {
     let layout = Layout::fit(&[&[1, 1], &[1, 1]], 80, 80).unwrap();
     let bias = (0..20).fold(0.0, |bias, _| learn_bias(bias, Point { x: 0.2, y: 0.0 }));
