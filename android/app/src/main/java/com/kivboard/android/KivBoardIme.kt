@@ -47,6 +47,9 @@ class KivBoardIme : InputMethodService() {
     private val inputMode get() = if (vni) 2 else if (telex) 1 else 0
     private val bilingual get() = telex && !vni && (canLearn && !emailField || searchField) &&
         KeyboardLanguage.EN in languages && preferences.getBoolean(BILINGUAL, true)
+    // The first Telex w is ư, so a visible leading w already belongs to
+    // a literal word. Derive this from the word even after a search restart.
+    private fun literalW(word: String) = inputMode == 1 && word.startsWith("w", ignoreCase = true)
     private fun numberRow() = vni || preferences.getBoolean(NUMBER_ROW, false)
     private fun hand() = if (isLandscape() || numberPad != null) 0 else preferences.getInt(HAND, 0)
     private var currentHand = 0
@@ -479,7 +482,7 @@ class KivBoardIme : InputMethodService() {
         // Retire tappable stale choices immediately. Only the latest task
         // may publish, even if another editor happens to contain the same text.
         bar.showWords(word, emptyList())
-        if (!canLearn || !activeLanguage.hasDictionary || input.isEmpty() ||
+        if (!canLearn || !activeLanguage.hasDictionary || input.isEmpty() || literalW(word) ||
             bar.visibility != View.VISIBLE || destroyed) return
         val vi = telex
         val mode = inputMode
@@ -695,7 +698,7 @@ class KivBoardIme : InputMethodService() {
         val old = composing
         val keys = if (telex && (canLearn || bilingual) || canLearn && expansions.isNotEmpty())
             literalKeys(literal, old, key) else ""
-        val next = if (bilingual && key != BACKSPACE && keys.isNotEmpty()) edit(keys, key, 3)
+        val next = if (bilingual && !literalW(old) && key != BACKSPACE && keys.isNotEmpty()) edit(keys, key, 3)
             else edit(old, key, inputMode)
         if (next == null) return
         if (vniDigit && next.endsWith(key.toChar())) {
@@ -856,7 +859,7 @@ class KivBoardIme : InputMethodService() {
             composing = ""
             return true
         }
-        val english = bilingual && literal == typed && englishLiteral(typed)
+        val english = literalW(typed) || (bilingual && literal == typed && englishLiteral(typed))
         val useDictionary = applyCorrection && ordinary && activeLanguage.hasDictionary && !english
         val replace = useDictionary && preferences.getBoolean("correction", false)
         val learn = useDictionary && !searchField && preferences.getBoolean("personalization", false)

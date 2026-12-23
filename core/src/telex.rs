@@ -23,6 +23,11 @@ const VOWELS: [[char; 6]; 12] = [
 /// and only calls this function for fields where composing is allowed.
 #[must_use]
 pub fn handle_telex(composing: &str, event: KeyEvent<'_>) -> Option<EditAction> {
+    // A word-initial w normally renders as ư. Once escaped to a literal
+    // w, keep the rest of this composition literal, including after deletion.
+    if composing.starts_with(['w', 'W']) {
+        return handle_key(composing, event);
+    }
     let normalized: String = composing.nfc().collect();
     if let KeyEvent::InsertText(text) = event {
         if text.len() == 1 && text.as_bytes()[0].is_ascii_alphabetic() {

@@ -63,6 +63,27 @@ fn standalone_w_types_horned_u_and_can_be_escaped() {
 }
 
 #[test]
+fn leading_double_w_escapes_the_rest_of_this_word() {
+    for (keys, expected) in [
+        ("w", "ư"),
+        ("ww", "w"),
+        ("wwa", "wa"),
+        ("wwas", "was"),
+        ("wwow", "wow"),
+        ("wwuWas", "wuWas"),
+        ("WwINDOWS", "WINDOWS"),
+        ("www", "ww"),
+        ("wwww", "www"),
+        ("wwtieengs", "wtieengs"),
+        ("wwasfrxjzeewdd", "wasfrxjzeewdd"),
+        ("ws", "ứ"),
+        ("tieengs", "tiếng"),
+    ] {
+        assert_eq!(type_keys(keys), expected, "{keys}");
+    }
+}
+
+#[test]
 fn shift_preserves_case_when_telex_changes_letters() {
     for (keys, expected) in [
         ("Ddawng", "Đăng"),

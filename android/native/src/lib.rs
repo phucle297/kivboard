@@ -327,7 +327,10 @@ fn bilingual_telex(keys: &str) -> String {
             word = next;
         }
     }
-    if keys.len() >= 3
+    // The initial ww has already collapsed to w. A dictionary hit such
+    // as "www" must not restore the consumed escape.
+    if !word.starts_with(['w', 'W'])
+        && keys.len() >= 3
         && keys != word
         && (english_literal(keys) || unlikely_vietnamese(&word))
         && !explicit_telex(keys)
@@ -369,6 +372,27 @@ mod tests {
         ] {
             assert!(!super::english_literal(keys), "{keys}");
             assert_eq!(super::bilingual_telex(keys), keys);
+        }
+    }
+
+    #[test]
+    fn double_w_takes_priority_over_english_detection_and_vietnamese_modifiers() {
+        for (keys, expected) in [
+            ("w", "ư"),
+            ("ww", "w"),
+            ("wwas", "was"),
+            ("wwees", "wees"),
+            ("wwow", "wow"),
+            ("WwOrld", "WOrld"),
+            ("www", "ww"),
+            ("wwww", "www"),
+            ("wwindows", "windows"),
+            ("wwuwas", "wuwas"),
+            ("wuwa", "wuwa"),
+            ("howw", "how"),
+            ("his", "hí"),
+        ] {
+            assert_eq!(super::bilingual_telex(keys), expected, "{keys}");
         }
     }
 

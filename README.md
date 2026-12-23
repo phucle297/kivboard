@@ -39,7 +39,7 @@ Mỗi lần push lên `main`, [Android release APK](https://github.com/phucle297
 
 Bật **Keyboard → Hiện hàng phím số** để thêm `1–0` phía trên hàng chữ. Tùy chọn này mặc định tắt.
 
-Trong **Typing**, bật **Gõ VNI với hàng số** để dùng phím số khi bàn phím tiếng Việt đang hoạt động. Ví dụ, `tie61ng` → `tiếng`. Mặc định dùng Telex, với `w` → `ư`, `W` → `Ư`, `ww` → `w` và `duawf` → `dừa`.
+Trong **Typing**, bật **Gõ VNI với hàng số** để dùng phím số khi bàn phím tiếng Việt đang hoạt động. Ví dụ, `tie61ng` → `tiếng`. Mặc định dùng Telex, với `w` → `ư`, `W` → `Ư`, `ww` → `w` và `duawf` → `dừa`. Gõ `ww` ở đầu từ để giữ nguyên các chữ tiếp theo. Ví dụ, `wwas tieengs` cho ra `was tiếng`. Telex hoạt động lại sau dấu cách hoặc dấu câu.
 
 Ở chế độ VI, bàn phím ưu tiên Telex khi bạn gõ dấu ngay sau nguyên âm, kể cả khi chuỗi phím trùng với một từ tiếng Anh. Ví dụ, `his` → `hí`, `His` → `Hí`, `thee` → `thê`, `how` → `hơ` và `howr` → `hở`. Gõ lặp phím vừa dùng để lấy lại chữ gốc, như `hiss` → `his`, `theee` → `thee` hoặc `howw` → `how`.
 
