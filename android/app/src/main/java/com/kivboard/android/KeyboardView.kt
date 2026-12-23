@@ -368,10 +368,8 @@ internal class KeyboardView(
         background = GradientDrawable(GradientDrawable.Orientation.TL_BR, palette.keyBackgroundColors())
         setPadding(sidePadding, dp(4), sidePadding, dp(4))
         if (Build.VERSION.SDK_INT >= 30) {
-            setOnApplyWindowInsetsListener { view, insets ->
-                val safe = (view.rootWindowInsets ?: insets)
-                    .getInsetsIgnoringVisibility(WindowInsets.Type.navigationBars() or WindowInsets.Type.displayCutout())
-                view.setPadding(sidePadding + safe.left, dp(4), sidePadding + safe.right, dp(4) + safe.bottom)
+            setOnApplyWindowInsetsListener { _, insets ->
+                applyKeyboardInsets(rootWindowInsets ?: insets)
                 insets
             }
         }
@@ -817,6 +815,23 @@ internal class KeyboardView(
     private fun dismissPreview() {
         preview?.dismiss()
         preview = null
+    }
+
+    private fun applyKeyboardInsets(insets: WindowInsets) {
+        if (Build.VERSION.SDK_INT < 30) return
+        val safe = insets.getInsetsIgnoringVisibility(
+            WindowInsets.Type.navigationBars() or WindowInsets.Type.displayCutout())
+        setPadding(sidePadding + safe.left, dp(4), sidePadding + safe.right, dp(4) + safe.bottom)
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        // setInputView can replace the keyboard after the IME window has
+        // already dispatched its insets, e.g. after a layout change on One UI.
+        if (Build.VERSION.SDK_INT >= 30) {
+            rootWindowInsets?.let(::applyKeyboardInsets)
+            requestApplyInsets()
+        }
     }
 
     override fun onDetachedFromWindow() {
