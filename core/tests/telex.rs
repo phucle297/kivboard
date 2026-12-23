@@ -1,17 +1,5 @@
-use kivboard_core::telex::handle_telex;
+use kivboard_core::telex::{handle_telex, telex_word as type_keys};
 use kivboard_core::{EditAction, KeyEvent};
-
-fn type_keys(keys: &str) -> String {
-    keys.chars().fold(String::new(), |word, key| {
-        let mut utf8 = [0; 4];
-        let Some(EditAction::SetComposition(next)) =
-            handle_telex(&word, KeyEvent::InsertText(key.encode_utf8(&mut utf8)))
-        else {
-            panic!("typing must replace the composition");
-        };
-        next
-    })
-}
 
 #[test]
 fn enters_all_tones_and_vietnamese_letter_shapes() {
@@ -19,7 +7,7 @@ fn enters_all_tones_and_vietnamese_letter_shapes() {
         ("ma", "ma"),
         ("mas", "má"),
         ("Xiusuu", "Xíuuu"),
-        ("Xiuuus", "Xíuuu"),
+        ("Xiuuus", "Xiuuus"),
         ("Xisuuu", "Xíuuu"),
         ("maifi", "màii"),
         ("maf", "mà"),
@@ -50,7 +38,10 @@ fn standalone_w_types_horned_u_and_can_be_escaped() {
         ("w", "ư"),
         ("W", "Ư"),
         ("ww", "w"),
-        ("Ww", "W"),
+        ("WW", "W"),
+        ("Ww", "Uw"),
+        ("wsw", "w"),
+        ("uww", "uw"),
         ("twf", "từ"),
         ("ws", "ứ"),
         ("aw", "ă"),
@@ -63,19 +54,23 @@ fn standalone_w_types_horned_u_and_can_be_escaped() {
 }
 
 #[test]
-fn leading_double_w_escapes_the_rest_of_this_word() {
+fn double_w_undo_does_not_disable_telex_rules() {
     for (keys, expected) in [
         ("w", "ư"),
         ("ww", "w"),
         ("wwa", "wa"),
         ("wwas", "was"),
         ("wwow", "wow"),
+        ("wwees", "wees"),
+        ("WwOrld", "UwOrld"),
+        ("wwindows", "windows"),
+        ("wwuwas", "wuwas"),
         ("wwuWas", "wuWas"),
-        ("WwINDOWS", "WINDOWS"),
+        ("WwINDOWS", "UwINDOWS"),
         ("www", "ww"),
         ("wwww", "www"),
         ("wwtieengs", "wtieengs"),
-        ("wwasfrxjzeewdd", "wasfrxjzeewdd"),
+        ("wwasfrxjzeewdd", "wasfrxjzeewđ"),
         ("ws", "ứ"),
         ("tieengs", "tiếng"),
     ] {
@@ -87,6 +82,17 @@ fn leading_double_w_escapes_the_rest_of_this_word() {
 fn shift_preserves_case_when_telex_changes_letters() {
     for (keys, expected) in [
         ("Ddawng", "Đăng"),
+        ("Hiss", "His"),
+        ("HIS", "HÍ"),
+        ("HISS", "HIS"),
+        ("How", "Hơ"),
+        ("Howr", "Hở"),
+        ("Howw", "How"),
+        ("HOW", "HƠ"),
+        ("HOWW", "HOW"),
+        ("Thee", "Thê"),
+        ("WuWa", "UuWa"),
+        ("WUWA", "UUWA"),
         ("Asnh", "Ánh"),
         ("TieengS", "Tiếng"),
         ("VIEETJ", "VIỆT"),
@@ -102,11 +108,24 @@ fn places_tones_independent_of_when_the_tone_key_arrives() {
         ("asnh", "ánh"),
         ("tusa", "túa"),
         ("tuasn", "tuán"),
-        ("qusa", "quá"),
+        ("qusa", "qusa"),
+        ("quas", "quá"),
         ("quar", "quả"),
         ("gif", "gì"),
         ("gias", "giá"),
-        ("hoaf", "hoà"),
+        ("gios", "gió"),
+        ("nghieeng", "nghiêng"),
+        ("thuowng", "thương"),
+        ("nguwowif", "người"),
+        ("dof", "dò"),
+        ("bans", "bán"),
+        ("hoaf", "hòa"),
+        ("thuyr", "thủy"),
+        ("gifa", "già"),
+        ("gieengs", "giếng"),
+        ("gieengf", "giềng"),
+        ("thuowngf", "thường"),
+        ("nguyeenx", "nguyễn"),
         ("thuyeenf", "thuyền"),
         ("truofwng", "trường"),
     ] {
@@ -122,12 +141,80 @@ fn replaces_or_removes_marks_and_escapes_literal_keys() {
         ("aaaz", "aaz"),
         ("awww", "aww"),
         ("ddd", "dd"),
-        ("ddaaufz", "dau"),
+        ("ddaaufz", "đâu"),
+        ("awz", "ăz"),
+        ("awsz", "ă"),
         ("truoww", "truow"),
         ("duaww", "duaw"),
     ] {
         assert_eq!(type_keys(keys), expected, "{keys}");
     }
+}
+
+// Reference outputs from x-UniKey 1.0.4, default Telex. Check the visible
+// result before Space, including prefixes that could also be English words.
+#[test]
+fn telex_keeps_transformations_until_the_typist_undoes_them() {
+    for (keys, expected) in [
+        ("wu", "ưu"),
+        ("wuw", "uuw"),
+        ("wuwa", "uuwa"),
+        ("was", "ứa"),
+        ("window", "ưindow"),
+        ("Wukong", "Ưukong"),
+        ("kivboard", "kivboard"),
+        ("webapp", "ưebapp"),
+        ("Test", "Tét"),
+        ("iOS", "iOS"),
+        ("vnexpress", "vnexpress"),
+        ("VnExpress", "VnExpress"),
+        ("however", "hơever"),
+        ("seeking", "sêking"),
+        ("show", "show"),
+        ("know", "know"),
+        ("thees", "thế"),
+        ("her", "hẻ"),
+        ("herr", "her"),
+        ("see", "sê"),
+        ("seee", "see"),
+        ("cow", "cơ"),
+        ("coww", "cow"),
+        ("his", "hí"),
+        ("His", "Hí"),
+        ("hiss", "his"),
+        ("hissa", "hisa"),
+        ("history", "hítory"),
+        ("hisstory", "history"),
+        ("how", "hơ"),
+        ("howr", "hở"),
+        ("howw", "how"),
+        ("howwever", "however"),
+        ("thee", "thê"),
+        ("theee", "thee"),
+        ("theees", "thees"),
+        ("boooks", "books"),
+        ("ios", "ios"),
+        ("class", "class"),
+        ("gifts", "gìts"),
+        ("wish", "ứih"),
+        ("wash", "ứah"),
+        ("tieengs", "tiếng"),
+        ("vieetj", "việt"),
+    ] {
+        assert_eq!(type_keys(keys), expected, "{keys}");
+    }
+}
+
+#[test]
+fn deleting_a_final_consonant_repositions_the_tone() {
+    assert_eq!(
+        handle_telex("hoàn", KeyEvent::Backspace),
+        Some(EditAction::SetComposition("hòa".into()))
+    );
+    assert_eq!(
+        handle_telex("ư", KeyEvent::InsertText("w")),
+        Some(EditAction::SetComposition("w".into()))
+    );
 }
 
 #[test]

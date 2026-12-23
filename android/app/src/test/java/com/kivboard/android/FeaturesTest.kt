@@ -408,6 +408,15 @@ class FeaturesTest {
         assertEquals("", literalKeys("a".repeat(32), "â", 'a'.code))
     }
 
+    @Test fun backspacePreservesTheOriginOfIdenticalTelexLetters() {
+        val spellings = mapOf("w" to "ư", "uw" to "ư", "how" to "hơ")
+        assertEquals("w", telexPrefix("wa", "ư", spellings::get))
+        assertEquals("uw", telexPrefix("uwa", "ư", spellings::get))
+        // Deleting the escaped w from "how" leaves "ho", not "hơ".
+        assertEquals("", telexPrefix("howw", "ho", spellings::get))
+        assertEquals("", telexPrefix("uw", "", spellings::get))
+    }
+
     private val emoji by lazy { EmojiCatalog(File("src/main/assets/emoji.tsv").inputStream()) }
 
     @Test fun searchMatchesBothLanguagesWithoutSplittingSequences() {

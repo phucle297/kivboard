@@ -23,30 +23,21 @@ const VOWELS: [[char; 6]; 12] = [
 /// and only calls this function for fields where composing is allowed.
 #[must_use]
 pub fn handle_telex(composing: &str, event: KeyEvent<'_>) -> Option<EditAction> {
-    // A word-initial w normally renders as ư. Once escaped to a literal
-    // w, keep the rest of this composition literal, including after deletion.
-    if composing.starts_with(['w', 'W']) {
-        return handle_key(composing, event);
-    }
     let normalized: String = composing.nfc().collect();
-    if let KeyEvent::InsertText(text) = event {
-        if text.len() == 1 && text.as_bytes()[0].is_ascii_alphabetic() {
-            let key = char::from(text.as_bytes()[0]);
-            let case = normalized
-                .chars()
-                .map(char::is_uppercase)
-                .chain([key.is_uppercase()]);
-            let mut word: Vec<char> = normalized.chars().flat_map(char::to_lowercase).collect();
-            append(&mut word, key.to_ascii_lowercase());
-            for (letter, upper) in word.iter_mut().zip(case) {
-                if upper {
-                    *letter = letter.to_uppercase().next().unwrap();
-                }
-            }
-            return Some(EditAction::SetComposition(word.into_iter().collect()));
+    match event {
+        KeyEvent::InsertText(text) if text.len() == 1 && text.is_ascii() => {
+            let mut state = Telex::from_text(&normalized);
+            state.push(text.as_bytes()[0] as char);
+            Some(EditAction::SetComposition(state.render()))
         }
+        KeyEvent::Backspace if !normalized.is_empty() => {
+            let mut state = Telex::from_text(&normalized);
+            state.letters.pop();
+            state.reposition();
+            Some(EditAction::SetComposition(state.render()))
+        }
+        _ => handle_key(&normalized, event),
     }
-    handle_key(&normalized, event)
 }
 
 /// Vietnamese number-key input. A digit without an eligible letter stays literal.
@@ -117,80 +108,8 @@ fn vowel(c: char) -> Option<(char, usize)> {
         .find_map(|row| row.iter().position(|&v| v == c).map(|tone| (row[0], tone)))
 }
 
-/// Strong evidence that Telex marked a foreign word. Allow unfinished
-/// syllables and unmarked results from explicit escapes such as `mass`.
-#[must_use]
-pub fn unlikely_vietnamese(word: &str) -> bool {
-    if word.is_ascii() {
-        return false;
-    }
-    let lowered = word.to_lowercase();
-    let letters: Vec<_> = lowered.chars().collect();
-    let group = nucleus(&letters);
-    if !group.is_empty() {
-        let onset = &letters[..group.start];
-        let ending = &letters[group.end..];
-        // Reject foreign clusters, not single unfinished Vietnamese prefixes.
-        // A marked qu still has u in the first group until the next vowel.
-        if onset.len() > 1
-            && !matches!(
-                onset,
-                ['c', 'h']
-                    | ['g', 'h' | 'i']
-                    | ['k', 'h']
-                    | ['n', 'g' | 'h']
-                    | ['n', 'g', 'h']
-                    | ['p', 'h']
-                    | ['q', 'u']
-                    | ['t', 'h' | 'r']
-            )
-        {
-            return true;
-        }
-        if !matches!(
-            ending,
-            [] | ['c' | 'm' | 'n' | 'p' | 't'] | ['c', 'h'] | ['n', 'g' | 'h']
-        ) {
-            return true;
-        }
-        // "io" is not a Vietnamese nucleus. "gi" in "gió" is an onset.
-        if let [a, b] = &letters[group]
-            && vowel(*a).unwrap().0 == 'i'
-            && vowel(*b).unwrap().0 == 'o'
-        {
-            return true;
-        }
-    }
-    let mut previous = None;
-    let mut past_vowels = false;
-    for c in letters {
-        let Some((base, _)) = vowel(c) else {
-            past_vowels |= previous.is_some();
-            continue;
-        };
-        // A second vowel group belongs to another syllable. Allow ưo
-        // while typing ươ, alongside ưa, ưi and ưu.
-        if past_vowels || previous == Some('ư') && !matches!(base, 'a' | 'i' | 'u' | 'o' | 'ơ') {
-            return true;
-        }
-        previous = Some(base);
-    }
-    false
-}
-
 fn accented(base: char, tone: usize) -> char {
     VOWELS.iter().find(|row| row[0] == base).unwrap()[tone]
-}
-
-fn plain(base: char) -> char {
-    match base {
-        'ă' | 'â' => 'a',
-        'ê' => 'e',
-        'ô' | 'ơ' => 'o',
-        'ư' => 'u',
-        'đ' => 'd',
-        _ => base,
-    }
 }
 
 fn nucleus(word: &[char]) -> std::ops::Range<usize> {
@@ -233,126 +152,309 @@ fn place_tone(word: &mut [char], tone: usize) {
     word[target] = accented(word[target], tone);
 }
 
-fn append(word: &mut Vec<char>, key: char) {
-    // Once a repeated modifier escapes to a literal, repetition stays literal.
-    if matches!(key, 's' | 'f' | 'r' | 'x' | 'j' | 'w') && word.last() == Some(&key) {
-        word.push(key);
-        return;
+/// Replay the current word's physical keys. Identical displayed text can have
+/// different origins (standalone w and uw both display ư). No dictionary is
+/// consulted and nothing survives a word boundary.
+#[must_use]
+pub fn telex_word(keys: &str) -> String {
+    let mut state = Telex::default();
+    for key in keys.chars() {
+        state.push(key);
     }
-    if key == 'w' {
-        if word.last() == Some(&'ư') {
-            *word.last_mut().unwrap() = 'w';
-            return;
+    state.render()
+}
+
+#[derive(Default)]
+struct Telex {
+    letters: Vec<char>,
+    upper: Vec<bool>,
+    shortcut: Option<char>,
+}
+
+fn onset(s: &str) -> bool {
+    const INITIALS: &str =
+        "b c ch d đ dz g gh gi h k kh l m n ng ngh nh p ph q qu r s t th tr v x z";
+    s.is_empty()
+        || INITIALS
+            .split_ascii_whitespace()
+            .any(|initial| initial == s)
+}
+
+// Each final consonant restricts the preceding vowel group. Include
+// intermediate spellings (tie, uo, uye) for marks typed after the final.
+fn rhyme(vowels: &str, end: &str) -> bool {
+    let allowed = match end {
+        "" | "h" | "z" => concat!(
+            "a ă â e ê i o ô ơ u ư y ai ao au ay âu ây eo eu êu ia ie iê ",
+            "iu oa oă oe oi ôi ơi ua ưa uâ ue uê ui uo uô ươ uơ uu ưu uy ưi ưo ye yê ",
+            "ieu iêu oai oay oeo uay uây uoi uou ươu uôi ươi uơi uya uye uyê uyu ưoi ưou yeu yêu ",
+        ),
+        "c" => "a ă â e ê i o ô u ư ie iê oa oă ue uê uo uô ươ uy",
+        "ch" | "nh" => "a e ê i oa ue uê uy",
+        "m" => "a ă â e ê i o ô ơ u ư ie iê oa oă uo uô ươ ye yê",
+        "n" => "a ă â e ê i o ô ơ u ư ie iê oa oă oe ua uâ ue uê uo uô ươ uy ye yê uye uyê",
+        "ng" => "a ă â e o ô u ư ie iê oa oă ua uâ uo uô ươ ye yê",
+        "p" => "a ă â e ê i o ô ơ u ie iê oa uo ươ uy ye",
+        "t" => "a ă â e ê i o ô ơ u ư y ie iê oa oă oe ua uâ uo uô ươ uy ye yê uye uyê",
+        _ => return false,
+    };
+    allowed
+        .split_ascii_whitespace()
+        .any(|group| group == vowels)
+}
+
+struct Syllable {
+    start: usize,
+    vowels: String,
+    end: String,
+    tone: usize,
+}
+
+impl Syllable {
+    fn parse(letters: &[char]) -> Option<Self> {
+        if letters.len() > 8 {
+            return None;
         }
-        if nucleus(word).is_empty() {
-            word.push('ư');
-            return;
+        let mut group = nucleus(letters);
+        // In giêng the i is part of iê. Elsewhere gi before a vowel
+        // is an initial, while the i in gì and gìn bears the tone.
+        if letters.starts_with(&['g', 'i'])
+            && group.start == 2
+            && vowel(letters[group.start]).is_some_and(|(base, _)| base == 'ê')
+        {
+            group.start = 1;
         }
-    }
-    if key == 'd' {
-        match word.as_slice() {
-            ['d'] => {
-                word[0] = 'đ';
-                return;
-            }
-            ['đ'] => {
-                word[0] = 'd';
-                word.push('d');
-                return;
-            }
-            _ => {}
+        if group.is_empty() {
+            return None;
         }
-    }
-    if key == 'z' {
-        let mut removed = false;
-        for c in word.iter_mut() {
-            let next = plain(vowel(*c).map_or(*c, |(base, _)| base));
-            removed |= *c != next;
-            *c = next;
+        let initial: String = letters[..group.start].iter().collect();
+        let mut vowels = String::new();
+        let mut tone = 0;
+        for &c in &letters[group.clone()] {
+            let (base, mark) = vowel(c)?;
+            vowels.push(base);
+            tone = tone.max(mark);
         }
-        if !removed {
-            word.push('z');
+        let end: String = letters[group.end..].iter().collect();
+        if !onset(&initial)
+            || !rhyme(&vowels, &end)
+            || initial == "g" && vowels == "i" && !matches!(end.as_str(), "" | "n")
+            || initial == "k" && !vowels.starts_with(['e', 'ê', 'i', 'y'])
+            || initial == "q" && vowels == "u"
+        {
+            return None;
         }
-        return;
+        Some(Self {
+            start: group.start,
+            vowels,
+            end,
+            tone,
+        })
     }
 
-    let range = nucleus(word);
-    let mut tone = 0;
-    let mut marked_at = None;
-    for i in range.clone() {
-        let (base, mark) = vowel(word[i]).unwrap();
-        if mark != 0 {
-            tone = mark;
-            marked_at = Some(i);
-            word[i] = base;
+    fn write(&self, letters: &mut [char]) {
+        let n = self.vowels.chars().count();
+        let target = self
+            .vowels
+            .chars()
+            .enumerate()
+            .filter(|(_, c)| matches!(c, 'ê' | 'ô' | 'ơ' | 'ă' | 'â' | 'ư'))
+            .map(|(i, _)| i)
+            .last()
+            .unwrap_or(match n {
+                1 => 0,
+                2 if self.end.is_empty() => 0,
+                _ => 1,
+            });
+        for (i, base) in self.vowels.chars().enumerate() {
+            letters[self.start + i] = if i == target {
+                accented(base, self.tone)
+            } else {
+                base
+            };
         }
-    }
-    if let Some(mark) = "sfrxj"
-        .find(key)
-        .filter(|_| !range.is_empty())
-        .map(|i| i + 1)
-    {
-        if mark == tone {
-            word.push(key);
-        } else {
-            place_tone(word, mark);
-        }
-        return;
     }
 
-    if key == 'w' && range.len() >= 2 {
-        let i = range.end - 2;
-        match (word[i], word[i + 1]) {
-            ('u', 'a') | ('ư', 'a') => {
-                let repeated = word[i] == 'ư';
-                word[i] = if repeated { 'u' } else { 'ư' };
-                place_tone(word, tone);
-                if repeated {
-                    word.push(key);
+    fn modify(&mut self, key: char, initial: &[char]) -> Option<bool> {
+        if let Some(tone) = "zsfrxj".find(key) {
+            if (tone == 0 && self.tone == 0)
+                || matches!(self.end.as_str(), "c" | "ch" | "p" | "t") && matches!(tone, 2..=4)
+            {
+                return None;
+            }
+            let undo = self.tone == tone;
+            self.tone = if undo { 0 } else { tone };
+            return Some(undo);
+        }
+        let mut bases: Vec<_> = self.vowels.chars().collect();
+        let (i, plain, marked) = match key {
+            'a' => (
+                bases.iter().position(|c| matches!(c, 'a' | 'â' | 'ă'))?,
+                'a',
+                'â',
+            ),
+            'e' => (bases.iter().position(|c| matches!(c, 'e' | 'ê'))?, 'e', 'ê'),
+            'o' => (
+                bases.iter().position(|c| matches!(c, 'o' | 'ô' | 'ơ'))?,
+                'o',
+                'ô',
+            ),
+            'w' if self.vowels.starts_with("uo")
+                || self.vowels.starts_with("uô")
+                || self.vowels.starts_with("ưo")
+                || self.vowels.starts_with("ươ")
+                || self.vowels.starts_with("uơ") =>
+            {
+                let undo = self.vowels.starts_with("ươ");
+                let partial = initial == ['t', 'h']
+                    && self.end.is_empty()
+                    && matches!(self.vowels.as_str(), "uo" | "uô");
+                bases[0] = if undo || partial { 'u' } else { 'ư' };
+                bases[1] = if undo { 'o' } else { 'ơ' };
+                self.vowels = bases.into_iter().collect();
+                return Some(undo);
+            }
+            'w' => match bases.as_slice() {
+                ['a' | 'ă' | 'â'] => (0, 'a', 'ă'),
+                ['o', 'a' | 'ă'] => (1, 'a', 'ă'),
+                ['o' | 'ô' | 'ơ', ..] => (0, 'o', 'ơ'),
+                ['u' | 'ư', ..] => (0, 'u', 'ư'),
+                _ => return None,
+            },
+            _ => return None,
+        };
+        let undo = bases[i] == marked;
+        bases[i] = if undo { plain } else { marked };
+        if key == 'o' && i == 1 && bases[0] == 'ư' {
+            bases[0] = 'u';
+        }
+        let changed: String = bases.into_iter().collect();
+        if !undo && !rhyme(&changed, &self.end) {
+            return None;
+        }
+        self.vowels = changed;
+        Some(undo)
+    }
+}
+
+impl Telex {
+    // When the original spelling isn't available, treat a standalone
+    // horned u as the w shortcut. Raw keys distinguish uw from w.
+    fn from_text(text: &str) -> Self {
+        let mut state = Self {
+            letters: text
+                .chars()
+                .map(|c| c.to_lowercase().next().unwrap())
+                .collect(),
+            upper: text.chars().map(char::is_uppercase).collect(),
+            shortcut: None,
+        };
+        if let Some((&last, initial)) = state.letters.split_last()
+            && vowel(last).is_some_and(|(base, _)| base == 'ư')
+            && onset(&initial.iter().collect::<String>())
+        {
+            state.shortcut = Some(if text.ends_with(char::is_uppercase) {
+                'W'
+            } else {
+                'w'
+            });
+        }
+        state
+    }
+
+    fn render(self) -> String {
+        self.letters
+            .into_iter()
+            .zip(self.upper)
+            .map(|(letter, upper)| {
+                if upper {
+                    letter.to_uppercase().next().unwrap()
+                } else {
+                    letter
+                }
+            })
+            .collect()
+    }
+
+    fn reposition(&mut self) {
+        if let Some(syllable) = Syllable::parse(&self.letters) {
+            syllable.write(&mut self.letters);
+        }
+    }
+
+    fn add(&mut self, key: char) {
+        self.letters.push(key.to_lowercase().next().unwrap());
+        self.upper.push(key.is_uppercase());
+    }
+
+    fn push(&mut self, key: char) {
+        let lower = key.to_ascii_lowercase();
+        let shortcut = self.shortcut.take();
+        let len = self.letters.len();
+        let shape = Syllable::parse(&self.letters);
+        if lower == 'd' && len > 0 {
+            // A final d can modify an earlier initial, or a d immediately
+            // after another consonant can start a new cluster.
+            let index = if shape.is_some() || len == 1 {
+                0
+            } else {
+                len - 1
+            };
+            if matches!(self.letters[index], 'd' | 'đ')
+                && (index == 0 || vowel(self.letters[index - 1]).is_none())
+            {
+                let undo = self.letters[index] == 'đ';
+                self.letters[index] = if undo { 'd' } else { 'đ' };
+                if undo {
+                    self.add(key);
                 }
                 return;
             }
-            ('u', 'o') | ('ư', 'o') | ('u', 'ơ') => {
-                word[i] = 'ư';
-                word[i + 1] = 'ơ';
-                place_tone(word, tone);
+        }
+        // A tone entered on gi moves when the following vowel arrives.
+        if let ['g', i] = self.letters.as_mut_slice()
+            && let Some(('i', tone)) = vowel(*i)
+            && lower != 'i'
+            && (vowel(lower).is_some() || lower == 'w')
+        {
+            *i = 'i';
+            let base = if lower == 'w' {
+                self.shortcut = Some(key);
+                'ư'
+            } else {
+                lower
+            };
+            self.letters.push(accented(base, tone));
+            self.upper.push(key.is_uppercase());
+            return;
+        }
+        if lower == 'w' && len <= 3 && onset(&self.letters.iter().collect::<String>()) {
+            self.shortcut = Some(key);
+            self.add(if key.is_uppercase() { 'Ư' } else { 'ư' });
+            return;
+        }
+        if let Some(mut syllable) = shape {
+            if let Some(undo) = syllable.modify(lower, &self.letters[..syllable.start]) {
+                if undo && shortcut == Some(key) && syllable.start + 1 == len {
+                    self.letters[len - 1] = lower;
+                } else {
+                    syllable.write(&mut self.letters);
+                    if undo {
+                        self.add(key);
+                    } else if "zsfrxj".contains(lower) {
+                        self.shortcut = shortcut;
+                    }
+                }
                 return;
             }
-            ('ư', 'ơ') => {
-                word[i] = 'u';
-                word[i + 1] = 'o';
-                place_tone(word, tone);
-                word.push(key);
-                return;
+            if matches!(lower, 'c' | 'm' | 'n' | 'p' | 't' | 'h' | 'z')
+                && matches!(syllable.vowels.as_str(), "ưo" | "uơ")
+            {
+                syllable.vowels = "ươ".into();
+                syllable.write(&mut self.letters);
             }
-            _ => {}
         }
-    }
-    for i in range.clone().rev() {
-        let (base, shaped) = match (key, word[i]) {
-            ('a', 'a' | 'â') => ('a', 'â'),
-            ('e', 'e' | 'ê') => ('e', 'ê'),
-            ('o', 'o' | 'ô') => ('o', 'ô'),
-            ('w', 'a' | 'ă') => ('a', 'ă'),
-            ('w', 'o' | 'ơ') => ('o', 'ơ'),
-            ('w', 'u' | 'ư') => ('u', 'ư'),
-            _ => continue,
-        };
-        let repeated = word[i] == shaped;
-        word[i] = if repeated { base } else { shaped };
-        place_tone(word, tone);
-        if repeated {
-            word.push(key);
-        }
-        return;
-    }
-
-    word.push(key);
-    if nucleus(word).start == range.start
-        || range.start == 1 && nucleus(word).start == 2 && range.end == 2
-    {
-        place_tone(word, tone);
-    } else if let Some(i) = marked_at {
-        word[i] = accented(word[i], tone);
+        self.add(key);
+        self.reposition();
     }
 }

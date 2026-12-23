@@ -39,11 +39,11 @@ Mỗi lần push lên `main`, [Android release APK](https://github.com/phucle297
 
 Bật **Keyboard → Hiện hàng phím số** để thêm `1–0` phía trên hàng chữ. Tùy chọn này mặc định tắt.
 
-Trong **Typing**, bật **Gõ VNI với hàng số** để dùng phím số khi bàn phím tiếng Việt đang hoạt động. Ví dụ, `tie61ng` → `tiếng`. Mặc định dùng Telex, với `w` → `ư`, `W` → `Ư`, `ww` → `w` và `duawf` → `dừa`. Gõ `ww` ở đầu từ để giữ nguyên các chữ tiếp theo. Ví dụ, `wwas tieengs` cho ra `was tiếng`. Telex hoạt động lại sau dấu cách hoặc dấu câu.
+Trong **Typing**, bật **Gõ VNI với hàng số** để dùng phím số khi bàn phím tiếng Việt đang hoạt động. Ví dụ, `tie61ng` → `tiếng`. Mặc định dùng Telex, với `w` → `ư`, `W` → `Ư`, `ww` → `w` và `duawf` → `dừa`.
 
 Ở chế độ VI, bàn phím ưu tiên Telex khi bạn gõ dấu ngay sau nguyên âm, kể cả khi chuỗi phím trùng với một từ tiếng Anh. Ví dụ, `his` → `hí`, `His` → `Hí`, `thee` → `thê`, `how` → `hơ` và `howr` → `hở`. Gõ lặp phím vừa dùng để lấy lại chữ gốc, như `hiss` → `his`, `theee` → `thee` hoặc `howw` → `how`.
 
-Khi bật cả tiếng Việt và tiếng Anh, **Giữ từ tiếng Anh khi gõ Telex** có thể khôi phục chữ gốc khi bạn gõ tiếp thành từ tiếng Anh như `history` hoặc khi kết quả khó là một âm tiết tiếng Việt. Ví dụ, khi gõ `wuwa`, bạn sẽ thấy lần lượt `ư` → `ưu` → `wuw` → `wuwa`.
+KivBoard xử lý Telex theo quy tắc âm tiết, đối chiếu với [x-UniKey 1.0.4](https://www.unikey.org/linux.html) ở cấu hình mặc định. Bàn phím VI không tự chuyển sang tiếng Anh. Khi gõ `wuwa`, bạn sẽ thấy `ư` → `ưu` → `uuw` → `uuwa`. Gõ `hisstory` để được `history`. Để gõ nguyên văn tiếng Anh, hãy bật EN trong danh sách ngôn ngữ và dùng phím quả địa cầu để chuyển sang EN.
 
 Vào **Gõ tắt**, nhập mỗi dòng một mục như `dc=địa chỉ`, rồi gõ `dc` và nhấn cách trong ô văn bản thường. Nhấn xóa ngay sau dấu cách để hoàn tác việc mở rộng hoặc tự sửa. Để xóa nhanh một từ, bật **Vuốt phím xóa sang trái để xóa một từ**. Trong **Keyboard**, chọn bàn phím một tay ở màn hình dọc hoặc đổi thứ tự các nút trên thanh công cụ.
 

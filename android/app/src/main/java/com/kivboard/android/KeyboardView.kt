@@ -916,9 +916,9 @@ internal class KeyboardView(
         if (active) language.contentDescription = context.getString(R.string.emoji_letters)
     }
 
-    fun showLanguage(next: KeyboardLanguage?, bilingual: Boolean) {
+    fun showLanguage(next: KeyboardLanguage?) {
         if (numberPad != null) return
-        space.text = if (portrait != null && bilingual) "VI EN" else inputLanguage.tag.uppercase()
+        space.text = inputLanguage.tag.uppercase()
         language.contentDescription = if (next != null) "Switch to ${next.title}. Hold for settings"
             else "Open language settings"
     }

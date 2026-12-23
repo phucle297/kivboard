@@ -3,7 +3,6 @@
     <string name="pin_clip">Pin until deleted</string>
     <string name="unpin_clip">Unpin</string>
     <string name="vni">Vietnamese VNI with number row</string>
-    <string name="mixed">Keep English words in Telex</string>
     <string name="swipe_delete">Swipe left on Delete to remove a word</string>
     <string name="shortcuts">Text shortcuts</string>
     <string name="shortcut_example">brb=Be right back</string>

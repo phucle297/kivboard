@@ -97,8 +97,14 @@ internal data class SpaceUndo(
 internal fun spaceUndo(old: String, new: String, keys: String, vietnamese: Boolean): SpaceUndo? =
     if (vietnamese || old != new) SpaceUndo(old, new, keys) else null
 
-// After deleting a transformed Telex letter, the original keys may no longer
-// correspond to the visible word. Plain text can keep its key history.
+// A visible letter can have several spellings (e.g. ư from w or uw).
+// After a deletion, keep a transformed prefix only if it still renders exactly.
+internal fun telexPrefix(previous: String, remaining: String, render: (String) -> String?): String {
+    if (remaining.isEmpty()) return ""
+    val prefix = previous.dropLast(1)
+    return if (prefix.length >= remaining.length && render(prefix) == remaining) prefix else ""
+}
+
 internal fun literalKeys(previous: String, composing: String, key: Int): String {
     if (key == BACKSPACE) return if (previous == composing) previous.dropLast(1) else ""
     if (key !in 65..90 && key !in 97..122) return ""

@@ -9,7 +9,6 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 
 internal const val VNI = "vni"
-internal const val BILINGUAL = "mixed_english"
 internal const val HAND = "hand"
 internal const val SWIPE_DELETE = "swipe_delete"
 internal const val SHORTCUTS = "shortcuts"

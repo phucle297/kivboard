@@ -37,7 +37,6 @@ class TypingSettings : Activity() {
     private lateinit var addLanguage: Button
     private lateinit var dismissKeySwitch: Switch
     private lateinit var vniSwitch: Switch
-    private lateinit var mixedSwitch: Switch
     private val dismissKeyListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
         if (key == VNI) renderLanguages()
         if (key == "hide_keyboard_key") dismissKeySwitch.isChecked = prefs.getBoolean(key, false)
@@ -172,9 +171,7 @@ class TypingSettings : Activity() {
             }
             section("Typing") {
             vniSwitch = preferenceSwitch(getString(R.string.vni), VNI)
-            mixedSwitch = preferenceSwitch(getString(R.string.mixed), BILINGUAL, true)
             addView(vniSwitch)
-            addView(mixedSwitch)
             addView(preferenceSwitch(getString(R.string.swipe_delete), SWIPE_DELETE))
             addView(languageAction(getString(R.string.shortcuts)).apply {
                 setOnClickListener { editShortcuts(preferences) }
@@ -365,8 +362,6 @@ class TypingSettings : Activity() {
         val enabled = preferences.enabledLanguages(vietnameseAvailable)
         val vi = KeyboardLanguage.VI in enabled
         vniSwitch.visibility = if (vi) View.VISIBLE else View.GONE
-        mixedSwitch.visibility = if (vi && KeyboardLanguage.EN in enabled && !preferences.getBoolean(VNI, false))
-            View.VISIBLE else View.GONE
         editLanguages.setText(if (editingLanguages) R.string.languages_done else R.string.languages_edit)
         editLanguages.isEnabled = editingLanguages || enabled.size > 1
         languageList.removeAllViews()

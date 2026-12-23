@@ -13,6 +13,7 @@ import android.view.inputmethod.InputConnection
 import kotlin.math.roundToInt
 
 private const val COMMIT = -1
+private const val TELEX_KEYS = 3
 internal const val BACKSPACE = -2
 internal const val ENTER = -3
 internal const val LANGUAGE = -4
@@ -45,11 +46,6 @@ class KivBoardIme : InputMethodService() {
     private var undo: SpaceUndo? = null
     private val vni get() = telex && preferences.getBoolean(VNI, false)
     private val inputMode get() = if (vni) 2 else if (telex) 1 else 0
-    private val bilingual get() = telex && !vni && (canLearn && !emailField || searchField) &&
-        KeyboardLanguage.EN in languages && preferences.getBoolean(BILINGUAL, true)
-    // The first Telex w is ư, so a visible leading w already belongs to
-    // a literal word. Derive this from the word even after a search restart.
-    private fun literalW(word: String) = inputMode == 1 && word.startsWith("w", ignoreCase = true)
     private fun numberRow() = vni || preferences.getBoolean(NUMBER_ROW, false)
     private fun hand() = if (isLandscape() || numberPad != null) 0 else preferences.getInt(HAND, 0)
     private var currentHand = 0
@@ -135,7 +131,6 @@ class KivBoardIme : InputMethodService() {
 
     private external fun complete(typed: String, telex: Boolean, predict: Boolean, predictions: String): String?
     private external fun expandDictionary(corpus: String?, counts: String?, weights: ByteArray?)
-    private external fun englishLiteral(input: String): Boolean
     private external fun edit(composing: String, key: Int, mode: Int): String?
     private external fun correct(typed: String, telex: Boolean, learned: String, replace: Boolean): String?
     private external fun decodeGlide(visits: String): String?
@@ -320,7 +315,7 @@ class KivBoardIme : InputMethodService() {
             cachedPredictions = ""
             typingBar?.let { updateWords(it) }
         }
-        keyboard?.showLanguage(nextLanguage, bilingual)
+        keyboard?.showLanguage(nextLanguage)
         configureTools()
         if (resizeBar?.visibility != View.VISIBLE && emojis?.visibility != View.VISIBLE) {
             typingBar?.visibility = typingBarVisibility()
@@ -393,7 +388,7 @@ class KivBoardIme : InputMethodService() {
         updateWords(top)
         val bar = EmojiBar(this, preferences, palette, ::type, { open, search ->
             keyboard?.emojiSearch(open && search)
-            if (!search) keyboard?.showLanguage(nextLanguage, bilingual)
+            if (!search) keyboard?.showLanguage(nextLanguage)
             top.visibility = if (open) View.GONE else typingBarVisibility()
             keyboard?.visibility = if (open && !search) View.GONE else View.VISIBLE
             updateAutoShift()
@@ -412,7 +407,7 @@ class KivBoardIme : InputMethodService() {
         keys.heightPercent = savedHeight()
         keys.keycapSize = preferences.savedKeycapSize()
         keys.showListening(false)
-        keys.showLanguage(nextLanguage, bilingual)
+        keys.showLanguage(nextLanguage)
         keys.resetTouch(canLearn, canCompose)
         val resize = ResizeBar(this, palette, keys) { percent ->
             endResize()
@@ -482,13 +477,12 @@ class KivBoardIme : InputMethodService() {
         // Retire tappable stale choices immediately. Only the latest task
         // may publish, even if another editor happens to contain the same text.
         bar.showWords(word, emptyList())
-        if (!canLearn || !activeLanguage.hasDictionary || input.isEmpty() || literalW(word) ||
+        if (!canLearn || !activeLanguage.hasDictionary || input.isEmpty() ||
             bar.visibility != View.VISIBLE || destroyed) return
         val vi = telex
         val mode = inputMode
         val cached = cachedPredictions
         val learned = if (word.length >= 3) learnedWords() else emptySet()
-        val original = literal.takeIf { bilingual && it.length >= 3 && it != word }
         suggestions.post {
             val replacement = if (word.length >= 3) {
                 val typed = edit(word, COMMIT, mode) ?: word
@@ -504,9 +498,7 @@ class KivBoardIme : InputMethodService() {
                     cachedPredictions = ordered.joinToString(" ")
                     ordered
                 } else {
-                    val candidates = (listOfNotNull(replacement) + options).distinct()
-                    if (original == null) candidates.take(2)
-                    else (candidates.filterNot { it == original }.take(1) + original)
+                    (listOfNotNull(replacement) + options).distinct().take(2)
                 }
                 bar.showWords(word, ranked)
             }
@@ -696,10 +688,13 @@ class KivBoardIme : InputMethodService() {
             last = null
         }
         val old = composing
-        val keys = if (telex && (canLearn || bilingual) || canLearn && expansions.isNotEmpty())
+        // Keep a bounded spelling only for this composition. Telex needs to
+        // distinguish identical rendered letters made with different keys.
+        val mode = inputMode
+        val keys = if (mode == 1 || canLearn && expansions.isNotEmpty())
             literalKeys(literal, old, key) else ""
-        val next = if (bilingual && !literalW(old) && key != BACKSPACE && keys.isNotEmpty()) edit(keys, key, 3)
-            else edit(old, key, inputMode)
+        val next = if (mode == 1 && key != BACKSPACE && keys.isNotEmpty()) edit(keys, key, TELEX_KEYS)
+            else edit(old, key, mode)
         if (next == null) return
         if (vniDigit && next.endsWith(key.toChar())) {
             insertText(key.toChar().toString())
@@ -723,7 +718,9 @@ class KivBoardIme : InputMethodService() {
                 SearchEdit.CHANGED, SearchEdit.FAILED -> false
             }
         } else connection.setComposingText(next, 1)
-        literal = keys
+        literal = if (written && mode == 1 && key == BACKSPACE && keys.isEmpty()) {
+            telexPrefix(literal, next) { edit(it, key, TELEX_KEYS) }
+        } else keys
         composing = if (written) next else ""
         if (!directTelex && next.isEmpty()) connection.finishComposingText()
         if (written && telex) undo = last?.afterEdit(next, key)
@@ -859,8 +856,9 @@ class KivBoardIme : InputMethodService() {
             composing = ""
             return true
         }
-        val english = literalW(typed) || (bilingual && literal == typed && englishLiteral(typed))
-        val useDictionary = applyCorrection && ordinary && activeLanguage.hasDictionary && !english
+        // An explicit Telex escape should survive Space even with autocorrect on.
+        val escaped = inputMode == 1 && literal.length > typed.length && typed.all { it.code < 128 }
+        val useDictionary = applyCorrection && ordinary && activeLanguage.hasDictionary && !escaped
         val replace = useDictionary && preferences.getBoolean("correction", false)
         val learn = useDictionary && !searchField && preferences.getBoolean("personalization", false)
         val storage = if (telex) "learned_vi" else "learned_en"
