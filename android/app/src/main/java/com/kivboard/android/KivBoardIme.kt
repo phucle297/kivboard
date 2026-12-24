@@ -60,6 +60,9 @@ class KivBoardIme : InputMethodService() {
     // Keep what was actually appended separate from the intended Telex word.
     private var deferredSuffix: String? = null
     private val visibleWord get() = deferredSuffix ?: composing
+    // A key typed right after a deletion follows the finger alone, so a letter
+    // the dictionary disagreed with can be corrected at the same spot.
+    private var justDeleted = false
     private var composing = ""
         set(value) {
             field = value
@@ -149,6 +152,7 @@ class KivBoardIme : InputMethodService() {
     private external fun correct(typed: String, telex: Boolean, learned: String, replace: Boolean): String?
     private external fun decodeGlide(visits: String): String?
     private external fun loadVietnamese(corpus: String)
+    private external fun nextLetters(typed: String, telex: Boolean): FloatArray?
 
     override fun onCreate() {
         super.onCreate()
@@ -583,7 +587,7 @@ class KivBoardIme : InputMethodService() {
             numberRow(), numberPad, currentAction, profileKey, TouchProfile(preferences.getString(profileKey, null)),
             ::type, ::openSettings, ::glideEnabled, ::typeGlide,
             ::cursorEnabled, ::moveCursor, ::deleteRepeatedly,
-            { canLearn && preferences.getBoolean(SWIPE_DELETE, false) },
+            ::likelyLetters, { canLearn && preferences.getBoolean(SWIPE_DELETE, false) },
             { preferences.getBoolean("vibrate", true) }) { canCompose && preferences.getBoolean("key_preview", false) }
         keyboard = keys
         keys.heightPercent = savedHeight()
@@ -743,6 +747,12 @@ class KivBoardIme : InputMethodService() {
         startActivity(Intent(this, TypingSettings::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
+    // Log probabilities for the keys A to Z after the current word's keys.
+    private fun likelyLetters(): FloatArray? {
+        if (!canLearn || overlayOpen || justDeleted || composing.isEmpty() || !activeLanguage.hasDictionary) return null
+        return nextLetters(if (inputMode == 1) literal else composing, telex)
+    }
+
     private fun glideEnabled() = canLearn && !overlayOpen &&
         activeLanguage == KeyboardLanguage.EN && preferences.getBoolean("glide", false)
 
@@ -821,6 +831,7 @@ class KivBoardIme : InputMethodService() {
     private fun type(key: Int) {
         if (key == BACKSPACE) keyboard?.profile?.interrupt(true, SystemClock.uptimeMillis())
         else if (key !in 'a'.code..'z'.code && key !in 'A'.code..'Z'.code) keyboard?.profile?.interrupt()
+        justDeleted = key == BACKSPACE
         var last = undo
         undo = null
         if (key != ' '.code) lastSpaceAt = 0L

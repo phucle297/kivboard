@@ -130,7 +130,7 @@ fn main() {
                     continue;
                 };
                 let pos = relative_position(&keys[base], point);
-                let got = model.select(&keys, base, point);
+                let got = model.select(&keys, base, point, None);
                 for (c, pick) in
                     counts
                         .iter_mut()

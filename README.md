@@ -2,7 +2,7 @@
 
 [English](README.en.md)
 
-**Gõ chính xác hơn với Dynamic Hitbox.** KivBoard điều chỉnh vùng chạm ở mép phím theo cách bạn gõ, giữ nguyên vị trí và kích thước phím. [Kết quả mô phỏng trên QWERTY](docs/hitbox-benchmark.md) mô tả cả những trường hợp điều chỉnh làm tăng số lần bấm nhầm.
+**Gõ chính xác hơn với Dynamic Hitbox.** KivBoard điều chỉnh vùng chạm ở mép phím theo cách bạn gõ và chữ thường đi tiếp theo, giữ nguyên vị trí và kích thước phím. [Kết quả mô phỏng trên QWERTY](docs/hitbox-benchmark.md) mô tả cả những trường hợp điều chỉnh làm tăng số lần bấm nhầm.
 
 **Xử lý ngay trên thiết bị.** KivBoard xử lý phím gõ và gợi ý trên máy. GIF và dịch cần mạng, mặc định tắt và chỉ kết nối khi bạn mở công cụ. Ứng dụng bạn nhập văn bản vào nhận nội dung đó. Android và Google Play có thể dùng mạng để tải các gói bạn chọn. [Chi tiết quyền riêng tư](android/app/src/main/assets/privacy.txt).
 

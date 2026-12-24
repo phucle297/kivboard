@@ -9,6 +9,7 @@ pub mod correction;
 pub mod glide;
 pub mod language;
 pub mod layout;
+pub mod next_letter;
 pub mod telex;
 pub mod tiny;
 pub mod touch;

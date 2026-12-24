@@ -2,7 +2,7 @@
 
 [Tiếng Việt](README.md)
 
-**Reduce mistaps with Dynamic Hitbox.** KivBoard adjusts the boundaries between keys as it learns your tapping patterns. Key sizes and positions stay fixed. The [QWERTY simulation](docs/hitbox-benchmark.md) also shows where adaptation can increase errors.
+**Reduce mistaps with Dynamic Hitbox.** KivBoard adjusts the boundaries between keys as it learns your tapping patterns, and favors letters that commonly come next. Key sizes and positions stay fixed. The [QWERTY simulation](docs/hitbox-benchmark.md) also shows where adaptation can increase errors.
 
 **On-device typing.** KivBoard processes taps and suggestions on your phone. GIFs and Translate need a connection. They are off by default and connect only when you open them. Your text goes to the app you type into. Android and Google Play may go online for optional downloads. [Privacy details](android/app/src/main/assets/privacy.txt).
 

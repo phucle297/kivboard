@@ -1,11 +1,12 @@
 use jni::JNIEnv;
 use jni::objects::{JByteArray, JFloatArray, JIntArray, JObject, JString};
-use jni::sys::{JNI_TRUE, jboolean, jfloat, jint, jintArray, jstring};
+use jni::sys::{JNI_TRUE, jboolean, jfloat, jfloatArray, jint, jintArray, jstring};
 use kivboard_core::adaptive_hitbox::{PROFILE_LEN, Profile};
 use kivboard_core::correction::correction;
 use kivboard_core::glide::decode_glide;
 use kivboard_core::language::LanguageModel;
 use kivboard_core::layout::{KeyBounds, Layout};
+use kivboard_core::next_letter::NextLetter;
 use kivboard_core::telex::{handle_telex, handle_vni, telex_word};
 use kivboard_core::touch::Point;
 use kivboard_core::{EditAction, KeyEvent, handle_key};
@@ -17,6 +18,8 @@ static ENGLISH: LazyLock<LanguageModel> =
 static VIETNAMESE: OnceLock<LanguageModel> = OnceLock::new();
 static LARGE_EN: OnceLock<LanguageModel> = OnceLock::new();
 static LARGE_VI: OnceLock<LanguageModel> = OnceLock::new();
+static LETTERS_EN: OnceLock<NextLetter> = OnceLock::new();
+static LETTERS_VI: OnceLock<NextLetter> = OnceLock::new();
 
 fn dictionary(telex: jboolean) -> Option<&'static LanguageModel> {
     if telex == JNI_TRUE {
@@ -36,12 +39,13 @@ pub extern "system" fn Java_com_kivboard_android_KivBoardIme_expandDictionary(
     weights: JByteArray<'_>,
 ) {
     if corpus.is_null() {
-        LARGE_EN.get_or_init(|| {
+        let model = LARGE_EN.get_or_init(|| {
             LanguageModel::with_counts(include_str!("../../../core/data/en.txt"), EN_COUNTS)
                 .with_tiny(include_bytes!("../../../core/data/en.kvt"))
         });
+        LETTERS_EN.get_or_init(|| NextLetter::new(model.counts(), false));
     } else if !counts.is_null() {
-        LARGE_VI.get_or_init(|| {
+        let model = LARGE_VI.get_or_init(|| {
             let seed = env
                 .get_string(&corpus)
                 .map(String::from)
@@ -59,7 +63,33 @@ pub extern "system" fn Java_com_kivboard_android_KivBoardIme_expandDictionary(
                 model
             }
         });
+        LETTERS_VI.get_or_init(|| NextLetter::new(model.counts(), true));
     }
+}
+
+// SAFETY: This symbol matches the native method on KivBoardIme.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_kivboard_android_KivBoardIme_nextLetters(
+    mut env: JNIEnv<'_>,
+    _ime: JObject<'_>,
+    typed: JString<'_>,
+    telex: jboolean,
+) -> jfloatArray {
+    (|| {
+        let typed = String::from(env.get_string(&typed).ok()?);
+        // Missing until the full dictionary loads. Taps then use geometry alone.
+        let model = if telex == JNI_TRUE {
+            &LETTERS_VI
+        } else {
+            &LETTERS_EN
+        }
+        .get()?;
+        let letters = model.after(&typed)?;
+        let array = env.new_float_array(letters.len() as jint).ok()?;
+        env.set_float_array_region(&array, 0, letters).ok()?;
+        Some(array.into_raw())
+    })()
+    .unwrap_or(std::ptr::null_mut())
 }
 
 // SAFETY: This symbol matches the native method on KivBoardIme.
@@ -247,6 +277,7 @@ pub extern "system" fn Java_com_kivboard_android_KeyboardView_adaptTap(
     x: jfloat,
     y: jfloat,
     state: JFloatArray<'_>,
+    prior: JFloatArray<'_>,
     learn: jboolean,
 ) -> jint {
     (|| {
@@ -263,7 +294,12 @@ pub extern "system" fn Java_com_kivboard_android_KeyboardView_adaptTap(
             env.set_float_array_region(&state, 0, &profile.0).ok()?;
             Some(index)
         } else {
-            Some(profile.select(&keys, index as usize, point) as jint)
+            let mut weights = vec![0.; keys.len()];
+            let known = !prior.is_null()
+                && env.get_array_length(&prior).ok()? as usize == keys.len()
+                && env.get_float_array_region(&prior, 0, &mut weights).is_ok();
+            let weights = known.then_some(&weights[..]);
+            Some(profile.select(&keys, index as usize, point, weights) as jint)
         }
     })()
     .unwrap_or(index)

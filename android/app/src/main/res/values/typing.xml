@@ -57,7 +57,7 @@
     </plurals>
     <string name="dictionary_credits">Dictionary sources and credits</string>
     <string name="hitbox_title">Fewer mistaps with Dynamic Hitbox</string>
-    <string name="hitbox_body">KivBoard learns which way your taps tend to drift and adjusts the edges between keys. The keys stay the same size and in the same place.</string>
+    <string name="hitbox_body">KivBoard learns which way your taps tend to drift and adjusts the edges between keys. In English and Vietnamese, it also favors letters that commonly come next. The keys stay the same size and in the same place.</string>
     <string name="local_title">Typing stays on your device</string>
     <string name="local_body">KivBoard processes taps and suggestions locally. GIFs and Translate use the internet only if you turn them on. Dynamic Hitbox stores only aggregate statistics. The app you type into receives your text as usual. Google Play and Android may go online to download optional packs.</string>
     <string name="reset_touch">Reset touch adjustments</string>

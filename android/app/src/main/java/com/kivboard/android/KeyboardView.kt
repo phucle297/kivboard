@@ -6,6 +6,7 @@ import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.PointF
 import android.graphics.Rect
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
@@ -180,6 +181,7 @@ internal class KeyboardView(
     private val cursorEnabled: () -> Boolean,
     private val moveCursor: (key: Int, steps: Int, fromAccessibility: Boolean) -> Boolean,
     private val deleteRepeatedly: (byWord: Boolean) -> Unit,
+    private val likelyLetters: () -> FloatArray?,
     private val swipeDelete: () -> Boolean,
     private val vibrateEnabled: () -> Boolean,
     private val keyPreviewEnabled: () -> Boolean,
@@ -350,6 +352,7 @@ internal class KeyboardView(
         val code = keys[index].code
         numberPad == null && code > 0 && letterRows.any { code.toChar() in it }
     }
+    private fun letterOf(index: Int) = keys[letters[index]].code.toChar()
     private var bounds: IntArray? = null
     private val letterBounds = IntArray(letters.size * 4)
     var heightPercent = DEFAULT_KEYBOARD_HEIGHT
@@ -384,7 +387,63 @@ internal class KeyboardView(
     private var adapt = false
     private val visits = StringBuilder()
     private external fun fit(weights: IntArray, width: Int, height: Int): IntArray?
-    private external fun adaptTap(bounds: IntArray, index: Int, x: Float, y: Float, state: FloatArray, learn: Boolean): Int
+    private external fun adaptTap(bounds: IntArray, index: Int, x: Float, y: Float, state: FloatArray,
+        prior: FloatArray?, learn: Boolean): Int
+
+    private fun adjustedTap(index: Int, x: Float, y: Float): Int {
+        // The model covers A to Z. The bounds follow this layout's own order.
+        val prior = likelyLetters()?.takeIf { letters.all { keys[it].code in 'a'.code..'z'.code } }?.let { likely ->
+            FloatArray(letters.size) { likely[letterOf(it) - 'a'] }
+        }
+        return adaptTap(letterBounds, index, x, y, profile.state, prior, false)
+    }
+
+    // The key under the newest finger. It types when that finger lifts or when
+    // another one lands, so overlapping taps keep the order they started in.
+    private var held: KeyButton? = null
+
+    private abstract inner class KeyButton(context: Context) : Button(context) {
+        abstract val rollsOver: Boolean
+        private var typed = false
+
+        override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    typed = false
+                    held = if (isEnabled && rollsOver) this else null
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    // Button drops the tap once the finger leaves this area.
+                    val slop = ViewConfiguration.get(context).scaledTouchSlop
+                    if (event.x < -slop || event.x >= width + slop ||
+                        event.y < -slop || event.y >= height + slop) release()
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> release()
+            }
+            // The finger may still rest on a key that already typed.
+            if (typed) return true
+            touched(event)
+            return super.dispatchTouchEvent(event)
+        }
+
+        abstract fun touched(event: MotionEvent)
+
+        override fun performLongClick() = super.performLongClick().also { if (it) release() }
+
+        fun release() { if (held === this) held = null }
+
+        fun typeNow() {
+            release()
+            typed = true
+            // Stop the pending long press before typing.
+            val now = SystemClock.uptimeMillis()
+            val cancel = MotionEvent.obtain(now, now, MotionEvent.ACTION_CANCEL, 0f, 0f, 0)
+            super.dispatchTouchEvent(cancel)
+            cancel.recycle()
+            dismissPreview()
+            performClick()
+        }
+    }
 
     init {
         background = GradientDrawable(GradientDrawable.Orientation.TL_BR, palette.keyBackgroundColors())
@@ -404,8 +463,15 @@ internal class KeyboardView(
             var touchX = Float.NaN
             var touchY = Float.NaN
             var selected = letterIndex
-            addView(object : Button(context) {
-                override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+            addView(object : KeyButton(context) {
+                // Keys that change what the other keys mean still act on release.
+                override val rollsOver get() = when (key.code) {
+                    symbolsCode, LANGUAGE, EMOJI, VOICE, HIDE_KEYBOARD -> false
+                    shiftCode -> !symbols && !usesExtraShift
+                    else -> true
+                }
+
+                override fun touched(event: MotionEvent) {
                     if (letterIndex >= 0) {
                         when (event.actionMasked) {
                             MotionEvent.ACTION_DOWN -> {
@@ -418,10 +484,11 @@ internal class KeyboardView(
                                     touchY = top - this@KeyboardView.paddingTop + event.y
                                     // The outer 12% can be remapped but never trains the profile.
                                     if (abs(event.x / width - 0.5f) >= 0.38f || abs(event.y / height - 0.5f) >= 0.38f) {
-                                        selected = adaptTap(letterBounds, letterIndex, touchX, touchY, profile.state, false)
+                                        selected = adjustedTap(letterIndex, touchX, touchY)
                                         touchX = Float.NaN
                                     }
                                 }
+                                if (variants.isNotEmpty()) isLongClickable = letterOf(selected) in variants
                                 if (keyPreviewEnabled()) showPreview(getChildAt(letters[selected]) as Button)
                             }
                             MotionEvent.ACTION_UP -> dismissPreview()
@@ -435,7 +502,6 @@ internal class KeyboardView(
                     if (event.actionMasked == MotionEvent.ACTION_DOWN && isEnabled && vibrateEnabled()) {
                         performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
                     }
-                    return super.dispatchTouchEvent(event)
                 }
 
                 private fun icon(id: Int) = context.getDrawable(id)?.mutate()?.apply {
@@ -522,9 +588,11 @@ internal class KeyboardView(
                 background = Keycap(if (utility) RippleDrawable(ripple, null, cap) else RippleDrawable(ripple, cap, null))
                 if (key.code == ' '.code) enableCursorDrag(this)
                 if (key.code == BACKSPACE) enableDeleteRepeat(this)
-                if (letterIndex >= 0) variants[key.code.toChar()]?.let { choices ->
+                if (letterIndex >= 0 && variants.isNotEmpty()) {
                     setOnLongClickListener {
-                        if (symbols) return@setOnLongClickListener false
+                        // Offer the accents of the letter this tap would type.
+                        val choices = variants[letterOf(selected)]
+                        if (symbols || choices == null) return@setOnLongClickListener false
                         dismissPreview()
                         profile.interrupt()
                         shiftState.interruptDoubleTap()
@@ -536,7 +604,7 @@ internal class KeyboardView(
                         if (values.size == 1) choose(values.first())
                         else {
                             variantsMenu?.dismiss()
-                            variantsMenu = android.widget.PopupMenu(context, this).apply {
+                            variantsMenu = android.widget.PopupMenu(context, getChildAt(letters[selected])).apply {
                                 values.forEach { menu.add(it.toString()) }
                                 setOnMenuItemClickListener { item -> choose(item.title!!.single()); true }
                                 setOnDismissListener { variantsMenu = null }
@@ -545,6 +613,7 @@ internal class KeyboardView(
                         }
                         true
                     }
+                    isLongClickable = key.code.toChar() in variants
                 }
                 if (portrait != null && key.code == '.'.code && !mark) {
                     setOnLongClickListener {
@@ -579,7 +648,7 @@ internal class KeyboardView(
                     val resolved = if (adapt) selected else letterIndex
                     if (!symbols && adapt && bounds != null && touchX.isFinite()) {
                         profile.beforeTap(SystemClock.uptimeMillis())
-                        adaptTap(letterBounds, letterIndex, touchX, touchY, profile.state, true)
+                        adaptTap(letterBounds, letterIndex, touchX, touchY, profile.state, null, true)
                     }
                     touchX = Float.NaN
                     selected = letterIndex
@@ -588,7 +657,7 @@ internal class KeyboardView(
                         letterIndex < 0 -> key.code
                         symbols -> symbolKeys[symbolPage][letterIndex].code
                         else -> {
-                            val letter = keys[letters[resolved]].code.toChar()
+                            val letter = letterOf(resolved)
                             if (shifted) inputLanguage.capital(letter).code else letter.code
                         }
                     }
@@ -715,6 +784,7 @@ internal class KeyboardView(
                                 }
                                 if (!trackpad) {
                                     consumed = true
+                                    held = null
                                     view.isPressed = false
                                     dismissPreview()
                                     showTrackpad(true)
@@ -792,6 +862,7 @@ internal class KeyboardView(
                     deleteTick = object : Runnable {
                         override fun run() {
                             consumed = true
+                            held = null
                             view.isPressed = false
                             val elapsed = SystemClock.uptimeMillis() - start
                             deleteRepeatedly(elapsed >= 1600)
@@ -923,33 +994,27 @@ internal class KeyboardView(
             else context.getString(R.string.key_language_settings)
     }
 
+    // Where a touch should land when it falls just outside a key.
+    private val routed = PointF()
+
     // Route the staggered row's gutters and outer padding through normal Button
     // dispatch. Preserve the central split, system insets and the drawn keycaps.
-    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
-        if (numberPad != null || event.pointerCount != 1 || resizing) return super.dispatchTouchEvent(event)
-        val x = event.x
-        val y = event.y
-        // Route the initial contact to Space so long-press cursor control,
-        // cancellation and multi-key rollover still use normal button dispatch.
+    private fun reroute(x: Float, y: Float, landing: Boolean): Boolean {
+        // Route the initial contact to Space so long-press cursor control
+        // and cancellation still use normal button dispatch.
         val dot = period
-        if (adapt && !symbols && event.actionMasked == MotionEvent.ACTION_DOWN && dot != null &&
+        if (landing && adapt && !symbols && dot != null &&
             dot.left == space.right && dot.top == space.top && y >= dot.top && y < dot.bottom &&
             x >= dot.left && x < dot.left + profile.spaceExtension(dot.width)) {
-            val adjusted = MotionEvent.obtain(event)
-            return try {
-                adjusted.setLocation(space.right - 1f, y)
-                super.dispatchTouchEvent(adjusted)
-            } finally {
-                adjusted.recycle()
-            }
+            routed.set(space.right - 1f, y)
+            return true
         }
         // Most events are already inside the row. Avoid scanning every key
         // on each move while gliding or using the space bar as a trackpad.
         if (y >= paddingTop && x >= paddingLeft + width / 10f &&
-            x < width - paddingRight - width / 10f) return super.dispatchTouchEvent(event)
+            x < width - paddingRight - width / 10f) return false
         val pad = sidePadding
-        if (x < paddingLeft - pad || x >= width - paddingRight + pad || y < 0)
-            return super.dispatchTouchEvent(event)
+        if (x < paddingLeft - pad || x >= width - paddingRight + pad || y < 0) return false
         val targetY = y.coerceAtLeast(paddingTop.toFloat())
         // Dvorak moves Q/Z and punctuation across rows, so child order isn't visual order.
         var left = width
@@ -960,16 +1025,50 @@ internal class KeyboardView(
             left = minOf(left, key.left)
             right = maxOf(right, key.right)
         }
-        if (right <= left) return super.dispatchTouchEvent(event)
+        if (right <= left) return false
         val targetX = x.coerceIn(left.toFloat(), right - 1f)
-        if (x == targetX && y == targetY) return super.dispatchTouchEvent(event)
-        val adjusted = MotionEvent.obtain(event)
+        routed.set(targetX, targetY)
+        return x != targetX || y != targetY
+    }
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        if (resizing) return super.dispatchTouchEvent(event)
+        val action = event.actionMasked
+        if (action == MotionEvent.ACTION_POINTER_DOWN) held?.typeNow()
+        if (numberPad != null) return super.dispatchTouchEvent(event)
+        val adjusted = if (event.pointerCount == 1) {
+            if (!reroute(event.x, event.y, action == MotionEvent.ACTION_DOWN)) return super.dispatchTouchEvent(event)
+            MotionEvent.obtain(event).apply { setLocation(routed.x, routed.y) }
+        } else {
+            rerouteEach(event) ?: return super.dispatchTouchEvent(event)
+        }
         return try {
-            adjusted.setLocation(targetX, targetY)
             super.dispatchTouchEvent(adjusted)
         } finally {
             adjusted.recycle()
         }
+    }
+
+    // Two thumbs often overlap. setLocation would move both, so rebuild the event.
+    private fun rerouteEach(event: MotionEvent): MotionEvent? {
+        val count = event.pointerCount
+        var coords: Array<MotionEvent.PointerCoords>? = null
+        for (i in 0 until count) {
+            val landing = event.actionMasked == MotionEvent.ACTION_POINTER_DOWN && i == event.actionIndex
+            if (!reroute(event.getX(i), event.getY(i), landing)) continue
+            val all = coords ?: Array(count) { at ->
+                MotionEvent.PointerCoords().also { event.getPointerCoords(at, it) }
+            }.also { coords = it }
+            all[i].x = routed.x
+            all[i].y = routed.y
+        }
+        val moved = coords ?: return null
+        val pointers = Array(count) { at ->
+            MotionEvent.PointerProperties().also { event.getPointerProperties(at, it) }
+        }
+        return MotionEvent.obtain(event.downTime, event.eventTime, event.action, count, pointers, moved,
+            event.metaState, event.buttonState, event.xPrecision, event.yPrecision,
+            event.deviceId, event.edgeFlags, event.source, event.flags)
     }
 
     override fun onInterceptTouchEvent(event: MotionEvent): Boolean {

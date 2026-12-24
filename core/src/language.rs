@@ -307,6 +307,13 @@ impl LanguageModel {
         self.words.keys().map(String::as_str)
     }
 
+    /// Dictionary entries with their counts, in stable order.
+    pub fn counts(&self) -> impl Iterator<Item = (&str, u32)> {
+        self.words
+            .iter()
+            .map(|(word, &count)| (word.as_str(), count))
+    }
+
     pub(crate) fn starting_with(&self, letter: char) -> impl Iterator<Item = &str> {
         self.words
             .range(letter.to_string()..)
