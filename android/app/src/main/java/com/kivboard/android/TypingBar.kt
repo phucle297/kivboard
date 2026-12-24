@@ -26,7 +26,6 @@ internal class TypingBar(
     pasteCopied: () -> Unit,
     showGifs: () -> Unit,
     showTranslate: () -> Unit,
-    showAi: () -> Unit,
     val order: List<Tool>,
     hasHideKey: Boolean,
     toggleHideKey: () -> Unit,
@@ -99,7 +98,6 @@ internal class TypingBar(
     private val mic = context.toolIcon(palette, R.drawable.key_mic, R.string.tool_voice, voice)
     private val gif = context.toolIcon(palette, R.drawable.tool_gif, R.string.tool_gif, showGifs)
     private val translate = context.toolIcon(palette, R.drawable.tool_translate, R.string.tool_translate, showTranslate)
-    private val ai = context.toolIcon(palette, R.drawable.tool_ai, R.string.tool_ai, showAi)
     private var collapsed = false
 
     init {
@@ -134,7 +132,6 @@ internal class TypingBar(
             Tool.MIC -> mic
             Tool.GIF -> gif
             Tool.TRANSLATE -> translate
-            Tool.AI -> ai
         }.apply { minimumWidth = dp(40) })
         correction.visibility = GONE
         expand(true)
@@ -152,10 +149,9 @@ internal class TypingBar(
         clipboard.visibility = if (allowed) VISIBLE else GONE
     }
 
-    fun allowOnline(gifs: Boolean, translation: Boolean, assistant: Boolean) {
+    fun allowOnline(gifs: Boolean, translation: Boolean) {
         gif.visibility = if (gifs) VISIBLE else GONE
         translate.visibility = if (translation) VISIBLE else GONE
-        ai.visibility = if (assistant) VISIBLE else GONE
     }
 
     fun offerPaste(available: Boolean) {

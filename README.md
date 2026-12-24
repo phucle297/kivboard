@@ -4,7 +4,7 @@
 
 **Gõ chính xác hơn với Dynamic Hitbox.** KivBoard điều chỉnh vùng chạm ở mép phím theo cách bạn gõ, giữ nguyên vị trí và kích thước phím. [Kết quả mô phỏng trên QWERTY](docs/hitbox-benchmark.md) mô tả cả những trường hợp điều chỉnh làm tăng số lần bấm nhầm.
 
-**Xử lý ngay trên thiết bị.** KivBoard xử lý phím gõ và gợi ý trên máy. GIF, dịch và sửa bằng AI cần mạng, mặc định tắt và chỉ kết nối khi bạn mở công cụ. Ứng dụng bạn nhập văn bản vào nhận nội dung đó. Android và Google Play có thể dùng mạng để tải các gói bạn chọn. [Chi tiết quyền riêng tư](android/app/src/main/assets/privacy.txt).
+**Xử lý ngay trên thiết bị.** KivBoard xử lý phím gõ và gợi ý trên máy. GIF và dịch cần mạng, mặc định tắt và chỉ kết nối khi bạn mở công cụ. Ứng dụng bạn nhập văn bản vào nhận nội dung đó. Android và Google Play có thể dùng mạng để tải các gói bạn chọn. [Chi tiết quyền riêng tư](android/app/src/main/assets/privacy.txt).
 
 **54 ngôn ngữ.** Bản cài mới chỉ bật tiếng Anh. Mở **Ngôn ngữ và bố cục → Thêm ngôn ngữ**, tìm tên hoặc mã và chọn ngôn ngữ cần dùng. Bản Play tải gói tiếng Việt khi bạn chọn. Các ngôn ngữ khác có sẵn trong ứng dụng. Gợi ý và sửa bằng từ điển hỗ trợ tiếng Anh và tiếng Việt.
 
@@ -55,9 +55,8 @@ Trong **Tính năng dùng mạng**, bật từng công cụ bạn cần:
 
 - **GIF và sticker** tìm trên KLIPY. Ứng dụng nhận phải hỗ trợ chèn ảnh từ bàn phím.
 - **Dịch** tải gói ngôn ngữ từ Google rồi dịch trên máy.
-- **Sửa bằng AI** sửa chính tả, viết lại hoặc đổi giọng văn. Mặc định dùng Gemini với [API key miễn phí](https://aistudio.google.com/apikey) của bạn. Ở gói miễn phí, Google dùng nội dung bạn gửi để cải thiện sản phẩm và người duyệt có thể đọc, nên đừng gửi thông tin riêng tư. Bạn có thể đổi sang Claude (trả phí).
 
-Dịch và AI dùng đoạn bạn chọn, hoặc cả ô nếu bạn không chọn gì. Bạn xem kết quả trước rồi mới nhấn **Thay thế**.
+Dịch dùng đoạn bạn chọn, hoặc cả ô nếu bạn không chọn gì. Bạn xem kết quả trước rồi mới nhấn **Thay thế**.
 
 Chạm nhanh **Shift** hai lần để khóa chữ hoa. Khi có gạch dưới mũi tên, chạm Shift một lần để tắt khóa. Giữ **Space** đến khi chữ trên phím ẩn đi rồi rê ngón tay để di chuyển con trỏ. Nhấc tay để tiếp tục gõ. Chạm nhanh Space vẫn chèn một khoảng trắng.
 

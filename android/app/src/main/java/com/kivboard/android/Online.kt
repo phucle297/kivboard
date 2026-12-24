@@ -19,38 +19,24 @@ import javax.net.ssl.HttpsURLConnection
 // Each online feature has its own switch. All are off until the user turns them on.
 internal const val ONLINE_GIF = "online_gif"
 internal const val ONLINE_TRANSLATE = "online_translate"
-internal const val ONLINE_AI = "online_ai"
 internal const val PASTE_SUGGESTION = "paste_suggestion"
-internal const val AI_SERVICE = "ai_service"
-internal const val GEMINI_KEY = "gemini_key"
-internal const val CLAUDE_KEY = "claude_key"
 internal const val KLIPY_KEY = "klipy_key"
-
-internal class HttpFailure(val status: Int, val body: String) : IOException("HTTP $status")
 
 private const val MAX_RESPONSE = 8 * 1024 * 1024
 
 /** The only place KivBoard opens a connection. HTTPS only, no cookies and no redirects to other hosts. */
-internal fun httpsRequest(
-    url: String, headers: Map<String, String> = emptyMap(), body: ByteArray? = null, readTimeoutMs: Int = 20_000,
-): ByteArray {
+internal fun httpsRequest(url: String): ByteArray {
     val connection = URL(url).openConnection() as? HttpsURLConnection ?: throw IOException("HTTPS required")
     try {
         connection.instanceFollowRedirects = false
         connection.connectTimeout = 10_000
-        connection.readTimeout = readTimeoutMs
+        connection.readTimeout = 20_000
         connection.useCaches = false
         // The default agent includes the phone model and Android build.
         connection.setRequestProperty("User-Agent", "KivBoard")
-        for ((name, value) in headers) connection.setRequestProperty(name, value)
-        if (body != null) {
-            connection.doOutput = true
-            connection.setFixedLengthStreamingMode(body.size)
-            connection.outputStream.use { it.write(body) }
-        }
         val status = connection.responseCode
-        val stream = if (status in 200..299) connection.inputStream else connection.errorStream
-        val bytes = stream?.use { input ->
+        if (status !in 200..299) throw IOException("HTTP $status")
+        return connection.inputStream.use { input ->
             val output = ByteArrayOutputStream()
             val buffer = ByteArray(16 * 1024)
             while (true) {
@@ -60,9 +46,7 @@ internal fun httpsRequest(
                 output.write(buffer, 0, count)
             }
             output.toByteArray()
-        } ?: ByteArray(0)
-        if (status !in 200..299) throw HttpFailure(status, String(bytes))
-        return bytes
+        }
     } finally {
         connection.disconnect()
     }
@@ -118,6 +102,12 @@ internal class SecretStore(private val preferences: SharedPreferences) {
         const val TRANSFORM = "AES/GCM/NoPadding"
         const val IV_LENGTH = 12
     }
+}
+
+/** AI editing was removed. Its saved API keys must not stay on the phone. */
+internal fun SharedPreferences.removeAiSettings() {
+    val old = listOf("online_ai", "ai_service", "gemini_key", "claude_key").filter(::contains)
+    if (old.isNotEmpty()) edit().apply { old.forEach(::remove) }.apply()
 }
 
 internal fun Context.typingPreferences(): SharedPreferences = getSharedPreferences("typing", Context.MODE_PRIVATE)

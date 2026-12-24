@@ -2,7 +2,6 @@ package com.kivboard.android
 
 import android.text.InputType
 import android.view.inputmethod.EditorInfo
-import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -57,42 +56,6 @@ class OnlineTest {
         assertNull(page.items[0].fileFor(listOf("image/png")))
         assertNull(page.items[0].fileFor(emptyList()))
         assertFalse(isKlipyMedia("http://static.klipy.com/a.gif") || isKlipyMedia("nonsense url"))
-    }
-
-    @Test fun aiRequestKeepsTheTextApartFromTheInstruction() {
-        val request = JSONObject(claudeRequest(AiAction.PROOFREAD, "chào \"bạn\"\n"))
-        assertEquals("claude-opus-5-6", request.getString("model"))
-        assertFalse(request.has("temperature") || request.has("thinking"))
-        val content = request.getJSONArray("messages").getJSONObject(0).getString("content")
-        assertTrue(content.endsWith("<text>\nchào \"bạn\"\n\n</text>"))
-    }
-
-    @Test fun aiRepliesAreUsedOnlyWhenComplete() {
-        fun reply(stop: String) = """{"stop_reason":"$stop","content":[{"type":"thinking","thinking":""},{"type":"text","text":"Chào bạn."}]}"""
-        assertEquals(AiReply.Text("Chào bạn."), parseClaudeReply(reply("end_turn")))
-        assertEquals(AiReply.Failed(R.string.ai_refused), parseClaudeReply(reply("refusal")))
-        assertEquals(AiReply.Failed(R.string.ai_failed), parseClaudeReply(reply("max_tokens")))
-        assertEquals(AiReply.Failed(R.string.ai_failed), parseClaudeReply("<html>"))
-        assertEquals(R.string.ai_bad_key, claudeError(401, ""))
-        assertEquals(R.string.ai_no_credit, claudeError(400, "Your credit balance is too low"))
-        assertEquals(R.string.ai_busy, claudeError(529, ""))
-    }
-
-    @Test fun geminiKeepsTheTextApartAndUsesOnlyCompleteReplies() {
-        val request = JSONObject(geminiRequest(AiAction.PROOFREAD, "chào \"bạn\""))
-        assertTrue(request.getJSONArray("contents").getJSONObject(0).getJSONArray("parts").getJSONObject(0)
-            .getString("text").endsWith("<text>\nchào \"bạn\"\n</text>"))
-        assertTrue(request.has("systemInstruction"))
-        fun reply(reason: String) = """{"candidates":[{"finishReason":"$reason","content":{"parts":[
-            {"text":"nghĩ","thought":true},{"text":"Chào "},{"text":"bạn."}]}}]}"""
-        assertEquals(AiReply.Text("Chào bạn."), parseGeminiReply(reply("STOP")))
-        assertEquals(AiReply.Failed(R.string.ai_failed), parseGeminiReply(reply("MAX_TOKENS")))
-        assertEquals(AiReply.Failed(R.string.ai_refused), parseGeminiReply(reply("SAFETY")))
-        assertEquals(AiReply.Failed(R.string.ai_refused), parseGeminiReply("""{"promptFeedback":{"blockReason":"SAFETY"}}"""))
-        assertEquals(AiReply.Failed(R.string.ai_failed), parseGeminiReply("{}"))
-        assertEquals(R.string.ai_bad_key, geminiError(400, "API_KEY_INVALID"))
-        assertEquals(R.string.ai_region, geminiError(400, "FAILED_PRECONDITION"))
-        assertEquals(R.string.ai_busy, geminiError(429, ""))
     }
 
     @Test fun translationPicksVietnameseFromItsOwnLetters() {

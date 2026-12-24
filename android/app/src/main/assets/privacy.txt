@@ -1,7 +1,7 @@
 KivBoard Privacy Policy
 Effective December 24, 2026
 
-KivBoard (com.kivboard.android) is an Android keyboard. It works without an account. We do not receive your keystrokes, clipboard contents, voice recordings or personalization data. KivBoard has no advertising and does not sell personal data. It works offline by default. Three optional tools use the network and stay off until you turn them on: GIFs and stickers, Translate, and AI editing.
+KivBoard (com.kivboard.android) is an Android keyboard. It works without an account. We do not receive your keystrokes, clipboard contents, voice recordings or personalization data. KivBoard has no advertising and does not sell personal data. It works offline by default. Two optional tools use the network and stay off until you turn them on: GIFs and stickers, and Translate.
 
 Typing and personalization
 
@@ -15,12 +15,7 @@ GIFs and stickers: opening the panel requests trending items from KLIPY. Searchi
 
 Translate: Google ML Kit translates text on your device. Your text is not sent to Google. ML Kit downloads language models from Google and sends Google diagnostic and usage information, such as device and app details, an installation identifier, performance data and the languages used. ML Kit does not start until you use Translate. Details: https://developers.google.com/ml-kit/android-data-disclosure
 
-AI editing: when you tap an AI action, the text shown in the panel goes to the AI service you selected, with the API key you entered. The panel shows your selection, or the whole field if nothing is selected. KivBoard does not receive or store your text or the result.
-
-- Gemini (default) sends the text to Google. If your key uses the free tier, Google uses the text and the reply to improve its products, and human reviewers may read them. Do not send sensitive, confidential or personal information. The service is for people aged 18 and over, and the free tier is not offered in the European Economic Area, the United Kingdom or Switzerland. Terms: https://ai.google.dev/gemini-api/terms
-- Claude sends the text to Anthropic, which bills your account. The model KivBoard uses requires Anthropic to keep requests for 30 days. If the model declines a request, Anthropic may process the same text with another Claude model.
-
-API keys you enter are encrypted with a key held in Android Keystore and stay on your phone. Delete one by saving an empty value.
+A KLIPY API key you enter is encrypted with a key held in Android Keystore. It stays on your phone except when KivBoard sends it to KLIPY with a request. Delete it by saving an empty value.
 
 Autofill
 
@@ -40,7 +35,7 @@ If you grant microphone permission and start dictation, Android's on-device spee
 
 Storage and deletion
 
-KivBoard uses Android's private app storage and disables app backup. Personalization and settings remain until changed or deleted. Reset keyboard settings clears learned words, tap profiles, clipboard history, recent emoji, API keys and custom settings, and turns the online features off. Clear KivBoard's storage in Android settings or uninstall it to remove its local data. This does not remove text already entered in other apps.
+KivBoard uses Android's private app storage and disables app backup. Personalization and settings remain until changed or deleted. Reset keyboard settings clears learned words, tap profiles, clipboard history, recent emoji, the KLIPY API key and custom settings, and turns the online features off. Clear KivBoard's storage in Android settings or uninstall it to remove its local data. This does not remove text already entered in other apps.
 
 Contact
 

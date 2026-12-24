@@ -17,7 +17,7 @@ internal const val TOOLS = "toolbar_order"
 internal enum class Tool(val label: Int) {
     EMOJI(R.string.tool_emoji), CLIPBOARD(R.string.clip_title), RESIZE(R.string.tool_resize),
     SETTINGS(R.string.tool_settings), MORE(R.string.tool_more), MIC(R.string.tool_voice),
-    GIF(R.string.tool_gif), TRANSLATE(R.string.tool_translate), AI(R.string.tool_ai)
+    GIF(R.string.tool_gif), TRANSLATE(R.string.tool_translate)
 }
 
 internal fun toolbarOrder(value: String?): List<Tool> {

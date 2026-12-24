@@ -88,7 +88,7 @@ class KivBoardIme : InputMethodService() {
         }
         if (key == SHORTCUTS || key == null) expansions = shortcuts(preferences.getString(SHORTCUTS, "").orEmpty()).orEmpty()
         if (key == KEYCAP_SIZE || key == null) keyboard?.keycapSize = preferences.savedKeycapSize()
-        if (key in setOf(ONLINE_GIF, ONLINE_TRANSLATE, ONLINE_AI, PASTE_SUGGESTION)) configureTools()
+        if (key in setOf(ONLINE_GIF, ONLINE_TRANSLATE, PASTE_SUGGESTION)) configureTools()
         if ((key == THEME || key == HIGHLIGHT || key == TOOLS || key == HAND || key == VNI || key == NUMBER_ROW || key == null) && isInputViewShown) {
             showKeyboard()
         }
@@ -107,7 +107,7 @@ class KivBoardIme : InputMethodService() {
     private var clipboard: ClipboardPanel? = null
     private lateinit var clips: ClipboardHistory
     private var gifs: GifBar? = null
-    private var assist: AssistPanel? = null
+    private var translate: TranslatePanel? = null
     private val secrets by lazy { SecretStore(preferences) }
     private var autofillViews = emptyList<View>()
     // The copy that was already pasted or dismissed by typing.
@@ -159,6 +159,7 @@ class KivBoardIme : InputMethodService() {
         worker = android.os.HandlerThread("KivBoard-suggestions").apply { start() }
         suggestions = android.os.Handler(worker.looper)
         preferences.migrateLayouts()
+        preferences.removeAiSettings()
         preferences.registerOnSharedPreferenceChangeListener(keycapListener)
         refreshLanguage()
     }
@@ -331,7 +332,7 @@ class KivBoardIme : InputMethodService() {
         }
         keyboard?.showLanguage(nextLanguage)
         configureTools()
-        if (resizeBar?.visibility != View.VISIBLE && !overlayOpen && assist?.isOpen != true) {
+        if (resizeBar?.visibility != View.VISIBLE && !overlayOpen && translate?.isOpen != true) {
             typingBar?.visibility = typingBarVisibility()
         }
         keyboard?.heightPercent = savedHeight()
@@ -357,7 +358,6 @@ class KivBoardIme : InputMethodService() {
         typingBar?.allowOnline(
             gifs = canLearn && preferences.getBoolean(ONLINE_GIF, false),
             translation = canLearn && preferences.getBoolean(ONLINE_TRANSLATE, false),
-            assistant = canLearn && preferences.getBoolean(ONLINE_AI, false),
         )
         offerPaste()
     }
@@ -426,29 +426,29 @@ class KivBoardIme : InputMethodService() {
         autofillViews = views
         val bar = typingBar ?: return
         bar.showAutofill(views)
-        if (resizeBar?.visibility != View.VISIBLE && !overlayOpen && assist?.isOpen != true) bar.visibility = typingBarVisibility()
+        if (resizeBar?.visibility != View.VISIBLE && !overlayOpen && translate?.isOpen != true) bar.visibility = typingBarVisibility()
     }
 
     private fun closePanels() {
         closeClipboard()
-        closeAssist()
+        closeTranslate()
         gifs?.close()
         emojis?.close()
     }
 
-    private fun closeAssist() {
-        if (assist?.isOpen != true) return
-        assist?.hide()
+    private fun closeTranslate() {
+        if (translate?.isOpen != true) return
+        translate?.hide()
         keyboard?.visibility = View.VISIBLE
         typingBar?.visibility = typingBarVisibility()
     }
 
-    private fun openAssist(show: (AssistPanel, Int, AssistText?) -> Unit) {
+    private fun openTranslate() {
         if (!canLearn || !isInputViewShown) return
         val connection = currentInputConnection ?: return
         val keys = keyboard ?: return
         val top = typingBar ?: return
-        val panel = assist ?: return
+        val panel = translate ?: return
         voice.cancel()
         keys.cancelKeyHolds()
         undo = null
@@ -456,7 +456,7 @@ class KivBoardIme : InputMethodService() {
         val height = keys.height + top.height
         // Match the keyboard's own clearance above the system navigation bar.
         panel.setPadding(0, 0, 0, keys.paddingBottom)
-        show(panel, height, connection.readAssistText()?.takeIf { it.text.isNotBlank() })
+        panel.show(height, connection.readSourceText()?.takeIf { it.text.isNotBlank() }, activeLanguage.tag)
         keys.visibility = View.GONE
         top.visibility = View.GONE
     }
@@ -550,11 +550,7 @@ class KivBoardIme : InputMethodService() {
         val palette = currentTheme()
         val hasHideKey = preferences.getBoolean("hide_keyboard_key", false)
         val top = TypingBar(this, palette, ::acceptWord, { type(EMOJI) }, ::openClipboard,
-            { type(VOICE) }, ::beginResize, ::openSettings, ::pasteCopied, ::openGifs,
-            { openAssist { panel, height, text -> panel.showTranslate(height, text, activeLanguage.tag) } },
-            { openAssist { panel, height, text ->
-                val service = preferences.aiService()
-                panel.showAi(height, text, service, secrets.get(service.key)) } },
+            { type(VOICE) }, ::beginResize, ::openSettings, ::pasteCopied, ::openGifs, ::openTranslate,
             toolbarOrder(preferences.getString(TOOLS, null)), hasHideKey) {
             preferences.edit().putBoolean("hide_keyboard_key", !hasHideKey).apply()
             showKeyboard()
@@ -577,10 +573,10 @@ class KivBoardIme : InputMethodService() {
         emojis = bar
         val gifBar = GifBar(this, palette, ::klipyKey, ::spellSearch, ::overlay, ::sendGif)
         gifs = gifBar
-        val assistant = AssistPanel(this, preferences, palette, ::closeAssist, ::openSettings) { source, result ->
-            canLearn && isInputViewShown && currentInputConnection?.replaceAssistText(source, result) == true
+        val translation = TranslatePanel(this, preferences, palette, ::closeTranslate) { source, result ->
+            canLearn && isInputViewShown && currentInputConnection?.replaceSourceText(source, result) == true
         }
-        assist = assistant
+        translate = translation
         blendNavigationBar(palette)
         val profileKey = currentProfileKey()
         val keys = KeyboardView(this, palette, rows, splitLandscape(), currentHand != 0, activeLanguage, hasHideKey,
@@ -619,7 +615,7 @@ class KivBoardIme : InputMethodService() {
                 if (currentHand == 2) leftMargin = edge
             })
             addView(panel, -1, -2)
-            addView(assistant, -1, -2)
+            addView(translation, -1, -2)
         }
     }
 

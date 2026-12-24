@@ -4,7 +4,7 @@
 
 **Reduce mistaps with Dynamic Hitbox.** KivBoard adjusts the boundaries between keys as it learns your tapping patterns. Key sizes and positions stay fixed. The [QWERTY simulation](docs/hitbox-benchmark.md) also shows where adaptation can increase errors.
 
-**On-device typing.** KivBoard processes taps and suggestions on your phone. GIFs, Translate and AI editing need a connection. They are off by default and connect only when you open them. Your text goes to the app you type into. Android and Google Play may go online for optional downloads. [Privacy details](android/app/src/main/assets/privacy.txt).
+**On-device typing.** KivBoard processes taps and suggestions on your phone. GIFs and Translate need a connection. They are off by default and connect only when you open them. Your text goes to the app you type into. Android and Google Play may go online for optional downloads. [Privacy details](android/app/src/main/assets/privacy.txt).
 
 **54 languages.** New installations start with English only. Open **Languages and layouts → Add language** and search by name or language code. The Play build downloads Vietnamese on request. Other keyboards are available locally. English and Vietnamese include dictionary suggestions and corrections.
 
@@ -55,9 +55,8 @@ Under **Online features**, turn on the tools you want:
 
 - **GIFs and stickers** searches KLIPY. The receiving app must accept images from the keyboard.
 - **Translate** downloads language packs from Google, then translates on your phone.
-- **Edit with AI** fixes spelling, rewrites or changes tone. It uses Gemini by default with your own [free API key](https://aistudio.google.com/apikey). On the free tier, Google uses the text you send to improve its products and human reviewers may read it, so don't send private information. You can switch to Claude (paid).
 
-Translate and AI work on your selection, or on the whole field if nothing is selected. You see the result before you tap **Replace**.
+Translate works on your selection, or on the whole field if nothing is selected. You see the result before you tap **Replace**.
 
 Double-tap **Shift** to turn on Caps Lock. A line appears under the arrow. Tap Shift once to unlock. Hold **Space** until the key labels disappear, then drag to move the cursor. Lift your finger to resume typing. A quick tap still inserts a space.
 

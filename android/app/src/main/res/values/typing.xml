@@ -59,7 +59,7 @@
     <string name="hitbox_title">Fewer mistaps with Dynamic Hitbox</string>
     <string name="hitbox_body">KivBoard learns which way your taps tend to drift and adjusts the edges between keys. The keys stay the same size and in the same place.</string>
     <string name="local_title">Typing stays on your device</string>
-    <string name="local_body">KivBoard processes taps and suggestions locally. GIFs, Translate and AI editing use the internet only if you turn them on. AI editing sends the text you choose to the AI service you selected. Dynamic Hitbox stores only aggregate statistics. The app you type into receives your text as usual. Google Play and Android may go online to download optional packs.</string>
+    <string name="local_body">KivBoard processes taps and suggestions locally. GIFs and Translate use the internet only if you turn them on. Dynamic Hitbox stores only aggregate statistics. The app you type into receives your text as usual. Google Play and Android may go online to download optional packs.</string>
     <string name="reset_touch">Reset touch adjustments</string>
     <string name="reset_touch_help">Clear touch adjustments for all layouts? Your other settings will stay the same.</string>
     <string name="language_search">Search languages (%1$d)</string>
