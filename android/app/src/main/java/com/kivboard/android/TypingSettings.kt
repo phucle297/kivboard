@@ -94,7 +94,6 @@ class TypingSettings : Activity() {
             orientation = LinearLayout.VERTICAL
             val inset = dp(16)
             setPadding(inset, inset, inset, inset)
-            isFocusableInTouchMode = true
             addView(LinearLayout(context).apply {
                 gravity = Gravity.CENTER_VERTICAL
                 background = rounded(cardColor)
@@ -314,22 +313,30 @@ class TypingSettings : Activity() {
             })
             }
         }
-        setContentView(ScrollView(this).apply {
+        val scroll = ScrollView(this).apply {
             id = android.R.id.list
-            setBackgroundColor(canvasColor)
+            // Takes the first focus itself: focusing a child scrolls the title under the status bar.
+            isFocusableInTouchMode = true
+            descendantFocusability = android.view.ViewGroup.FOCUS_BEFORE_DESCENDANTS
             addView(panel)
+        }
+        setContentView(android.widget.FrameLayout(this).apply {
+            setBackgroundColor(canvasColor)
+            addView(scroll)
+            // A ScrollView ignores its own padding when it reveals the focused field, so the frame holds the
+            // insets. The keyboard then shrinks the ScrollView, which scrolls the field clear.
             if (Build.VERSION.SDK_INT >= 30) setOnApplyWindowInsetsListener { view, insets ->
                 val safe = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout() or WindowInsets.Type.ime())
                 view.setPadding(safe.left, safe.top, safe.right, safe.bottom)
                 insets
             }
         })
+        scroll.requestFocus()
         if (Build.VERSION.SDK_INT >= 30) {
             val lightBars = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
                 android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
             window.insetsController?.setSystemBarsAppearance(if (dark) 0 else lightBars, lightBars)
         }
-        panel.requestFocus()
     }
 
     override fun onStart() {

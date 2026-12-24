@@ -53,8 +53,9 @@ internal class GifBar(
 
     private val field = label(15f).apply {
         gravity = Gravity.CENTER_VERTICAL
-        setPadding(context.pixels(12), 0, context.pixels(12), 0)
+        // An inset background replaces the padding, so it goes first.
         background = InsetDrawable(rounded(palette.letter), 0, context.pixels(5), 0, context.pixels(5))
+        setPadding(context.pixels(12), 0, context.pixels(12), 0)
         setOnClickListener { search(!searching) }
     }
     private val gifTab = tab(R.string.gif_tab) { select(false) }

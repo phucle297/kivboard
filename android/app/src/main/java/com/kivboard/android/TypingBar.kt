@@ -48,6 +48,9 @@ internal class TypingBar(
     // Scrolls when every optional tool is on, so each icon keeps a usable width.
     private val toolStrip = android.widget.HorizontalScrollView(context).apply {
         isHorizontalScrollBarEnabled = false
+        // Hints that more tools follow past the edge.
+        isHorizontalFadingEdgeEnabled = true
+        setFadingEdgeLength(dp(56))
         isFillViewport = true
         addView(tools)
     }

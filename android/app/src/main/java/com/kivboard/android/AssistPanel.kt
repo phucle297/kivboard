@@ -211,11 +211,12 @@ internal class AssistPanel(
         this.text = text
         gravity = Gravity.CENTER
         minWidth = context.pixels(48)
-        setPadding(context.pixels(18), 0, context.pixels(18), 0)
+        // An inset background replaces the padding, so it goes first.
         background = InsetDrawable(GradientDrawable().apply {
             cornerRadius = context.pixels(12).toFloat()
             setColor(if (primary) palette.fill else palette.letter)
         }, context.pixels(3), context.pixels(5), context.pixels(3), context.pixels(5))
+        setPadding(context.pixels(14), 0, context.pixels(14), 0)
         setOnClickListener { action() }
     }
 

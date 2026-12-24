@@ -581,6 +581,7 @@ class KivBoardIme : InputMethodService() {
             canLearn && isInputViewShown && currentInputConnection?.replaceAssistText(source, result) == true
         }
         assist = assistant
+        blendNavigationBar(palette)
         val profileKey = currentProfileKey()
         val keys = KeyboardView(this, palette, rows, splitLandscape(), currentHand != 0, activeLanguage, hasHideKey,
             numberRow(), numberPad, currentAction, profileKey, TouchProfile(preferences.getString(profileKey, null)),
@@ -619,6 +620,16 @@ class KivBoardIme : InputMethodService() {
             })
             addView(panel, -1, -2)
             addView(assistant, -1, -2)
+        }
+    }
+
+    /** The keyboard draws behind the navigation bar, so the system scrim would show as a grey strip. */
+    private fun blendNavigationBar(palette: KeyboardTheme) {
+        val window = window?.window ?: return
+        if (android.os.Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
+        if (android.os.Build.VERSION.SDK_INT >= 30) {
+            val light = android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+            window.insetsController?.setSystemBarsAppearance(if (palette.dark) 0 else light, light)
         }
     }
 
