@@ -4,7 +4,7 @@
 
 **Reduce mistaps with Dynamic Hitbox.** KivBoard adjusts the boundaries between keys as it learns your tapping patterns. Key sizes and positions stay fixed. The [QWERTY simulation](docs/hitbox-benchmark.md) also shows where adaptation can increase errors.
 
-**On-device typing.** KivBoard has no internet permission and never sends what you type over the network. Your text goes to the app you type into. Android and Google Play may go online for optional downloads. [Privacy details](android/app/src/main/assets/privacy.txt).
+**On-device typing.** KivBoard processes taps and suggestions on your phone. GIFs, Translate and AI editing need a connection. They are off by default and connect only when you open them. Your text goes to the app you type into. Android and Google Play may go online for optional downloads. [Privacy details](android/app/src/main/assets/privacy.txt).
 
 **54 languages.** New installations start with English only. Open **Languages and layouts → Add language** and search by name or language code. The Play build downloads Vietnamese on request. Other keyboards are available locally. English and Vietnamese include dictionary suggestions and corrections.
 
@@ -31,7 +31,7 @@ cargo test --workspace --locked
 
 On Windows, use `gradlew.bat` instead of `./gradlew`. The debug APK is at `android/app/build/outputs/apk/debug/app-debug.apk`. GitLab CI runs both command groups; there is no release job yet.
 
-Each push to `main` runs [Android release APK](https://github.com/phucle297/kivboard/actions/workflows/android-release.yml) to build a standalone Vietnamese and English APK. Download `KivBoard-release-<SHA>` under **Artifacts** on a successful run within 30 days. The workflow verifies the APK signature and checks the certificate fingerprint before upload. It requires `ANDROID_KEYSTORE_BASE64` (PKCS12), `ANDROID_KEYSTORE_PASSWORD` (shared by the key and keystore) and `ANDROID_KEY_ALIAS`.
+Each push to `main` runs [Android release APK](https://github.com/phucle297/kivboard/actions/workflows/android-release.yml) to build a standalone Vietnamese and English APK. Download `KivBoard-release-<SHA>` under **Artifacts** on a successful run within 30 days. The workflow verifies the APK signature and checks the certificate fingerprint before upload. It requires `ANDROID_KEYSTORE_BASE64` (PKCS12), `ANDROID_KEYSTORE_PASSWORD` (shared by the key and keystore) and `ANDROID_KEY_ALIAS`. The `KLIPY_API_KEY` secret is optional. Without it, users enter their own KLIPY key in settings. Tests and lint must pass before the workflow builds the APK.
 
 To try KivBoard on an emulator, install the debug APK, enable KivBoard in Android's keyboard settings, and choose it in the input method picker. Type in another app to test it; the default APK excludes the M00 probe.
 
@@ -39,13 +39,25 @@ To try KivBoard on an emulator, install the debug APK, enable KivBoard in Androi
 
 Turn on **Keyboard → Show number row** to add `1–0` above the letters. This setting is off by default.
 
-With Vietnamese active, enable **Vietnamese VNI with number row** to use numeric modifiers, for example `tie61ng` → `tiếng`. Telex remains the default. Type `w` for `ư`, `W` for `Ư`, `ww` for a literal `w`, and `duawf` for `dừa`.
+With Vietnamese active, enable **Vietnamese VNI with number row** to use numeric modifiers, for example `tie61ng` → `tiếng`. Repeat a digit to remove the mark and type the number, as in `a11` → `a1`. Digits stay literal in words that are not Vietnamese syllables, such as `covid19`. Telex remains the default. Type `w` for `ư`, `W` for `Ư`, `ww` for a literal `w`, and `duawf` for `dừa`.
 
 In VI mode, a Telex modifier immediately after a vowel takes priority even when the keys spell an English word. For example, `his` → `hí`, `His` → `Hí`, `thee` → `thê`, `how` → `hơ` and `howr` → `hở`. Repeat the modifier to type the original letters, as in `hiss` → `his`, `theee` → `thee` or `howw` → `how`.
 
 KivBoard applies Telex rules to the current syllable. We check the results against [x-UniKey 1.0.4](https://www.unikey.org/linux.html) with its default settings. VI does not switch to English automatically. Typing `wuwa` shows `ư` → `ưu` → `uuw` → `uuwa`. Type `hisstory` for `history`. To type in English, enable EN in Languages and switch to it with the globe key.
 
-In **Text shortcuts**, enter one mapping per line such as `brb=Be right back`. Type the shortcut followed by Space in a normal text field. Press Backspace immediately after Space to undo a replacement or autocorrection. Enable **Swipe left on Delete** to delete one word. Under **Keyboard**, choose one-handed mode for portrait typing or reorder toolbar shortcuts.
+In **Text shortcuts**, enter one mapping per line such as `brb=Be right back`. Type the shortcut followed by Space or punctuation in a normal text field. Press Backspace right after that to undo a replacement or autocorrection. KivBoard corrects words and suggests corrections only when **Autocorrect** is on. Enable **Swipe left on Delete** to delete one word. Under **Keyboard**, choose one-handed mode for portrait typing or reorder toolbar shortcuts.
+
+### Paste, autofill and online features
+
+After you copy text, the toolbar shows a **Paste** button for 3 minutes. On Android 11 and later it also shows suggestions from your phone's autofill service.
+
+Under **Online features**, turn on the tools you want:
+
+- **GIFs and stickers** searches KLIPY. The receiving app must accept images from the keyboard.
+- **Translate** downloads language packs from Google, then translates on your phone.
+- **Edit with AI** fixes spelling, rewrites or changes tone with Claude. You need your own [Claude API key](https://platform.claude.com/settings/keys) and pay for what you use.
+
+Translate and AI work on your selection, or on the whole field if nothing is selected. You see the result before you tap **Replace**.
 
 Double-tap **Shift** to turn on Caps Lock. A line appears under the arrow. Tap Shift once to unlock. Hold **Space** until the key labels disappear, then drag to move the cursor. Lift your finger to resume typing. A quick tap still inserts a space.
 

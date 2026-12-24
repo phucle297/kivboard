@@ -177,7 +177,7 @@ internal class EmojiBar(
                 }).apply {
                     text = emoji.glyph
                     val hasTones = tones == null && catalog.variantsOf(emoji).any(::hasGlyph)
-                    contentDescription = if (hasTones) "${emoji.label}, hold for skin tones" else emoji.label
+                    contentDescription = if (hasTones) context.getString(R.string.emoji_hold_tones, emoji.label) else emoji.label
                 }
             }
         }

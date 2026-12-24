@@ -47,20 +47,20 @@ internal class Dictation(
     fun toggle(telex: Boolean, insert: (String) -> Unit) {
         if (active != null) return cancel()
         if (Build.VERSION.SDK_INT < 31 || !context.hasDictation()) {
-            return message("On-device recognition unavailable")
+            return message(context.getString(R.string.dictation_unavailable))
         }
-        if (!context.hasMicPermission()) return message("Enable microphone in KivBoard settings")
+        if (!context.hasMicPermission()) return message(context.getString(R.string.dictation_permission))
         try {
             val recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
             active = recognizer
             listening(true)
             recognizer.setRecognitionListener(object : RecognitionListener {
-                private fun finish(text: String?, failure: String = "No speech result") {
+                private fun finish(text: String?, failure: Int = R.string.dictation_none) {
                     if (active !== recognizer) return
                     active = null
                     listening(false)
                     recognizer.destroy()
-                    if (text.isNullOrBlank()) message(failure)
+                    if (text.isNullOrBlank()) message(context.getString(failure))
                     else insert(text)
                 }
 
@@ -68,12 +68,12 @@ internal class Dictation(
                     finish(results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull())
                 override fun onError(error: Int) = finish(null, when (error) {
                     SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> if (Build.VERSION.SDK_INT >= 33) {
-                        "Connect to the internet and download the speech pack in KivBoard settings"
+                        R.string.dictation_download
                     } else {
-                        "Download the offline speech pack in Android voice settings"
+                        R.string.dictation_download_android
                     }
-                    SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED -> "This device does not support offline recognition for this language"
-                    else -> "No speech result"
+                    SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED -> R.string.dictation_unsupported
+                    else -> R.string.dictation_none
                 })
                 override fun onReadyForSpeech(params: Bundle?) {}
                 override fun onBeginningOfSpeech() {}
@@ -86,7 +86,7 @@ internal class Dictation(
             recognizer.startListening(dictationRequest(telex))
         } catch (_: RuntimeException) {
             cancel()
-            message("Cannot start on-device recognition")
+            message(context.getString(R.string.dictation_failed))
         }
     }
 }

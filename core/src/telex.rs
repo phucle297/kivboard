@@ -40,66 +40,25 @@ pub fn handle_telex(composing: &str, event: KeyEvent<'_>) -> Option<EditAction> 
     }
 }
 
-/// Vietnamese number-key input. A digit without an eligible letter stays literal.
+/// Vietnamese number-key input. A digit stays literal unless it can mark the
+/// current syllable. Repeating a mark removes it and types the digit, as in Telex.
 #[must_use]
 pub fn handle_vni(composing: &str, event: KeyEvent<'_>) -> Option<EditAction> {
     let KeyEvent::InsertText(text) = event else {
+        return handle_telex(composing, event);
+    };
+    let mut chars = text.chars();
+    let (Some(key), None) = (chars.next(), chars.next()) else {
         return handle_key(composing, event);
     };
-    let mut word: Vec<char> = composing.nfc().flat_map(char::to_lowercase).collect();
-    let range = nucleus(&word);
-    let base = |i: usize| vowel(word[i]).unwrap().0;
-    match text {
-        "1" | "2" | "3" | "4" | "5" if !range.is_empty() => {
-            for i in range {
-                word[i] = vowel(word[i]).unwrap().0;
-            }
-            place_tone(&mut word, usize::from(text.as_bytes()[0] - b'0'));
-        }
-        "6" | "7" | "8" => {
-            let shape = |c| match (text, c) {
-                ("6", 'a') => Some('â'),
-                ("6", 'e') => Some('ê'),
-                ("6", 'o') => Some('ô'),
-                ("7", 'o') => Some('ơ'),
-                ("7", 'u') => Some('ư'),
-                ("8", 'a') => Some('ă'),
-                _ => None,
-            };
-            let Some(i) = range.clone().rev().find(|&i| shape(base(i)).is_some()) else {
-                return handle_key(composing, event);
-            };
-            let tone = range
-                .clone()
-                .map(|j| vowel(word[j]).unwrap().1)
-                .max()
-                .unwrap();
-            let pair = text == "7" && i > range.start && base(i) == 'o' && base(i - 1) == 'u';
-            for j in range {
-                word[j] = vowel(word[j]).unwrap().0;
-            }
-            word[i] = shape(word[i]).unwrap();
-            if pair {
-                word[i - 1] = 'ư';
-            }
-            place_tone(&mut word, tone);
-        }
-        "9" if word.first() == Some(&'d') => word[0] = 'đ',
-        "0" if word.iter().any(|&c| vowel(c).is_some_and(|(_, t)| t != 0)) => {
-            for c in &mut word {
-                if let Some((base, _)) = vowel(*c) {
-                    *c = base;
-                }
-            }
-        }
-        _ => return handle_key(composing, event),
+    let normalized: String = composing.nfc().collect();
+    let mut state = Telex::from_text(&normalized);
+    if !key.is_ascii_digit() {
+        state.letter(key);
+    } else if state.vni_mark(key) != Some(false) {
+        state.add(key);
     }
-    for (c, original) in word.iter_mut().zip(composing.nfc()) {
-        if original.is_uppercase() {
-            *c = c.to_uppercase().next().unwrap();
-        }
-    }
-    Some(EditAction::SetComposition(word.into_iter().collect()))
+    Some(EditAction::SetComposition(state.render()))
 }
 
 fn vowel(c: char) -> Option<(char, usize)> {
@@ -125,31 +84,6 @@ fn nucleus(word: &[char]) -> std::ops::Range<usize> {
         start += 1;
     }
     start..end
-}
-
-fn place_tone(word: &mut [char], tone: usize) {
-    let mut range = nucleus(word);
-    if range.is_empty() || tone == 0 {
-        return;
-    }
-    // A stretched ending (xíuuu) still has the nucleus of the original word.
-    let closed = range.end < word.len();
-    while range.len() > 1 && word[range.end - 1] == word[range.end - 2] {
-        range.end -= 1;
-    }
-    let first = range.start;
-    let last = range.end - 1;
-    let preferred = range
-        .clone()
-        .rev()
-        .find(|&i| matches!(word[i], 'ê' | 'ô' | 'ơ'));
-    let target = preferred.unwrap_or(match range.len() {
-        1 => first,
-        2 if closed || matches!((word[first], word[last]), ('o', 'a' | 'e') | ('u', 'y')) => last,
-        2 => first,
-        _ => first + 1,
-    });
-    word[target] = accented(word[target], tone);
 }
 
 /// Replay the current word's physical keys. Identical displayed text can have
@@ -392,40 +326,18 @@ impl Telex {
         let shortcut = self.shortcut.take();
         let len = self.letters.len();
         let shape = Syllable::parse(&self.letters);
-        if lower == 'd' && len > 0 {
-            // A final d can modify an earlier initial, or a d immediately
-            // after another consonant can start a new cluster.
-            let index = if shape.is_some() || len == 1 {
-                0
-            } else {
-                len - 1
-            };
-            if matches!(self.letters[index], 'd' | 'đ')
-                && (index == 0 || vowel(self.letters[index - 1]).is_none())
-            {
-                let undo = self.letters[index] == 'đ';
-                self.letters[index] = if undo { 'd' } else { 'đ' };
-                if undo {
-                    self.add(key);
-                }
-                return;
-            }
-        }
-        // A tone entered on gi moves when the following vowel arrives.
-        if let ['g', i] = self.letters.as_mut_slice()
-            && let Some(('i', tone)) = vowel(*i)
-            && lower != 'i'
-            && (vowel(lower).is_some() || lower == 'w')
+        if lower == 'd'
+            && let Some(undo) = self.stroke_d(shape.is_some())
         {
-            *i = 'i';
-            let base = if lower == 'w' {
+            if undo {
+                self.add(key);
+            }
+            return;
+        }
+        if self.gi_vowel(if lower == 'w' { 'ư' } else { lower }, key) {
+            if lower == 'w' {
                 self.shortcut = Some(key);
-                'ư'
-            } else {
-                lower
-            };
-            self.letters.push(accented(base, tone));
-            self.upper.push(key.is_uppercase());
+            }
             return;
         }
         if lower == 'w' && len <= 3 && onset(&self.letters.iter().collect::<String>()) {
@@ -433,28 +345,102 @@ impl Telex {
             self.add(if key.is_uppercase() { 'Ư' } else { 'ư' });
             return;
         }
-        if let Some(mut syllable) = shape {
-            if let Some(undo) = syllable.modify(lower, &self.letters[..syllable.start]) {
-                if undo && shortcut == Some(key) && syllable.start + 1 == len {
-                    self.letters[len - 1] = lower;
-                } else {
-                    syllable.write(&mut self.letters);
-                    if undo {
-                        self.add(key);
-                    } else if "zsfrxj".contains(lower) {
-                        self.shortcut = shortcut;
-                    }
-                }
-                return;
-            }
-            if matches!(lower, 'c' | 'm' | 'n' | 'p' | 't' | 'h' | 'z')
-                && matches!(syllable.vowels.as_str(), "ưo" | "uơ")
-            {
-                syllable.vowels = "ươ".into();
+        if let Some(mut syllable) = shape
+            && let Some(undo) = syllable.modify(lower, &self.letters[..syllable.start])
+        {
+            if undo && shortcut == Some(key) && syllable.start + 1 == len {
+                self.letters[len - 1] = lower;
+            } else {
                 syllable.write(&mut self.letters);
+                if undo {
+                    self.add(key);
+                } else if "zsfrxj".contains(lower) {
+                    self.shortcut = shortcut;
+                }
             }
+            return;
+        }
+        self.letter(key);
+    }
+
+    /// Toggle đ on an earlier initial, or on a d immediately after another
+    /// consonant that starts a new cluster. Returns whether it was undone.
+    fn stroke_d(&mut self, valid: bool) -> Option<bool> {
+        let len = self.letters.len();
+        let index = if valid || len == 1 {
+            0
+        } else {
+            len.checked_sub(1)?
+        };
+        if !matches!(self.letters[index], 'd' | 'đ')
+            || index > 0 && vowel(self.letters[index - 1]).is_some()
+        {
+            return None;
+        }
+        let undo = self.letters[index] == 'đ';
+        self.letters[index] = if undo { 'd' } else { 'đ' };
+        Some(undo)
+    }
+
+    /// A tone entered on gi moves when the following vowel arrives.
+    fn gi_vowel(&mut self, base: char, key: char) -> bool {
+        if let ['g', i] = self.letters.as_mut_slice()
+            && let Some(('i', tone)) = vowel(*i)
+            && base != 'i'
+            && vowel(base).is_some()
+        {
+            *i = 'i';
+            self.letters.push(accented(base, tone));
+            self.upper.push(key.is_uppercase());
+            return true;
+        }
+        false
+    }
+
+    /// Add an ordinary letter and keep the marks where the longer syllable needs them.
+    fn letter(&mut self, key: char) {
+        let lower = key.to_lowercase().next().unwrap();
+        if self.gi_vowel(lower, key) {
+            return;
+        }
+        if matches!(lower, 'c' | 'm' | 'n' | 'p' | 't' | 'h' | 'z')
+            && let Some(mut syllable) = Syllable::parse(&self.letters)
+            && matches!(syllable.vowels.as_str(), "ưo" | "uơ")
+        {
+            syllable.vowels = "ươ".into();
+            syllable.write(&mut self.letters);
         }
         self.add(key);
         self.reposition();
+    }
+
+    /// None if the digit has nothing to mark, otherwise whether it undid a mark.
+    fn vni_mark(&mut self, digit: char) -> Option<bool> {
+        let shape = Syllable::parse(&self.letters);
+        if digit == '9' {
+            return self.stroke_d(shape.is_some());
+        }
+        let mut syllable = shape?;
+        let has = |set: &[char]| syllable.vowels.contains(set);
+        let key = match digit {
+            '0' => 'z',
+            '1' => 's',
+            '2' => 'f',
+            '3' => 'r',
+            '4' => 'x',
+            '5' => 'j',
+            '6' if has(&['e', 'ê']) => 'e',
+            '6' if has(&['o', 'ô', 'ơ']) => 'o',
+            '6' if has(&['a', 'â', 'ă']) => 'a',
+            // The horn never applies to a, and the breve only to a.
+            '7' if has(&['o', 'ô', 'ơ', 'u', 'ư']) && !has(&['ă']) && syllable.vowels != "oa" => {
+                'w'
+            }
+            '8' if matches!(syllable.vowels.as_str(), "a" | "â" | "ă" | "oa" | "oă") => 'w',
+            _ => return None,
+        };
+        let undo = syllable.modify(key, &self.letters[..syllable.start])?;
+        syllable.write(&mut self.letters);
+        Some(undo)
     }
 }

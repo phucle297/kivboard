@@ -11,6 +11,12 @@ import org.json.JSONArray
 
 internal const val CLIP_PREFS = "clipboard"
 internal const val CLIP_LIFETIME = 60 * 60 * 1000L
+internal const val PASTE_WINDOW = 3 * 60 * 1000L
+
+/** Offer a copied text once, for a few minutes. Reads only when and what kind, never the text. */
+internal fun offersPaste(copiedAt: Long, usedAt: Long, now: Long, isText: Boolean) =
+    isText && copiedAt > usedAt && now - copiedAt in 0..PASTE_WINDOW
+
 internal data class Clip(val text: String, val time: Long, val pinned: Boolean = false)
 
 internal fun recentClips(clips: List<Clip>, now: Long) = clips.asSequence()
@@ -85,6 +91,15 @@ internal class ClipboardHistory(context: Context, private val privateEditor: () 
         if (!unlocked) return null
         val data = primaryClip() ?: return null
         return if (data.itemCount > 0) data.getItemAt(0).text?.toString()?.takeIf { it.isNotEmpty() } else null
+    }
+
+    /** When the current text was copied, or null. Asks for the description only, not the contents. */
+    fun copiedTextTime(): Long? {
+        if (!unlocked) return null
+        val description = try { manager.primaryClipDescription } catch (_: SecurityException) { null } ?: return null
+        return description.timestamp.takeIf {
+            description.hasMimeType(ClipDescription.MIMETYPE_TEXT_PLAIN) || description.hasMimeType(ClipDescription.MIMETYPE_TEXT_HTML)
+        }
     }
 
     fun capture() {

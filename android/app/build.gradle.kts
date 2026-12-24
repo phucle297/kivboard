@@ -25,8 +25,17 @@ android {
         targetSdk = 36
         versionCode = providers.gradleProperty("apkVersionCode").orNull?.toInt() ?: 1
         versionName = "0.1.0"
+        // Dependencies ship 32-bit libraries too, but the keyboard engine is 64-bit only.
+        ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
+        // Without a key, users can enter their own in settings.
+        val klipyKey = providers.gradleProperty("klipyApiKey").orElse(providers.environmentVariable("KLIPY_API_KEY")).getOrElse("")
+        require(klipyKey.all { it.isLetterOrDigit() || it in "-_" }) { "Invalid KLIPY API key" }
+        buildConfigField("String", "KLIPY_API_KEY", "\"$klipyKey\"")
     }
 
+    buildFeatures.buildConfig = true
+    // Views are built in code on platform themes. AppCompat is only on the classpath through ML Kit.
+    lint.disable += "AppCompatCustomView"
     sourceSets.getByName("main").jniLibs.srcDir(nativeLibs)
     if (standalone) {
         sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/standaloneVietnamese"))
@@ -88,12 +97,17 @@ tasks.configureEach {
 
 dependencies {
     implementation("com.google.android.play:feature-delivery:2.1.0")
+    implementation("androidx.core:core:1.13.1")
+    implementation("androidx.autofill:autofill:1.3.0")
+    implementation("com.google.mlkit:translate:17.0.3")
     constraints {
         implementation("androidx.fragment:fragment:1.9.2") {
             because("Play Feature Delivery pulls in obsolete Fragment 1.0.0 via play-services-basement")
         }
     }
     testImplementation("junit:junit:4.13.2")
+    // The Android stubs of org.json throw in unit tests.
+    testImplementation("org.json:json:20250517")
 }
 
 if (standalone) tasks.named("preBuild") { dependsOn(bundledVietnamese) }

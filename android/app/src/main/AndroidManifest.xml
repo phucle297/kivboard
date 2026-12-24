@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
-    <!-- Keep network access out of the IME even if a dependency adds it. -->
-    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+    <!-- Used only by the GIF, Translate and AI tools, which are off by default. See Online.kt. -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <queries>
@@ -16,7 +16,16 @@
         android:fullBackupContent="@xml/backup_rules"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@mipmap/kivboard_icon"
-        android:label="KivBoard">
+        android:label="KivBoard"
+        android:usesCleartextTraffic="false">
+        <!-- ML Kit starts from OnDeviceTranslator on first use, never at launch. -->
+        <provider android:name="com.google.mlkit.common.internal.MlKitInitProvider"
+            android:authorities="${applicationId}.mlkitinitprovider" tools:node="remove" />
+        <provider android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.media"
+            android:exported="false" android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/shared_media" />
+        </provider>
         <activity android:name=".LayoutSettings" android:exported="false"
             android:label="@string/layout_title"
             android:theme="@android:style/Theme.Material.Light.NoActionBar" />

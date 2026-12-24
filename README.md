@@ -4,7 +4,7 @@
 
 **Gõ chính xác hơn với Dynamic Hitbox.** KivBoard điều chỉnh vùng chạm ở mép phím theo cách bạn gõ, giữ nguyên vị trí và kích thước phím. [Kết quả mô phỏng trên QWERTY](docs/hitbox-benchmark.md) mô tả cả những trường hợp điều chỉnh làm tăng số lần bấm nhầm.
 
-**Xử lý ngay trên thiết bị.** KivBoard không có quyền Internet và không gửi nội dung bạn gõ lên mạng. Ứng dụng bạn nhập văn bản vào nhận nội dung đó. Android và Google Play có thể dùng mạng để tải các gói bạn chọn. [Chi tiết quyền riêng tư](android/app/src/main/assets/privacy.txt).
+**Xử lý ngay trên thiết bị.** KivBoard xử lý phím gõ và gợi ý trên máy. GIF, dịch và sửa bằng AI cần mạng, mặc định tắt và chỉ kết nối khi bạn mở công cụ. Ứng dụng bạn nhập văn bản vào nhận nội dung đó. Android và Google Play có thể dùng mạng để tải các gói bạn chọn. [Chi tiết quyền riêng tư](android/app/src/main/assets/privacy.txt).
 
 **54 ngôn ngữ.** Bản cài mới chỉ bật tiếng Anh. Mở **Ngôn ngữ và bố cục → Thêm ngôn ngữ**, tìm tên hoặc mã và chọn ngôn ngữ cần dùng. Bản Play tải gói tiếng Việt khi bạn chọn. Các ngôn ngữ khác có sẵn trong ứng dụng. Gợi ý và sửa bằng từ điển hỗ trợ tiếng Anh và tiếng Việt.
 
@@ -31,21 +31,33 @@ cargo test --workspace --locked
 
 Trên Windows, dùng `gradlew.bat` thay cho `./gradlew`. APK debug nằm ở `android/app/build/outputs/apk/debug/app-debug.apk`. GitLab CI chạy hai nhóm lệnh trên; chưa có job phát hành.
 
-Mỗi lần push lên `main`, [Android release APK](https://github.com/phucle297/kivboard/actions/workflows/android-release.yml) build một APK release gộp tiếng Việt và tiếng Anh. Mở lần chạy thành công và tải `KivBoard-release-<SHA>` trong mục **Artifacts** trong vòng 30 ngày. Workflow chỉ tải APK lên sau khi xác minh chữ ký và đối chiếu chứng chỉ. Các secret bắt buộc gồm `ANDROID_KEYSTORE_BASE64` (PKCS12), `ANDROID_KEYSTORE_PASSWORD` (dùng chung cho khóa và keystore) và `ANDROID_KEY_ALIAS`.
+Mỗi lần push lên `main`, [Android release APK](https://github.com/phucle297/kivboard/actions/workflows/android-release.yml) build một APK release gộp tiếng Việt và tiếng Anh. Mở lần chạy thành công và tải `KivBoard-release-<SHA>` trong mục **Artifacts** trong vòng 30 ngày. Workflow chỉ tải APK lên sau khi xác minh chữ ký và đối chiếu chứng chỉ. Các secret bắt buộc gồm `ANDROID_KEYSTORE_BASE64` (PKCS12), `ANDROID_KEYSTORE_PASSWORD` (dùng chung cho khóa và keystore) và `ANDROID_KEY_ALIAS`. Secret `KLIPY_API_KEY` là tùy chọn. Nếu không có, người dùng tự nhập key KLIPY trong cài đặt. Test và lint phải đạt thì workflow mới build APK.
 
 Để thử trên giả lập, cài APK debug, bật KivBoard trong danh sách bàn phím Android, rồi chọn KivBoard từ bộ chọn phương thức nhập. Nhập vào một ứng dụng khác để kiểm tra; mã thử nghiệm M00 không có trong APK mặc định.
 
 ## Dùng thử M16–M20
 
-Bật **Keyboard → Hiện hàng phím số** để thêm `1–0` phía trên hàng chữ. Tùy chọn này mặc định tắt.
+Bật **Bàn phím → Hiện hàng phím số** để thêm `1–0` phía trên hàng chữ. Tùy chọn này mặc định tắt.
 
-Trong **Typing**, bật **Gõ VNI với hàng số** để dùng phím số khi bàn phím tiếng Việt đang hoạt động. Ví dụ, `tie61ng` → `tiếng`. Mặc định dùng Telex, với `w` → `ư`, `W` → `Ư`, `ww` → `w` và `duawf` → `dừa`.
+Trong **Gõ phím**, bật **Gõ VNI với hàng số** để dùng phím số khi bàn phím tiếng Việt đang hoạt động. Ví dụ, `tie61ng` → `tiếng`. Gõ lặp chữ số để bỏ dấu và lấy lại số, như `a11` → `a1`. Từ không phải âm tiết tiếng Việt giữ nguyên số, như `covid19`. Mặc định dùng Telex, với `w` → `ư`, `W` → `Ư`, `ww` → `w` và `duawf` → `dừa`.
 
 Ở chế độ VI, bàn phím ưu tiên Telex khi bạn gõ dấu ngay sau nguyên âm, kể cả khi chuỗi phím trùng với một từ tiếng Anh. Ví dụ, `his` → `hí`, `His` → `Hí`, `thee` → `thê`, `how` → `hơ` và `howr` → `hở`. Gõ lặp phím vừa dùng để lấy lại chữ gốc, như `hiss` → `his`, `theee` → `thee` hoặc `howw` → `how`.
 
 KivBoard xử lý Telex theo quy tắc âm tiết, đối chiếu với [x-UniKey 1.0.4](https://www.unikey.org/linux.html) ở cấu hình mặc định. Bàn phím VI không tự chuyển sang tiếng Anh. Khi gõ `wuwa`, bạn sẽ thấy `ư` → `ưu` → `uuw` → `uuwa`. Gõ `hisstory` để được `history`. Để gõ nguyên văn tiếng Anh, hãy bật EN trong danh sách ngôn ngữ và dùng phím quả địa cầu để chuyển sang EN.
 
-Vào **Gõ tắt**, nhập mỗi dòng một mục như `dc=địa chỉ`, rồi gõ `dc` và nhấn cách trong ô văn bản thường. Nhấn xóa ngay sau dấu cách để hoàn tác việc mở rộng hoặc tự sửa. Để xóa nhanh một từ, bật **Vuốt phím xóa sang trái để xóa một từ**. Trong **Keyboard**, chọn bàn phím một tay ở màn hình dọc hoặc đổi thứ tự các nút trên thanh công cụ.
+Vào **Gõ tắt**, nhập mỗi dòng một mục như `dc=địa chỉ`, rồi gõ `dc` và nhấn cách hoặc dấu câu trong ô văn bản thường. Nhấn xóa ngay sau đó để hoàn tác việc mở rộng hoặc tự sửa. KivBoard chỉ sửa và gợi ý sửa từ khi bạn bật **Tự sửa lỗi**. Để xóa nhanh một từ, bật **Vuốt phím xóa sang trái để xóa một từ**. Trong **Bàn phím**, chọn bàn phím một tay ở màn hình dọc hoặc đổi thứ tự các nút trên thanh công cụ.
+
+### Dán, tự điền và các tính năng dùng mạng
+
+Sau khi bạn sao chép văn bản, thanh công cụ hiện nút **Dán** trong 3 phút. Trên Android 11 trở lên, thanh này cũng hiện gợi ý từ dịch vụ tự động điền của máy.
+
+Trong **Tính năng dùng mạng**, bật từng công cụ bạn cần:
+
+- **GIF và sticker** tìm trên KLIPY. Ứng dụng nhận phải hỗ trợ chèn ảnh từ bàn phím.
+- **Dịch** tải gói ngôn ngữ từ Google rồi dịch trên máy.
+- **Sửa bằng AI** sửa chính tả, viết lại hoặc đổi giọng văn bằng Claude. Bạn cần [API key Claude](https://platform.claude.com/settings/keys) của mình và trả phí theo mức sử dụng.
+
+Dịch và AI dùng đoạn bạn chọn, hoặc cả ô nếu bạn không chọn gì. Bạn xem kết quả trước rồi mới nhấn **Thay thế**.
 
 Chạm nhanh **Shift** hai lần để khóa chữ hoa. Khi có gạch dưới mũi tên, chạm Shift một lần để tắt khóa. Giữ **Space** đến khi chữ trên phím ẩn đi rồi rê ngón tay để di chuyển con trỏ. Nhấc tay để tiếp tục gõ. Chạm nhanh Space vẫn chèn một khoảng trắng.
 

@@ -88,6 +88,7 @@ class KivBoardIme : InputMethodService() {
         }
         if (key == SHORTCUTS || key == null) expansions = shortcuts(preferences.getString(SHORTCUTS, "").orEmpty()).orEmpty()
         if (key == KEYCAP_SIZE || key == null) keyboard?.keycapSize = preferences.savedKeycapSize()
+        if (key in setOf(ONLINE_GIF, ONLINE_TRANSLATE, ONLINE_AI, PASTE_SUGGESTION)) configureTools()
         if ((key == THEME || key == HIGHLIGHT || key == TOOLS || key == HAND || key == VNI || key == NUMBER_ROW || key == null) && isInputViewShown) {
             showKeyboard()
         }
@@ -105,6 +106,16 @@ class KivBoardIme : InputMethodService() {
     private var emojis: EmojiBar? = null
     private var clipboard: ClipboardPanel? = null
     private lateinit var clips: ClipboardHistory
+    private var gifs: GifBar? = null
+    private var assist: AssistPanel? = null
+    private val secrets by lazy { SecretStore(preferences) }
+    private var autofillViews = emptyList<View>()
+    // The copy that was already pasted or dismissed by typing.
+    private var pasteUsedAt = 0L
+    private var pasteOffered = false
+    private val copyListener = android.content.ClipboardManager.OnPrimaryClipChangedListener { offerPaste() }
+    private val expirePaste = Runnable { offerPaste() }
+    private val overlayOpen get() = emojis?.visibility == View.VISIBLE || gifs?.isOpen == true
     private var allowClipboard = false
     private var recordClipboard = false
     private val voice = Dictation(this, {
@@ -118,6 +129,9 @@ class KivBoardIme : InputMethodService() {
 
     override fun onDestroy() {
         saveTouchProfile()
+        getSystemService(android.content.ClipboardManager::class.java).removePrimaryClipChangedListener(copyListener)
+        handler.removeCallbacks(expirePaste)
+        closePanels()
         clips.stop()
         destroyed = true
         revision++
@@ -141,6 +155,7 @@ class KivBoardIme : InputMethodService() {
         System.loadLibrary("kivboard_android")
         expansions = shortcuts(preferences.getString(SHORTCUTS, "").orEmpty()).orEmpty()
         clips = ClipboardHistory(this, { isInputViewShown && !recordClipboard }) { clipboard?.refresh() }
+        getSystemService(android.content.ClipboardManager::class.java).addPrimaryClipChangedListener(copyListener)
         worker = android.os.HandlerThread("KivBoard-suggestions").apply { start() }
         suggestions = android.os.Handler(worker.looper)
         preferences.migrateLayouts()
@@ -199,9 +214,9 @@ class KivBoardIme : InputMethodService() {
         // Closing panels may refresh suggestions. Retire the old editor's
         // permissions before any callbacks can see the new connection.
         canLearn = false
-        closeClipboard()
+        if (!restarting) showAutofill(emptyList())
+        closePanels()
         endResize()
-        emojis?.close()
         voice.cancel()
         val pending = composing.takeIf { restarting && directTelex && it.isNotEmpty() }
         val pendingKeys = literal
@@ -236,14 +251,14 @@ class KivBoardIme : InputMethodService() {
         saveTouchProfile()
         previousConfirmed = null
         undo = null
-        closeClipboard()
+        showAutofill(emptyList())
+        closePanels()
         saveHistory()
         searchField = false
         composing = ""
         canCompose = false
         canLearn = false
         keyboard?.resetTouch(false)
-        emojis?.close()
         voice.cancel()
         super.onFinishInput()
     }
@@ -253,10 +268,9 @@ class KivBoardIme : InputMethodService() {
         previousConfirmed = null
         saveHistory()
         lastSpaceAt = 0L
-        closeClipboard()
+        closePanels()
         endResize()
         keyboard?.cancelKeyHolds()
-        emojis?.close()
         voice.cancel()
         undo = null
         super.onFinishInputView(finishingInput)
@@ -317,7 +331,7 @@ class KivBoardIme : InputMethodService() {
         }
         keyboard?.showLanguage(nextLanguage)
         configureTools()
-        if (resizeBar?.visibility != View.VISIBLE && emojis?.visibility != View.VISIBLE) {
+        if (resizeBar?.visibility != View.VISIBLE && !overlayOpen && assist?.isOpen != true) {
             typingBar?.visibility = typingBarVisibility()
         }
         keyboard?.heightPercent = savedHeight()
@@ -339,11 +353,170 @@ class KivBoardIme : InputMethodService() {
     private fun configureTools() {
         typingBar?.showLanguage(activeLanguage, canCompose, canLearn, vni)
         typingBar?.allowClipboard(allowClipboard && clips.unlocked)
+        // canLearn excludes passwords, private browsing and fields that opt out of suggestions.
+        typingBar?.allowOnline(
+            gifs = canLearn && preferences.getBoolean(ONLINE_GIF, false),
+            translation = canLearn && preferences.getBoolean(ONLINE_TRANSLATE, false),
+            assistant = canLearn && preferences.getBoolean(ONLINE_AI, false),
+        )
+        offerPaste()
+    }
+
+    private fun offerPaste() {
+        handler.removeCallbacks(expirePaste)
+        val copied = if (allowClipboard && isInputViewShown && preferences.getBoolean(PASTE_SUGGESTION, true))
+            clips.copiedTextTime() else null
+        val now = System.currentTimeMillis()
+        val offer = copied != null && offersPaste(copied, pasteUsedAt, now, true)
+        pasteOffered = offer
+        typingBar?.offerPaste(offer)
+        if (offer) handler.postDelayed(expirePaste, copied!! + PASTE_WINDOW - now + 1)
+    }
+
+    private fun pasteCopied() {
+        if (!allowClipboard || !isInputViewShown) return
+        pasteUsedAt = System.currentTimeMillis()
+        val text = clips.currentText()
+        if (text == null) notifyUser(getString(R.string.clip_no_text)) else insertText(text)
+        offerPaste()
+    }
+
+    @android.annotation.TargetApi(30)
+    @android.annotation.SuppressLint("RestrictedApi")
+    override fun onCreateInlineSuggestionsRequest(uiExtras: android.os.Bundle): android.view.inputmethod.InlineSuggestionsRequest {
+        val palette = currentTheme()
+        val style = androidx.autofill.inline.v1.InlineSuggestionUi.newStyleBuilder()
+            .setSingleIconChipStyle(androidx.autofill.inline.common.ViewStyle.Builder().setPadding(0, 0, 0, 0).build())
+            .setTitleStyle(androidx.autofill.inline.common.TextViewStyle.Builder().setTextColor(palette.ink).setTextSize(14f).build())
+            .setSubtitleStyle(androidx.autofill.inline.common.TextViewStyle.Builder().setTextColor(palette.ink).setTextSize(12f).build())
+            .build()
+        val styles = androidx.autofill.inline.UiVersions.newStylesBuilder().addStyle(style).build()
+        val spec = android.widget.inline.InlinePresentationSpec.Builder(
+            android.util.Size(pixels(48), pixels(32)), android.util.Size(pixels(240), pixels(36)),
+        ).setStyle(styles).build()
+        return android.view.inputmethod.InlineSuggestionsRequest.Builder(listOf(spec))
+            .setMaxSuggestionCount(5).build()
+    }
+
+    // The system draws each suggestion. KivBoard never sees what it contains.
+    @android.annotation.TargetApi(30)
+    override fun onInlineSuggestionsResponse(response: android.view.inputmethod.InlineSuggestionsResponse): Boolean {
+        val request = ++autofillRequest
+        val suggestions = response.inlineSuggestions
+        if (suggestions.isEmpty()) {
+            showAutofill(emptyList())
+            return true
+        }
+        val views = arrayOfNulls<View>(suggestions.size)
+        var waiting = suggestions.size
+        suggestions.forEachIndexed { index, suggestion ->
+            suggestion.inflate(this, android.util.Size(android.view.ViewGroup.LayoutParams.WRAP_CONTENT, pixels(36)), mainExecutor) { view ->
+                views[index] = view
+                if (--waiting == 0 && request == autofillRequest) showAutofill(views.filterNotNull())
+            }
+        }
+        return true
+    }
+
+    private var autofillRequest = 0
+
+    private fun showAutofill(views: List<View>) {
+        if (views.isEmpty()) autofillRequest++
+        if (views.isEmpty() && autofillViews.isEmpty()) return
+        autofillViews = views
+        val bar = typingBar ?: return
+        bar.showAutofill(views)
+        if (resizeBar?.visibility != View.VISIBLE && !overlayOpen && assist?.isOpen != true) bar.visibility = typingBarVisibility()
+    }
+
+    private fun closePanels() {
+        closeClipboard()
+        closeAssist()
+        gifs?.close()
+        emojis?.close()
+    }
+
+    private fun closeAssist() {
+        if (assist?.isOpen != true) return
+        assist?.hide()
+        keyboard?.visibility = View.VISIBLE
+        typingBar?.visibility = typingBarVisibility()
+    }
+
+    private fun openAssist(show: (AssistPanel, Int, AssistText?) -> Unit) {
+        if (!canLearn || !isInputViewShown) return
+        val connection = currentInputConnection ?: return
+        val keys = keyboard ?: return
+        val top = typingBar ?: return
+        val panel = assist ?: return
+        voice.cancel()
+        keys.cancelKeyHolds()
+        undo = null
+        if (!commitComposition(connection)) return
+        val height = keys.height + top.height
+        // Match the keyboard's own clearance above the system navigation bar.
+        panel.setPadding(0, 0, 0, keys.paddingBottom)
+        show(panel, height, connection.readAssistText()?.takeIf { it.text.isNotBlank() })
+        keys.visibility = View.GONE
+        top.visibility = View.GONE
+    }
+
+    private fun openGifs() {
+        if (!canLearn || !isInputViewShown) return
+        val connection = currentInputConnection ?: return
+        voice.cancel()
+        if (commitComposition(connection)) gifs?.open()
+    }
+
+    private fun klipyKey() = BuildConfig.KLIPY_API_KEY.ifEmpty { secrets.get(KLIPY_KEY) }
+
+    // Search terms follow the active typing method, so Vietnamese searches keep their accents.
+    private fun spellSearch(typed: String) = if (!telex) typed else typed.split(' ').joinToString(" ") { word ->
+        when {
+            word.isEmpty() -> ""
+            vni -> word.fold("") { text, key -> edit(text, key.code, 2) ?: (text + key) }
+            else -> edit(word, COMMIT, TELEX_KEYS) ?: word
+        }
+    }
+
+    private fun sendGif(gif: Gif) {
+        val info = currentInputEditorInfo ?: return
+        val connection = currentInputConnection ?: return
+        val file = gif.fileFor(info.contentMimeTypes?.toList().orEmpty())
+        if (file == null) {
+            notifyUser(getString(R.string.gif_unsupported))
+            return
+        }
+        kotlin.concurrent.thread(name = "KivBoard-gif") {
+            val uri = try {
+                val folder = java.io.File(cacheDir, "shared").apply { mkdirs() }
+                // The receiving app reads the file shortly after. Keep nothing longer than that.
+                val now = System.currentTimeMillis()
+                folder.listFiles()?.filter { now - it.lastModified() > 10 * 60 * 1000L }?.forEach { it.delete() }
+                val target = java.io.File(folder, "${java.util.UUID.randomUUID()}.${file.mime.substringAfter('/')}")
+                target.writeBytes(httpsRequest(file.url))
+                androidx.core.content.FileProvider.getUriForFile(this, "$packageName.media", target)
+            } catch (_: java.io.IOException) {
+                null
+            }
+            handler.post {
+                // The user may have moved to another field while the file was loading.
+                if (destroyed || !isInputViewShown || currentInputConnection !== connection) return@post
+                if (uri == null) {
+                    notifyUser(getString(R.string.gif_failed))
+                    return@post
+                }
+                val content = android.view.inputmethod.InputContentInfo(uri,
+                    android.content.ClipDescription(gif.title.ifEmpty { "GIF" }, arrayOf(file.mime)))
+                if (connection.commitContent(content, InputConnection.INPUT_CONTENT_GRANT_READ_URI_PERMISSION, null)) gifs?.close()
+                else notifyUser(getString(R.string.gif_unsupported))
+            }
+        }
     }
 
     private fun typingBarVisibility() =
-        if (numberPad == null && clipboard?.visibility != View.VISIBLE &&
-            preferences.getBoolean("show_typing_bar", true)) View.VISIBLE else View.GONE
+        if (clipboard?.visibility != View.VISIBLE && (autofillViews.isNotEmpty() ||
+            numberPad == null && preferences.getBoolean("show_typing_bar", true))) View.VISIBLE else View.GONE
 
     private fun isLandscape() = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
 
@@ -369,33 +542,43 @@ class KivBoardIme : InputMethodService() {
 
     private fun createKeyboard(rows: List<String>): View {
         saveTouchProfile()
-        closeClipboard()
+        closePanels()
         endResize()
-        emojis?.close()
         voice.cancel()
         currentHand = hand()
         currentAction = editorAction()
         val palette = currentTheme()
         val hasHideKey = preferences.getBoolean("hide_keyboard_key", false)
         val top = TypingBar(this, palette, ::acceptWord, { type(EMOJI) }, ::openClipboard,
-            { type(VOICE) }, ::beginResize, ::openSettings, toolbarOrder(preferences.getString(TOOLS, null)), hasHideKey) {
+            { type(VOICE) }, ::beginResize, ::openSettings, ::pasteCopied, ::openGifs,
+            { openAssist { panel, height, text -> panel.showTranslate(height, text, activeLanguage.tag) } },
+            { openAssist { panel, height, text -> panel.showAi(height, text, secrets.get(CLAUDE_KEY)) } },
+            toolbarOrder(preferences.getString(TOOLS, null)), hasHideKey) {
             preferences.edit().putBoolean("hide_keyboard_key", !hasHideKey).apply()
             showKeyboard()
         }
         typingBar = top
+        top.showAutofill(autofillViews)
         top.visibility = typingBarVisibility()
         configureTools()
         updateWords(top)
-        val bar = EmojiBar(this, preferences, palette, ::type, { open, search ->
+        fun overlay(open: Boolean, search: Boolean) {
             keyboard?.emojiSearch(open && search)
             if (!search) keyboard?.showLanguage(nextLanguage)
             top.visibility = if (open) View.GONE else typingBarVisibility()
             keyboard?.visibility = if (open && !search) View.GONE else View.VISIBLE
             updateAutoShift()
-        }) { text ->
+        }
+        val bar = EmojiBar(this, preferences, palette, ::type, ::overlay) { text ->
             canCompose && isInputViewShown && insertText(text)
         }
         emojis = bar
+        val gifBar = GifBar(this, palette, ::klipyKey, ::spellSearch, ::overlay, ::sendGif)
+        gifs = gifBar
+        val assistant = AssistPanel(this, preferences, palette, ::closeAssist, ::openSettings) { source, result ->
+            canLearn && isInputViewShown && currentInputConnection?.replaceAssistText(source, result) == true
+        }
+        assist = assistant
         val profileKey = currentProfileKey()
         val keys = KeyboardView(this, palette, rows, splitLandscape(), currentHand != 0, activeLanguage, hasHideKey,
             numberRow(), numberPad, currentAction, profileKey, TouchProfile(preferences.getString(profileKey, null)),
@@ -425,6 +608,7 @@ class KivBoardIme : InputMethodService() {
             addView(top, -1, -2)
             addView(resize, -1, barHeight)
             addView(bar, -1, -2)
+            addView(gifBar, -1, -2)
             setBackgroundColor(palette.surface)
             addView(keys, android.widget.LinearLayout.LayoutParams(-1, -2).apply {
                 val edge = (resources.displayMetrics.widthPixels * 0.17f).roundToInt()
@@ -432,6 +616,7 @@ class KivBoardIme : InputMethodService() {
                 if (currentHand == 2) leftMargin = edge
             })
             addView(panel, -1, -2)
+            addView(assistant, -1, -2)
         }
     }
 
@@ -482,9 +667,11 @@ class KivBoardIme : InputMethodService() {
         val vi = telex
         val mode = inputMode
         val cached = cachedPredictions
-        val learned = if (word.length >= 3) learnedWords() else emptySet()
+        // With Autocorrect off, KivBoard does not offer spelling changes either.
+        val fix = word.length >= 3 && preferences.getBoolean("correction", false)
+        val learned = if (fix) learnedWords() else emptySet()
         suggestions.post {
-            val replacement = if (word.length >= 3) {
+            val replacement = if (fix) {
                 val typed = edit(word, COMMIT, mode) ?: word
                 correct(typed, vi, learned.joinToString(" "), true)?.takeUnless { it == typed }
             } else null
@@ -506,7 +693,7 @@ class KivBoardIme : InputMethodService() {
     }
 
     private fun updateAutoShift(collapsed: Boolean = true) {
-        val active = canLearn && composing.isEmpty() && emojis?.visibility != View.VISIBLE
+        val active = canLearn && composing.isEmpty() && !overlayOpen
         val capitalize = active && !searchField && !emailField && preferences.getBoolean("auto_capitalize", true)
         val predict = active && collapsed && activeLanguage.hasDictionary &&
             typingBar?.visibility == View.VISIBLE && preferences.getBoolean("next_word", true)
@@ -541,16 +728,16 @@ class KivBoardIme : InputMethodService() {
 
     private fun openSettings() {
         voice.cancel()
-        emojis?.close()
+        closePanels()
         typingBar?.expand(true)
         currentInputConnection?.let { commitComposition(it) }
         startActivity(Intent(this, TypingSettings::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
-    private fun glideEnabled() = canLearn && emojis?.visibility != View.VISIBLE &&
+    private fun glideEnabled() = canLearn && !overlayOpen &&
         activeLanguage == KeyboardLanguage.EN && preferences.getBoolean("glide", false)
 
-    private fun cursorEnabled() = canCompose && isInputViewShown && emojis?.visibility != View.VISIBLE
+    private fun cursorEnabled() = canCompose && isInputViewShown && !overlayOpen
 
     private fun moveCursor(key: Int, steps: Int, fromAccessibility: Boolean): Boolean {
         if (!cursorEnabled()) return false
@@ -616,6 +803,12 @@ class KivBoardIme : InputMethodService() {
         if (writeWord(connection, text)) composing = ""
     }
 
+    private fun dismissPaste() {
+        if (!pasteOffered) return
+        pasteUsedAt = System.currentTimeMillis()
+        offerPaste()
+    }
+
     private fun type(key: Int) {
         if (key == BACKSPACE) keyboard?.profile?.interrupt(true, SystemClock.uptimeMillis())
         else if (key !in 'a'.code..'z'.code && key !in 'A'.code..'Z'.code) keyboard?.profile?.interrupt()
@@ -623,6 +816,9 @@ class KivBoardIme : InputMethodService() {
         undo = null
         if (key != ' '.code) lastSpaceAt = 0L
         val connection = currentInputConnection ?: run { composing = ""; return }
+        if (gifs?.handle(key) == true) return
+        // Typing means the copied text was not wanted here.
+        if (key != LANGUAGE) dismissPaste()
         if (key == EMOJI) voice.cancel()
         if (canCompose && emojis?.handle(key, canLearn, canLearn && activeLanguage.hasDictionary) == true) return
         if (key == EMOJI) return
@@ -663,7 +859,7 @@ class KivBoardIme : InputMethodService() {
         if (key == ' '.code) {
             connection.beginBatchEdit()
             try {
-                if (commitComposition(connection, applyCorrection = true, space = true)) typeSpace(connection)
+                if (commitComposition(connection, applyCorrection = true, ending = " ")) typeSpace(connection)
             } finally {
                 connection.endBatchEdit()
             }
@@ -676,7 +872,18 @@ class KivBoardIme : InputMethodService() {
         }
         val vniDigit = vni && canCompose && composing.isNotEmpty() && key in '0'.code..'9'.code
         if (key >= 0 && !key.toChar().isLetter() && !vniDigit) {
-            insertText(key.toChar().toString())
+            val mark = key.toChar().toString()
+            if (endsWord(key) && composing.isNotEmpty()) {
+                undo = null
+                lastSpaceAt = 0L
+                connection.beginBatchEdit()
+                try {
+                    if (!commitComposition(connection, applyCorrection = true, ending = mark) ||
+                        !connection.commitText(mark, 1)) undo = null
+                } finally {
+                    connection.endBatchEdit()
+                }
+            } else insertText(mark)
             return
         }
         if (!canCompose || !activeLanguage.hasDictionary && expansions.isEmpty()) {
@@ -697,7 +904,9 @@ class KivBoardIme : InputMethodService() {
             else edit(old, key, mode)
         if (next == null) return
         if (vniDigit && next.endsWith(key.toChar())) {
-            insertText(key.toChar().toString())
+            // Repeating a mark also removes it from the word before the digit.
+            if (next.dropLast(1) == old) insertText(key.toChar().toString())
+            else if (writeWord(connection, next)) composing = ""
             return
         }
         val written = if (directTelex) {
@@ -736,7 +945,7 @@ class KivBoardIme : InputMethodService() {
     }
 
     private fun reopenWord(connection: InputConnection, last: SpaceUndo): Boolean {
-        if (!canCompose || connection.matchesSuffix(last.new + " ") != true) return false
+        if (!canCompose || connection.matchesSuffix(last.new + last.ending) != true) return false
         connection.beginBatchEdit()
         try {
             if (last.old == last.new && (directTelex || last.caret > last.old.length)) {
@@ -752,7 +961,7 @@ class KivBoardIme : InputMethodService() {
                     // Do not immediately expand an undone shortcut again on the next space.
                     literal = if (last.old == last.new) last.keys else ""
                     composing = last.old
-                } else if (!connection.commitText(last.old, 1)) connection.commitText(last.new + " ", 1)
+                } else if (!connection.commitText(last.old, 1)) connection.commitText(last.new + last.ending, 1)
             }
             previousConfirmed = null
             return true
@@ -835,7 +1044,7 @@ class KivBoardIme : InputMethodService() {
     } else emptySet()
 
     private fun commitComposition(
-        connection: InputConnection, applyCorrection: Boolean = false, space: Boolean = false,
+        connection: InputConnection, applyCorrection: Boolean = false, ending: String? = null,
     ): Boolean {
         if (composing.isEmpty()) return true
         if (deferredSuffix != null) {
@@ -848,10 +1057,10 @@ class KivBoardIme : InputMethodService() {
         }
         val typed = edit(composing, COMMIT, inputMode) ?: return false
         val ordinary = canLearn && !searchField && !emailField
-        val shortcut = if (space && ordinary) expansions[literal.lowercase()] else null
+        val shortcut = if (ending != null && ordinary) expansions[literal.lowercase()] else null
         if (shortcut != null) {
             if (!writeWord(connection, shortcut)) return false
-            if (space) undo = spaceUndo(literal, shortcut, literal, telex)
+            undo = endingUndo(literal, shortcut, literal, ending!!, telex)
             previousConfirmed = null
             composing = ""
             return true
@@ -866,7 +1075,8 @@ class KivBoardIme : InputMethodService() {
         val candidate = if (replace || learn) correct(typed, telex, learned.joinToString(" "), replace) else null
         val committed = writeWord(connection, candidate ?: typed)
         if (committed) {
-            if (space && (ordinary || telex)) undo = spaceUndo(typed, candidate ?: typed, literal, telex)
+            if (ending != null && (ordinary || telex))
+                undo = endingUndo(typed, candidate ?: typed, literal, ending, telex)
             if (learn && (candidate == null || candidate == typed)) remember(typed)
             composing = ""
         }

@@ -245,6 +245,30 @@ fn vni_uses_numeric_modifiers_without_triggering_telex_letters() {
         ("a614", "ẫ"),
         ("a63", "ẩ"),
         ("a630", "â"),
+        ("a11", "a1"),
+        ("a111", "a11"),
+        ("a66", "a6"),
+        ("o77", "o7"),
+        ("a88", "a8"),
+        ("d99", "d9"),
+        ("vie65t5", "viêt5"),
+        ("covid19", "covid19"),
+        ("file1", "file1"),
+        ("iphone17", "iphone17"),
+        ("windows11", "windows11"),
+        ("test1", "test1"),
+        ("hoa2", "hòa"),
+        ("hoa2n", "hoàn"),
+        ("gi2a", "già"),
+        ("thuo7ng2", "thường"),
+        ("thuo73", "thuở"),
+        ("nguoi72", "người"),
+        ("qua6n", "quân"),
+        ("mua7", "mưa"),
+        ("hoa8c5", "hoặc"),
+        ("xoa7", "xoa7"),
+        ("khuyu3", "khuỷu"),
+        ("NG3", "NG3"),
         ("test", "test"),
         ("123", "123"),
     ] {
@@ -259,4 +283,17 @@ fn vni_uses_numeric_modifiers_without_triggering_telex_letters() {
         }
         assert_eq!(word, expected, "{keys}");
     }
+}
+
+#[test]
+fn vni_backspace_and_other_alphabets_keep_the_word() {
+    use kivboard_core::telex::handle_vni;
+    assert_eq!(
+        handle_vni("hoàn", KeyEvent::Backspace),
+        Some(EditAction::SetComposition("hòa".into()))
+    );
+    assert_eq!(
+        handle_vni("việt", KeyEvent::Commit),
+        Some(EditAction::CommitComposition("việt".into()))
+    );
 }

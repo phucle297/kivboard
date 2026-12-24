@@ -68,7 +68,7 @@ internal class ResizeBar(
         val height = (36 * resources.displayMetrics.density).roundToInt()
         val gap = (8 * resources.displayMetrics.density).roundToInt()
         setPadding(gap, 0, gap, 0)
-        addView(button(palette, "Reset").apply { setOnClickListener { setHeightPercent(DEFAULT_KEYBOARD_HEIGHT) } }, side, height)
+        addView(button(palette, context.getString(R.string.reset)).apply { setOnClickListener { setHeightPercent(DEFAULT_KEYBOARD_HEIGHT) } }, side, height)
         addView(handle, LayoutParams(0, height, 1f).apply { setMargins(gap, 0, gap, 0) })
         addView(button(palette, "OK").apply { setOnClickListener { save(keyboard.heightPercent) } }, side, height)
     }

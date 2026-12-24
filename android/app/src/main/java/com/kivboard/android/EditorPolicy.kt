@@ -56,15 +56,20 @@ internal fun editorPolicy(type: Int, options: Int): EditorPolicy {
     val restricted = variation == InputType.TYPE_TEXT_VARIATION_FILTER ||
         variation == InputType.TYPE_TEXT_VARIATION_URI ||
         type and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS != 0
+    // Names and addresses need Vietnamese input, but not dictionary changes or learning.
+    val proper = variation == InputType.TYPE_TEXT_VARIATION_PERSON_NAME ||
+        variation == InputType.TYPE_TEXT_VARIATION_POSTAL_ADDRESS
     val compose = type and InputType.TYPE_MASK_CLASS == InputType.TYPE_CLASS_TEXT && when (variation) {
         InputType.TYPE_TEXT_VARIATION_NORMAL, InputType.TYPE_TEXT_VARIATION_SHORT_MESSAGE,
         InputType.TYPE_TEXT_VARIATION_LONG_MESSAGE, InputType.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT,
-        InputType.TYPE_TEXT_VARIATION_FILTER, InputType.TYPE_TEXT_VARIATION_URI -> true
+        InputType.TYPE_TEXT_VARIATION_FILTER, InputType.TYPE_TEXT_VARIATION_URI,
+        InputType.TYPE_TEXT_VARIATION_EMAIL_SUBJECT, InputType.TYPE_TEXT_VARIATION_PERSON_NAME,
+        InputType.TYPE_TEXT_VARIATION_POSTAL_ADDRESS -> true
         else -> false
     }
     return EditorPolicy(
         compose,
-        compose && !restricted && options and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING == 0,
+        compose && !restricted && !proper && options and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING == 0,
         compose && (restricted || actionSearch),
     )
 }
@@ -81,7 +86,7 @@ internal fun matchesWordBeforeCursor(text: CharSequence, start: Int, end: Int, w
 
 // Backspace after a space can reopen an unchanged Vietnamese syllable, too.
 internal data class SpaceUndo(
-    val old: String, val new: String, val keys: String, var caret: Int = -1,
+    val old: String, val new: String, val keys: String, val ending: String = " ", var caret: Int = -1,
 ) {
     private var erasedNextWord = false
 
@@ -96,6 +101,15 @@ internal data class SpaceUndo(
 
 internal fun spaceUndo(old: String, new: String, keys: String, vietnamese: Boolean): SpaceUndo? =
     if (vietnamese || old != new) SpaceUndo(old, new, keys) else null
+
+// Punctuation that ends a word also applies autocorrect and text shortcuts.
+internal fun endsWord(key: Int) = key.toChar() in ".,!?;:)"
+
+// Only a changed word can be restored after punctuation. Otherwise Backspace
+// deletes the mark, as usual.
+internal fun endingUndo(old: String, new: String, keys: String, ending: String, vietnamese: Boolean): SpaceUndo? =
+    if (ending == " ") spaceUndo(old, new, keys, vietnamese)
+    else if (old != new) SpaceUndo(old, new, keys, ending) else null
 
 // A visible letter can have several spellings (e.g. ư from w or uw).
 // After a deletion, keep a transformed prefix only if it still renders exactly.

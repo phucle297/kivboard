@@ -3,7 +3,27 @@ use unicode_normalization::UnicodeNormalization;
 
 /// Corrects swapped neighbors and missing or extra repeated letters. Preserve
 /// known words, short tokens and anything outside the alphabet; do not guess on ties.
-pub fn correction<'a>(model: &'a LanguageModel, typed: &str, learned: &[&str]) -> Option<&'a str> {
+/// A capital first letter is kept. Acronyms and mixed case are left alone.
+pub fn correction(model: &LanguageModel, typed: &str, learned: &[&str]) -> Option<String> {
+    let mut rest = typed.chars();
+    let first = rest.next()?;
+    if !first.is_uppercase() {
+        return lowercase_correction(model, typed, learned).map(str::to_owned);
+    }
+    if rest.any(char::is_uppercase) {
+        return None;
+    }
+    let word = lowercase_correction(model, &typed.to_lowercase(), learned)?;
+    let mut letters = word.chars();
+    let capital = letters.next()?.to_uppercase();
+    Some(capital.chain(letters).collect())
+}
+
+fn lowercase_correction<'a>(
+    model: &'a LanguageModel,
+    typed: &str,
+    learned: &[&str],
+) -> Option<&'a str> {
     if model.frequency(typed) > 0 || !typed.chars().all(char::is_alphabetic) {
         return None;
     }
@@ -56,5 +76,8 @@ pub fn correction<'a>(model: &'a LanguageModel, typed: &str, learned: &[&str]) -
 }
 
 fn is_vowel(ch: char) -> bool {
-    matches!(std::iter::once(ch).nfd().next(), Some('a' | 'e' | 'i' | 'o' | 'u' | 'y'))
+    matches!(
+        std::iter::once(ch).nfd().next(),
+        Some('a' | 'e' | 'i' | 'o' | 'u' | 'y')
+    )
 }

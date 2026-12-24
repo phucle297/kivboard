@@ -29,7 +29,14 @@ jobs:
           rustup toolchain install 1.93.1 --profile minimal --target aarch64-linux-android,x86_64-linux-android
           rustup override set 1.93.1
 
+      - name: Test and lint
+        run: |
+          cargo test --workspace --locked
+          ./gradlew --no-daemon -Pstandalone :android:app:lintDebug :android:app:testDebugUnitTest
+
       - name: Build standalone Vietnamese and English APK
+        env:
+          KLIPY_API_KEY: ${{ secrets.KLIPY_API_KEY }}
         run: ./gradlew --no-daemon -Pstandalone -PapkVersionCode="$((GITHUB_RUN_NUMBER + 1))" :android:app:assembleRelease
 
       - name: Sign and verify APK

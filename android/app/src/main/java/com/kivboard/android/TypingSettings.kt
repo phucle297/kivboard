@@ -59,22 +59,22 @@ class TypingSettings : Activity() {
             SplitInstallSessionStatus.FAILED -> showPackError(state.errorCode())
             SplitInstallSessionStatus.CANCELED -> {
                 downloadingVietnamese = false
-                renderLanguages("Download canceled.")
+                renderLanguages(getString(R.string.pack_canceled))
             }
             SplitInstallSessionStatus.REQUIRES_USER_CONFIRMATION -> {
                 downloadingVietnamese = true
-                renderLanguages("Waiting for Google Play confirmation…")
+                renderLanguages(getString(R.string.pack_confirm))
                 if (confirmingSession != state.sessionId()) {
                     confirmingSession = state.sessionId()
                     if (!delivery.startConfirmationDialogForResult(state, this, 17)) {
                         downloadingVietnamese = false
-                        renderLanguages("Google Play couldn't open the download confirmation.")
+                        renderLanguages(getString(R.string.pack_confirm_failed))
                     }
                 }
             }
             else -> {
                 downloadingVietnamese = true
-                renderLanguages("Downloading Vietnamese from Google Play…")
+                renderLanguages(getString(R.string.pack_downloading))
             }
         }
     }
@@ -131,11 +131,13 @@ class TypingSettings : Activity() {
                 })
             }
             addLanguageSettings(this)
-            section("Keyboard") {
-                addView(preferenceSwitch("Show toolbar and suggestions", "show_typing_bar", true))
+            section(getString(R.string.section_keyboard)) {
+                addView(preferenceSwitch(getString(R.string.show_toolbar), "show_typing_bar", true))
                 addView(languageAction(getString(R.string.toolbar_order)).apply {
                     setOnClickListener { editToolbar(preferences) }
                 })
+                addView(preferenceSwitch(getString(R.string.paste_suggestion), PASTE_SUGGESTION, true))
+                addView(TextView(context).apply { setText(R.string.paste_suggestion_help) })
                 val hands = arrayOf(R.string.hand_off, R.string.hand_left, R.string.hand_right).map { getString(it) }.toTypedArray()
                 addView(languageAction(getString(R.string.one_hand)).apply {
                     setOnClickListener {
@@ -158,10 +160,10 @@ class TypingSettings : Activity() {
                             }.show()
                     }
                 })
-                dismissKeySwitch = preferenceSwitch("Show dismiss key", "hide_keyboard_key")
+                dismissKeySwitch = preferenceSwitch(getString(R.string.show_dismiss), "hide_keyboard_key")
                 addView(dismissKeySwitch)
                 addView(EditText(context).apply {
-                    hint = "Try the keyboard"
+                    hint = getString(R.string.try_keyboard)
                     setSingleLine(true)
                     inputType = InputType.TYPE_CLASS_TEXT
                     isSaveEnabled = false
@@ -169,32 +171,32 @@ class TypingSettings : Activity() {
                     backgroundTintList = ColorStateList.valueOf(accent)
                 })
             }
-            section("Typing") {
+            section(getString(R.string.section_typing)) {
             vniSwitch = preferenceSwitch(getString(R.string.vni), VNI)
             addView(vniSwitch)
             addView(preferenceSwitch(getString(R.string.swipe_delete), SWIPE_DELETE))
             addView(languageAction(getString(R.string.shortcuts)).apply {
                 setOnClickListener { editShortcuts(preferences) }
             })
-            addView(preferenceSwitch("Autocorrect", "correction"))
-            addView(preferenceSwitch("Vibrate on keypress", "vibrate", true))
-            addView(preferenceSwitch("Predict next word", "next_word", true))
-            addView(preferenceSwitch("Show key preview", "key_preview"))
-            addView(preferenceSwitch("Auto-capitalization", "auto_capitalize", true))
-            addView(preferenceSwitch("Double-space period", "double_space_period", true))
-            addView(preferenceSwitch("English glide typing", "glide"))
+            addView(preferenceSwitch(getString(R.string.autocorrect), "correction"))
+            addView(preferenceSwitch(getString(R.string.vibrate), "vibrate", true))
+            addView(preferenceSwitch(getString(R.string.next_word), "next_word", true))
+            addView(preferenceSwitch(getString(R.string.key_preview), "key_preview"))
+            addView(preferenceSwitch(getString(R.string.auto_capitalize), "auto_capitalize", true))
+            addView(preferenceSwitch(getString(R.string.double_space), "double_space_period", true))
+            addView(preferenceSwitch(getString(R.string.glide), "glide"))
             addView(TextView(context).apply { text = getString(R.string.glide_help) })
             }
-            section("Personal dictionary") {
+            section(getString(R.string.section_dictionary)) {
             val clear = Button(context).apply {
                 text = getString(R.string.clear_learned)
                 isEnabled = preferences.getBoolean("personalization", false)
                 setOnClickListener {
                     preferences.edit().clearTypingHistory().apply()
-                    android.widget.Toast.makeText(context, "Learned words cleared", android.widget.Toast.LENGTH_SHORT).show()
+                    android.widget.Toast.makeText(context, getString(R.string.learned_cleared), android.widget.Toast.LENGTH_SHORT).show()
                 }
             }
-            addView(preferenceSwitch("Learn typed words", "personalization").apply {
+            addView(preferenceSwitch(getString(R.string.learn_words), "personalization").apply {
                 setOnCheckedChangeListener { _, checked ->
                     preferences.edit().putBoolean("personalization", checked).apply {
                         if (!checked) clearTypingHistory()
@@ -205,13 +207,14 @@ class TypingSettings : Activity() {
             addView(TextView(context).apply { text = getString(R.string.learning_help) })
             addView(clear)
             }
-            section("Voice input") {
+            addOnlineSettings(this)
+            section(getString(R.string.section_voice)) {
             addView(TextView(context).apply {
                 text = getString(R.string.voice_help)
             })
             addView(Button(context).apply {
                 isEnabled = context.hasDictation()
-                text = if (isEnabled) "Microphone access" else "On-device speech unavailable"
+                text = getString(if (isEnabled) R.string.mic_access else R.string.speech_unavailable)
                 setOnClickListener {
                     if (!context.hasMicPermission()) {
                         requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), 16)
@@ -225,7 +228,7 @@ class TypingSettings : Activity() {
                 val status = TextView(context).apply {
                     accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
                 }
-                for ((language, telex) in listOf("Vietnamese" to true, "English" to false)) {
+                for ((language, telex) in listOf(getString(R.string.language_vi) to true, getString(R.string.language_en) to false)) {
                     addView(Button(context).apply {
                         text = getString(R.string.download_pack, language)
                         setOnClickListener { downloadSpeechPack(language, telex, status) }
@@ -234,15 +237,19 @@ class TypingSettings : Activity() {
                 addView(status)
             }
             }
-            section("Keyboard size") { addSizeControl(this) }
-            section("Keyboard theme") {
+            section(getString(R.string.section_size)) { addSizeControl(this) }
+            section(getString(R.string.section_theme)) {
             addView(android.widget.RadioGroup(context).apply {
                 val choices = listOf("dark", "light", "system")
                 val selected = preferences.getString(THEME, null)?.takeIf { it in choices } ?: "light"
                 for (choice in choices) {
                     addView(android.widget.RadioButton(context).apply {
                         id = View.generateViewId()
-                        text = choice.replaceFirstChar { it.uppercase() }
+                        setText(when (choice) {
+                            "dark" -> R.string.theme_dark
+                            "light" -> R.string.theme_light
+                            else -> R.string.theme_system
+                        })
                         buttonTintList = ColorStateList.valueOf(accent)
                         isChecked = choice == selected
                         setOnClickListener {
@@ -256,7 +263,7 @@ class TypingSettings : Activity() {
             })
             }
             section(getString(R.string.highlight_color)) { addHighlightPicker(this) }
-            section("Manage KivBoard") {
+            section(getString(R.string.section_manage)) {
             addView(Button(context).apply {
                 setText(R.string.dictionary_credits)
                 setOnClickListener {
@@ -295,10 +302,10 @@ class TypingSettings : Activity() {
                 text = getString(R.string.reset_settings)
                 setOnClickListener {
                     android.app.AlertDialog.Builder(context)
-                        .setTitle("Reset KivBoard?")
-                        .setMessage("Restore English, QWERTY, Light and standard size. Erase learned words, recent emoji, clipboard history and custom settings. Downloaded languages and microphone permission stay unchanged.")
+                        .setTitle(R.string.reset_title)
+                        .setMessage(R.string.reset_help)
                         .setNegativeButton(android.R.string.cancel, null)
-                        .setPositiveButton("Reset") { _, _ ->
+                        .setPositiveButton(R.string.reset) { _, _ ->
                             getSharedPreferences(CLIP_PREFS, MODE_PRIVATE).edit().clear().putBoolean("enabled", false).apply()
                             preferences.edit().clear().apply()
                             recreate()
@@ -384,7 +391,7 @@ class TypingSettings : Activity() {
         }
         addLanguage.visibility = if (editingLanguages) View.GONE else View.VISIBLE
         addLanguage.isEnabled = addableLanguages().isNotEmpty()
-        packStatus.text = message ?: if (downloadingVietnamese) "Downloading Vietnamese from Google Play…" else
+        packStatus.text = message ?: if (downloadingVietnamese) getString(R.string.pack_downloading) else
             getString(if (enabled.size > 1) R.string.languages_switch else R.string.languages_hint)
     }
 
@@ -405,6 +412,44 @@ class TypingSettings : Activity() {
             addView(addLanguage, -1, -2)
             packStatus = TextView(context).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
             addView(packStatus)
+        }
+    }
+
+    private fun addOnlineSettings(panel: LinearLayout) = panel.section(getString(R.string.online_title)) {
+        fun note(text: Int) = addView(TextView(context).apply { setText(text) })
+        note(R.string.online_help)
+        addView(preferenceSwitch(getString(R.string.tool_gif), ONLINE_GIF))
+        note(R.string.online_gif_help)
+        if (BuildConfig.KLIPY_API_KEY.isEmpty()) addView(keyButton(R.string.klipy_key, KLIPY_KEY))
+        addView(preferenceSwitch(getString(R.string.tool_translate), ONLINE_TRANSLATE))
+        note(R.string.online_translate_help)
+        addView(preferenceSwitch(getString(R.string.tool_ai), ONLINE_AI))
+        note(R.string.online_ai_help)
+        addView(keyButton(R.string.claude_key, CLAUDE_KEY))
+    }
+
+    private fun keyButton(name: Int, key: String): Button {
+        val secrets = SecretStore(preferences)
+        fun title() = if (secrets.has(key)) getString(R.string.key_set, getString(name)) else getString(name)
+        return languageAction(title()).apply {
+            setOnClickListener {
+                val field = EditText(context).apply {
+                    inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+                    isSaveEnabled = false
+                    importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
+                    setPadding(dp(24), dp(16), dp(24), dp(12))
+                }
+                val dialog = AlertDialog.Builder(context).setTitle(name).setMessage(R.string.key_help).setView(field)
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .setPositiveButton(android.R.string.ok) { _, _ ->
+                        if (!secrets.put(key, field.text.toString().trim())) {
+                            android.widget.Toast.makeText(context, R.string.key_not_saved, android.widget.Toast.LENGTH_LONG).show()
+                        }
+                        text = title()
+                    }.create()
+                dialog.window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+                dialog.show()
+            }
         }
     }
 
@@ -454,7 +499,7 @@ class TypingSettings : Activity() {
             val language = visible[index]
             if (language == KeyboardLanguage.VI && !vietnameseAvailable) {
                 downloadingVietnamese = true
-                renderLanguages("Requesting Vietnamese from Google Play…")
+                renderLanguages(getString(R.string.pack_requesting))
                 delivery.startInstall(SplitInstallRequest.newBuilder().addModule(VIETNAMESE_PACK).build())
                     .addOnFailureListener(this) { showPackError((it as? SplitInstallException)?.errorCode) }
             } else updateLanguage(language, add = true, activate = true)
@@ -480,10 +525,10 @@ class TypingSettings : Activity() {
         renderLanguages(when (code) {
             SplitInstallErrorCode.APP_NOT_OWNED, SplitInstallErrorCode.API_NOT_AVAILABLE,
             SplitInstallErrorCode.PLAY_STORE_NOT_FOUND, SplitInstallErrorCode.MODULE_UNAVAILABLE ->
-                "Install KivBoard from Google Play to download Vietnamese."
-            SplitInstallErrorCode.NETWORK_ERROR -> "Check your connection and try again."
-            SplitInstallErrorCode.INSUFFICIENT_STORAGE -> "Free up space and try again."
-            else -> "Couldn't download Vietnamese. Try again."
+                getString(R.string.pack_not_owned)
+            SplitInstallErrorCode.NETWORK_ERROR -> getString(R.string.pack_network)
+            SplitInstallErrorCode.INSUFFICIENT_STORAGE -> getString(R.string.pack_storage)
+            else -> getString(R.string.pack_failed)
         })
     }
 
@@ -587,7 +632,7 @@ class TypingSettings : Activity() {
         addView(TextView(context).apply {
             text = getString(R.string.resize_help)
         })
-        addView(preferenceSwitch("Split keyboard in landscape", SPLIT_LANDSCAPE))
+        addView(preferenceSwitch(getString(R.string.split_landscape), SPLIT_LANDSCAPE))
         val sizeLabel = TextView(context).apply { setTextColor(ink) }
         fun showLevel(level: Int) {
             sizeLabel.text = getString(R.string.key_size_help, level, MAX_KEYCAP_SIZE)
@@ -637,7 +682,7 @@ class TypingSettings : Activity() {
             val downloader = SpeechRecognizer.createOnDeviceSpeechRecognizer(this)
             packDownloader = downloader
             val request = dictationRequest(telex)
-            val requested = "$language pack requested. Keep this device online and try Mic later."
+            val requested = getString(R.string.speech_requested, language)
             status.text = requested
             if (Build.VERSION.SDK_INT >= 34) {
                 downloader.triggerModelDownload(request, mainExecutor, object : ModelDownloadListener {
@@ -645,13 +690,13 @@ class TypingSettings : Activity() {
                         if (packDownloader === downloader) status.text = text
                     }
 
-                    override fun onSuccess() = update("$language speech pack is ready offline")
-                    override fun onProgress(progress: Int) = update("Downloading $language speech pack: $progress%")
+                    override fun onSuccess() = update(getString(R.string.speech_ready, language))
+                    override fun onProgress(progress: Int) = update(getString(R.string.speech_progress, language, progress))
                     override fun onScheduled() = update(requested)
                     override fun onError(error: Int) = update(when (error) {
                         SpeechRecognizer.ERROR_CANNOT_LISTEN_TO_DOWNLOAD_EVENTS -> requested
-                        SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED -> "$language offline speech is not supported on this device"
-                        else -> "Android could not download the $language speech pack. Check your connection and retry."
+                        SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED -> getString(R.string.speech_unsupported, language)
+                        else -> getString(R.string.speech_download_failed, language)
                     })
                 })
             } else {

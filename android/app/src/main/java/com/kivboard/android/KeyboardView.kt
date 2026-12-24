@@ -212,7 +212,7 @@ internal class KeyboardView(
     private val symbolPageLabels = listOf("123", "#+=") + extraPages.mapIndexed { index, page ->
         if (page.first().isLetter()) page.take(2) else "${index + 1}/${extraPages.size}"
     }
-    private val symbolPageDescriptions = listOf("Numbers", "More symbols") +
+    private val symbolPageDescriptions = listOf(context.getString(R.string.key_numbers), context.getString(R.string.key_more_symbols)) +
         extraPages.indices.map { "${inputLanguage.title} ${it + 1}" }
     private val nextSymbolPage get() = (symbolPage + 1) % symbolKeys.size
     private var symbolPage = 0
@@ -243,19 +243,19 @@ internal class KeyboardView(
 
     private fun enterKey(weight: Int = 2) = Key(
         if (actionIcon != null) "" else actionLabel.orEmpty(),
-        ENTER, weight, actionLabel ?: "Enter",
+        ENTER, weight, actionLabel ?: context.getString(R.string.key_enter),
     )
 
     private fun numericRows(pad: NumberPad): List<List<Key?>> {
         val digits = DIGITS.take(9).chunked(3).map { row -> row.map { Key(it.toString(), it.code) } }
-        val backspace = Key("", BACKSPACE, description = "Backspace")
+        val backspace = Key("", BACKSPACE, description = context.getString(R.string.key_backspace))
         val zero = Key("0", '0'.code)
         val enter = enterKey()
         if (pad.phone) {
             return digits + listOf(
                 listOf(Key("*", '*'.code), zero, Key("#", '#'.code)),
                 listOfNotNull(Key("+", '+'.code), backspace,
-                    Key("", HIDE_KEYBOARD, description = "Hide keyboard").takeIf { hasHideKey }, enter),
+                    Key("", HIDE_KEYBOARD, description = context.getString(R.string.key_hide)).takeIf { hasHideKey }, enter),
             )
         }
         if (!pad.signed && !pad.decimal && !hasHideKey) {
@@ -264,7 +264,7 @@ internal class KeyboardView(
         return digits + listOf(
             listOf(Key("-", '-'.code).takeIf { pad.signed }, zero,
                 Key(".", '.'.code).takeIf { pad.decimal }),
-            listOfNotNull(backspace, Key("", HIDE_KEYBOARD, description = "Hide keyboard").takeIf { hasHideKey }, enter),
+            listOfNotNull(backspace, Key("", HIDE_KEYBOARD, description = context.getString(R.string.key_hide)).takeIf { hasHideKey }, enter),
         )
     }
 
@@ -272,22 +272,22 @@ internal class KeyboardView(
         val keys = letters.map { Key(it.toString(), it.code) }
         val side = if (row == 2) (10 - letters.length).coerceAtLeast(2) else 10 - letters.length
         when {
-            row == 2 -> listOf(Key("", shiftCode, side, "Shift")) + keys + Key("", BACKSPACE, side, "Backspace")
+            row == 2 -> listOf(Key("", shiftCode, side, context.getString(R.string.key_shift))) + keys + Key("", BACKSPACE, side, context.getString(R.string.key_backspace))
             side > 0 -> listOf(null) + keys + null
             else -> keys
         }
     } + listOf(
         buildList {
-            add(Key("123", symbolsCode, 3, "Numbers and symbols"))
-            if (portrait == null || besideSpace.isEmpty()) add(Key("", EMOJI, description = "Emoji"))
+            add(Key("123", symbolsCode, 3, context.getString(R.string.key_numbers_symbols)))
+            if (portrait == null || besideSpace.isEmpty()) add(Key("", EMOJI, description = context.getString(R.string.tool_emoji)))
             if (besideSpace.isNotEmpty()) add(Key(besideSpace.first().toString(), besideSpace.first().code))
             else if (portrait == null) add(Key(",", ','.code))
-            add(Key("VI", ' '.code, 8, "Space"))
+            add(Key("VI", ' '.code, 8, context.getString(R.string.key_space)))
             val right = besideSpace.lastOrNull() ?: '.'
             add(Key(right.toString(), right.code))
             add(enterKey(3))
         },
-        listOfNotNull(Key("", LANGUAGE, 4), Key("", HIDE_KEYBOARD, 4, "Hide keyboard").takeIf { hasHideKey }) +
+        listOfNotNull(Key("", LANGUAGE, 4), Key("", HIDE_KEYBOARD, 4, context.getString(R.string.key_hide)).takeIf { hasHideKey }) +
             listOf(null, Key("", VOICE, 4)),
     )
     private lateinit var emoji: Button
@@ -633,7 +633,7 @@ internal class KeyboardView(
             }.toString()
         }
         mode.text = if (symbols) "ABC" else "123"
-        mode.contentDescription = if (symbols) "Letters" else "Numbers and symbols"
+        mode.contentDescription = context.getString(if (symbols) R.string.key_letters else R.string.key_numbers_symbols)
         shift.text = when {
             symbols -> symbolPageLabels[nextSymbolPage]
             usesExtraShift -> symbolPageLabels[2]
@@ -644,8 +644,8 @@ internal class KeyboardView(
             symbols -> symbolPageDescriptions[nextSymbolPage]
             usesExtraShift -> symbolPageDescriptions[2]
             capsLocked -> context.getString(R.string.caps_lock_on)
-            shifted -> "Shift on"
-            else -> "Shift"
+            shifted -> context.getString(R.string.key_shift_on)
+            else -> context.getString(R.string.key_shift)
         }
         requestLayout()
     }
@@ -906,7 +906,7 @@ internal class KeyboardView(
     fun showListening(active: Boolean) {
         if (numberPad != null) return
         microphone.text = if (active) "×" else ""
-        microphone.contentDescription = if (active) "Cancel dictation" else "Voice input"
+        microphone.contentDescription = context.getString(if (active) R.string.dictation_cancel else R.string.tool_voice)
     }
 
     fun emojiSearch(active: Boolean) {
@@ -919,8 +919,8 @@ internal class KeyboardView(
     fun showLanguage(next: KeyboardLanguage?) {
         if (numberPad != null) return
         space.text = inputLanguage.tag.uppercase()
-        language.contentDescription = if (next != null) "Switch to ${next.title}. Hold for settings"
-            else "Open language settings"
+        language.contentDescription = if (next != null) context.getString(R.string.key_switch, next.title)
+            else context.getString(R.string.key_language_settings)
     }
 
     // Route the staggered row's gutters and outer padding through normal Button

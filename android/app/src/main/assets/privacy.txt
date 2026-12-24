@@ -1,13 +1,31 @@
 KivBoard Privacy Policy
-Effective December 18, 2026
+Effective December 24, 2026
 
-KivBoard (com.kivboard.android) is an Android keyboard. It works without an account. We do not receive your keystrokes, clipboard contents, voice recordings or personalization data. KivBoard has no advertising or analytics SDKs and does not sell personal data.
+KivBoard (com.kivboard.android) is an Android keyboard. It works without an account. We do not receive your keystrokes, clipboard contents, voice recordings or personalization data. KivBoard has no advertising and does not sell personal data. It works offline by default. Three optional tools use the network and stay off until you turn them on: GIFs and stickers, Translate, and AI editing.
 
 Typing and personalization
 
 KivBoard processes your input and surrounding text on your device to compose words, suggest corrections and expand shortcuts. The app you type into receives the text you enter and handles it under its own policy. KivBoard can store learned words, shortcuts, preferences and recent emoji locally. Adaptive keys store summary statistics about tap positions, not a sequence of keystrokes.
 
+Optional online features
+
+Each tool below has its own switch in settings. They are not available in password fields, private browsing or fields where the app asks keyboards not to learn. KivBoard connects only after you open the tool or tap one of its actions.
+
+GIFs and stickers: opening the panel requests trending items from KLIPY. Searching sends your search words. Both requests include the region set on your phone, and KLIPY can see your IP address. KivBoard sends no customer or advertising identifier. When you choose an item, KivBoard keeps a temporary copy in its cache so the receiving app can read it, and deletes copies older than ten minutes the next time you send one. KLIPY's policy: https://klipy.com/support/privacy-policy
+
+Translate: Google ML Kit translates text on your device. Your text is not sent to Google. ML Kit downloads language models from Google and sends Google diagnostic and usage information, such as device and app details, an installation identifier, performance data and the languages used. ML Kit does not start until you use Translate. Details: https://developers.google.com/ml-kit/android-data-disclosure
+
+AI editing: when you tap an AI action, the text shown in the panel goes to Anthropic with the Claude API key you entered. The panel shows your selection, or the whole field if nothing is selected. Anthropic bills your account and handles the text under your agreement with it. The model KivBoard uses requires Anthropic to keep requests for 30 days. If the model declines a request, Anthropic may process the same text with another Claude model. KivBoard does not receive or store your text or the result.
+
+API keys you enter are encrypted with a key held in Android Keystore and stay on your phone. Delete one by saving an empty value.
+
+Autofill
+
+On Android 11 and later, KivBoard can show suggestions from the autofill service you chose in Android. Android draws them, and KivBoard cannot read what they contain.
+
 Clipboard
+
+If text was copied in the last three minutes, KivBoard can show a Paste button. It checks only the type and time of the copy until you tap the button. You can turn this off.
 
 You can paste from Android's clipboard. History is off by default. When enabled, the keyboard service can save copied text even while the keyboard is hidden. It skips items marked sensitive by the source app, but some apps leave sensitive text unmarked. Avoid copying secrets with history enabled.
 
@@ -19,7 +37,7 @@ If you grant microphone permission and start dictation, Android's on-device spee
 
 Storage and deletion
 
-KivBoard uses Android's private app storage and disables app backup. Personalization and settings remain until changed or deleted. Reset keyboard settings clears learned words, tap profiles, clipboard history, recent emoji and custom settings. Clear KivBoard's storage in Android settings or uninstall it to remove its local data. This does not remove text already entered in other apps.
+KivBoard uses Android's private app storage and disables app backup. Personalization and settings remain until changed or deleted. Reset keyboard settings clears learned words, tap profiles, clipboard history, recent emoji, API keys and custom settings, and turns the online features off. Clear KivBoard's storage in Android settings or uninstall it to remove its local data. This does not remove text already entered in other apps.
 
 Contact
 
