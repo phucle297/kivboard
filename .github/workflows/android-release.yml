@@ -71,6 +71,41 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      # Google Play delivers the Vietnamese pack on demand, so this build is not standalone.
+      - name: Build Google Play bundle
+        env:
+          KLIPY_API_KEY: ${{ secrets.KLIPY_API_KEY }}
+        run: ./gradlew --no-daemon -PapkVersionCode="$((GITHUB_RUN_NUMBER + 1))" :android:app:bundleRelease
+
+      - name: Sign and verify bundle
+        shell: bash
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          umask 077
+          store=$(mktemp)
+          trap 'rm -f "$store"' EXIT
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$store"
+          unset KEYSTORE_BASE64
+          aab=KivBoard-play.aab
+          jarsigner -keystore "$store" -storetype PKCS12 -storepass:env STORE_PASSWORD \
+            -sigalg SHA256withRSA -digestalg SHA-256 -signedjar "$aab" \
+            android/app/build/outputs/bundle/release/app-release.aab "$KEY_ALIAS" > /dev/null
+          unset STORE_PASSWORD KEY_ALIAS
+          jarsigner -verify "$aab" | grep -F 'jar verified.'
+          expected=0ddd5ce8b93b35bf1925ce576527010d6bcf8b34eca7a669d99f9eb3429db649
+          keytool -printcert -jarfile "$aab" | sed -n 's/^.*SHA256: //p' | tr -d ':' | tr 'A-F' 'a-f' | grep -Fx "$expected"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: KivBoard-play-${{ github.sha }}
+          path: KivBoard-play.aab
+          if-no-files-found: error
+          retention-days: 30
+
   publish:
     needs: apk
     runs-on: ubuntu-24.04
