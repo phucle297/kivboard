@@ -55,7 +55,7 @@ Trong **Tính năng dùng mạng**, bật từng công cụ bạn cần:
 
 - **GIF và sticker** tìm trên KLIPY. Ứng dụng nhận phải hỗ trợ chèn ảnh từ bàn phím.
 - **Dịch** tải gói ngôn ngữ từ Google rồi dịch trên máy.
-- **Sửa bằng AI** sửa chính tả, viết lại hoặc đổi giọng văn bằng Claude. Bạn cần [API key Claude](https://platform.claude.com/settings/keys) của mình và trả phí theo mức sử dụng.
+- **Sửa bằng AI** sửa chính tả, viết lại hoặc đổi giọng văn. Mặc định dùng Gemini với [API key miễn phí](https://aistudio.google.com/apikey) của bạn. Ở gói miễn phí, Google dùng nội dung bạn gửi để cải thiện sản phẩm và người duyệt có thể đọc, nên đừng gửi thông tin riêng tư. Bạn có thể đổi sang Claude (trả phí).
 
 Dịch và AI dùng đoạn bạn chọn, hoặc cả ô nếu bạn không chọn gì. Bạn xem kết quả trước rồi mới nhấn **Thay thế**.
 

@@ -21,6 +21,8 @@ internal const val ONLINE_GIF = "online_gif"
 internal const val ONLINE_TRANSLATE = "online_translate"
 internal const val ONLINE_AI = "online_ai"
 internal const val PASTE_SUGGESTION = "paste_suggestion"
+internal const val AI_SERVICE = "ai_service"
+internal const val GEMINI_KEY = "gemini_key"
 internal const val CLAUDE_KEY = "claude_key"
 internal const val KLIPY_KEY = "klipy_key"
 

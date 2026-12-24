@@ -58,7 +58,7 @@
     <string name="hitbox_title">Gõ chính xác hơn với Dynamic Hitbox</string>
     <string name="hitbox_body">KivBoard nhận biết hướng ngón tay thường chạm lệch và điều chỉnh vùng nhận phím ở sát mép. Kích thước và vị trí phím vẫn giữ nguyên.</string>
     <string name="local_title">Dữ liệu gõ ở lại trên máy</string>
-    <string name="local_body">KivBoard xử lý phím gõ và gợi ý ngay trên thiết bị. GIF, dịch và sửa bằng AI chỉ dùng mạng khi bạn bật. Sửa bằng AI gửi đoạn văn bản bạn chọn đến Anthropic. Vùng chạm chỉ lưu số liệu tổng hợp. Ứng dụng bạn đang nhập nhận văn bản như bình thường. Google Play và Android có thể dùng mạng khi bạn tải gói tùy chọn.</string>
+    <string name="local_body">KivBoard xử lý phím gõ và gợi ý ngay trên thiết bị. GIF, dịch và sửa bằng AI chỉ dùng mạng khi bạn bật. Sửa bằng AI gửi đoạn văn bản bạn chọn đến dịch vụ AI bạn đã chọn. Vùng chạm chỉ lưu số liệu tổng hợp. Ứng dụng bạn đang nhập nhận văn bản như bình thường. Google Play và Android có thể dùng mạng khi bạn tải gói tùy chọn.</string>
     <string name="reset_touch">Đặt lại vùng chạm</string>
     <string name="reset_touch_help">Xóa dữ liệu điều chỉnh vùng chạm cho mọi bố cục? Các cài đặt khác sẽ được giữ nguyên.</string>
     <string name="language_search">Tìm ngôn ngữ (%1$d)</string>

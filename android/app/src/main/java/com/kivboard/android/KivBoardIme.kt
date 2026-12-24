@@ -552,7 +552,9 @@ class KivBoardIme : InputMethodService() {
         val top = TypingBar(this, palette, ::acceptWord, { type(EMOJI) }, ::openClipboard,
             { type(VOICE) }, ::beginResize, ::openSettings, ::pasteCopied, ::openGifs,
             { openAssist { panel, height, text -> panel.showTranslate(height, text, activeLanguage.tag) } },
-            { openAssist { panel, height, text -> panel.showAi(height, text, secrets.get(CLAUDE_KEY)) } },
+            { openAssist { panel, height, text ->
+                val service = preferences.aiService()
+                panel.showAi(height, text, service, secrets.get(service.key)) } },
             toolbarOrder(preferences.getString(TOOLS, null)), hasHideKey) {
             preferences.edit().putBoolean("hide_keyboard_key", !hasHideKey).apply()
             showKeyboard()

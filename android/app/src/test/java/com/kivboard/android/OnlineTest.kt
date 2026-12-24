@@ -78,6 +78,23 @@ class OnlineTest {
         assertEquals(R.string.ai_busy, claudeError(529, ""))
     }
 
+    @Test fun geminiKeepsTheTextApartAndUsesOnlyCompleteReplies() {
+        val request = JSONObject(geminiRequest(AiAction.PROOFREAD, "chào \"bạn\""))
+        assertTrue(request.getJSONArray("contents").getJSONObject(0).getJSONArray("parts").getJSONObject(0)
+            .getString("text").endsWith("<text>\nchào \"bạn\"\n</text>"))
+        assertTrue(request.has("systemInstruction"))
+        fun reply(reason: String) = """{"candidates":[{"finishReason":"$reason","content":{"parts":[
+            {"text":"nghĩ","thought":true},{"text":"Chào "},{"text":"bạn."}]}}]}"""
+        assertEquals(AiReply.Text("Chào bạn."), parseGeminiReply(reply("STOP")))
+        assertEquals(AiReply.Failed(R.string.ai_failed), parseGeminiReply(reply("MAX_TOKENS")))
+        assertEquals(AiReply.Failed(R.string.ai_refused), parseGeminiReply(reply("SAFETY")))
+        assertEquals(AiReply.Failed(R.string.ai_refused), parseGeminiReply("""{"promptFeedback":{"blockReason":"SAFETY"}}"""))
+        assertEquals(AiReply.Failed(R.string.ai_failed), parseGeminiReply("{}"))
+        assertEquals(R.string.ai_bad_key, geminiError(400, "API_KEY_INVALID"))
+        assertEquals(R.string.ai_region, geminiError(400, "FAILED_PRECONDITION"))
+        assertEquals(R.string.ai_busy, geminiError(429, ""))
+    }
+
     @Test fun translationPicksVietnameseFromItsOwnLetters() {
         val supported = listOf("en", "vi", "fr", "tl")
         assertEquals("vi", sourceLanguage("Tôi được", "en", supported))

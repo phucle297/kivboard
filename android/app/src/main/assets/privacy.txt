@@ -15,7 +15,10 @@ GIFs and stickers: opening the panel requests trending items from KLIPY. Searchi
 
 Translate: Google ML Kit translates text on your device. Your text is not sent to Google. ML Kit downloads language models from Google and sends Google diagnostic and usage information, such as device and app details, an installation identifier, performance data and the languages used. ML Kit does not start until you use Translate. Details: https://developers.google.com/ml-kit/android-data-disclosure
 
-AI editing: when you tap an AI action, the text shown in the panel goes to Anthropic with the Claude API key you entered. The panel shows your selection, or the whole field if nothing is selected. Anthropic bills your account and handles the text under your agreement with it. The model KivBoard uses requires Anthropic to keep requests for 30 days. If the model declines a request, Anthropic may process the same text with another Claude model. KivBoard does not receive or store your text or the result.
+AI editing: when you tap an AI action, the text shown in the panel goes to the AI service you selected, with the API key you entered. The panel shows your selection, or the whole field if nothing is selected. KivBoard does not receive or store your text or the result.
+
+- Gemini (default) sends the text to Google. If your key uses the free tier, Google uses the text and the reply to improve its products, and human reviewers may read them. Do not send sensitive, confidential or personal information. The service is for people aged 18 and over, and the free tier is not offered in the European Economic Area, the United Kingdom or Switzerland. Terms: https://ai.google.dev/gemini-api/terms
+- Claude sends the text to Anthropic, which bills your account. The model KivBoard uses requires Anthropic to keep requests for 30 days. If the model declines a request, Anthropic may process the same text with another Claude model.
 
 API keys you enter are encrypted with a key held in Android Keystore and stay on your phone. Delete one by saving an empty value.
 

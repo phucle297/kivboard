@@ -424,8 +424,19 @@ class TypingSettings : Activity() {
         addView(preferenceSwitch(getString(R.string.tool_translate), ONLINE_TRANSLATE))
         note(R.string.online_translate_help)
         addView(preferenceSwitch(getString(R.string.tool_ai), ONLINE_AI))
-        note(R.string.online_ai_help)
-        addView(keyButton(R.string.claude_key, CLAUDE_KEY))
+        val service = preferences.aiService()
+        addView(languageAction(getString(R.string.ai_service, getString(service.option))).apply {
+            setOnClickListener {
+                AlertDialog.Builder(context).setTitle(R.string.tool_ai)
+                    .setSingleChoiceItems(AiService.entries.map { getString(it.option) }.toTypedArray(), service.ordinal) { dialog, index ->
+                        preferences.edit().putString(AI_SERVICE, AiService.entries[index].name).apply()
+                        dialog.dismiss()
+                        recreate()
+                    }.show()
+            }
+        })
+        note(service.help)
+        addView(keyButton(service.keyLabel, service.key))
     }
 
     private fun keyButton(name: Int, key: String): Button {

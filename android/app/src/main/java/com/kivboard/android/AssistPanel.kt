@@ -61,12 +61,13 @@ internal class AssistPanel(
 
     val isOpen get() = visibility == VISIBLE
 
-    fun showAi(height: Int, text: AssistText?, key: String?) {
+    fun showAi(height: Int, text: AssistText?, service: AiService, key: String?) {
         begin(height, R.string.tool_ai, text)
+        title.text = context.getString(R.string.ai_title, service.title)
         if (key == null) {
-            body.setText(R.string.ai_no_key)
+            body.text = context.getString(R.string.ai_no_key, service.title)
             choices(chip(context.getString(R.string.tool_settings)) { openSettings() })
-        } else if (text != null) aiChoices(text, key)
+        } else if (text != null) aiChoices(text, service, key)
     }
 
     fun showTranslate(height: Int, text: AssistText?, keyboard: String) {
@@ -98,16 +99,16 @@ internal class AssistPanel(
         scroll.scrollTo(0, 0)
     }
 
-    private fun aiChoices(text: AssistText, key: String): Unit =
+    private fun aiChoices(text: AssistText, service: AiService, key: String): Unit =
         choices(*AiAction.entries.map { action ->
             chip(context.getString(action.label)) {
-                val current = working(R.string.ai_working)
+                val current = working(context.getString(R.string.ai_working, service.title))
                 thread(name = "KivBoard-ai") {
-                    val reply = askClaude(key, action, text.text)
+                    val reply = askAi(service, key, action, text.text)
                     main.post {
                         if (current == generation) when (reply) {
-                            is AiReply.Text -> result(text, reply.text) { aiChoices(text, key) }
-                            is AiReply.Failed -> failure(text, reply.message) { aiChoices(text, key) }
+                            is AiReply.Text -> result(text, reply.text) { aiChoices(text, service, key) }
+                            is AiReply.Failed -> failure(text, context.getString(reply.message, service.title)) { aiChoices(text, service, key) }
                         }
                     }
                 }
@@ -146,15 +147,15 @@ internal class AssistPanel(
         val engine = translator ?: OnDeviceTranslator(context).also { translator = it }
         val source = from
         val target = to
-        val current = working(R.string.translate_working)
+        val current = working(context.getString(R.string.translate_working))
         fun run() = engine.translate(source, target, text.text) { reply ->
             if (current != generation) return@translate
-            if (reply == null) failure(text, R.string.translate_failed) { translateChoices(text) }
+            if (reply == null) failure(text, context.getString(R.string.translate_failed)) { translateChoices(text) }
             else result(text, reply) { translateChoices(text) }
         }
         engine.missing(source, target) { missing ->
             if (current != generation) return@missing
-            if (missing == null) failure(text, R.string.translate_failed) { translateChoices(text) }
+            if (missing == null) failure(text, context.getString(R.string.translate_failed)) { translateChoices(text) }
             else if (missing.isEmpty()) run()
             else {
                 body.text = context.getString(R.string.translate_download, missing.joinToString(" + ", transform = ::languageName))
@@ -165,7 +166,7 @@ internal class AssistPanel(
                         actions.removeAllViews()
                         engine.download(source, target) { ok ->
                             if (current == generation) {
-                                if (ok) run() else failure(text, R.string.offline) { translateChoices(text) }
+                                if (ok) run() else failure(text, context.getString(R.string.offline)) { translateChoices(text) }
                             }
                         }
                     },
@@ -179,9 +180,9 @@ internal class AssistPanel(
         body.text = text.text
     }
 
-    private fun working(message: Int): Int {
+    private fun working(message: String): Int {
         actions.removeAllViews()
-        body.setText(message)
+        body.text = message
         return ++generation
     }
 
@@ -196,8 +197,8 @@ internal class AssistPanel(
         )
     }
 
-    private fun failure(text: AssistText, message: Int, back: () -> Unit) {
-        body.setText(message)
+    private fun failure(text: AssistText, message: String, back: () -> Unit) {
+        body.text = message
         choices(chip(context.getString(R.string.emoji_back)) { failureCleared(text); back() })
     }
 

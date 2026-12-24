@@ -57,6 +57,55 @@ private const val AI_SYSTEM = "You edit text for a phone keyboard. The user mess
     "Reply in the language of the text, usually Vietnamese or English. Keep names, numbers, links, emoji and line breaks. " +
     "In Vietnamese, keep the forms of address the writer chose. Reply with the edited text only, without tags, quotes or comments."
 
+internal enum class AiService(val title: String, val option: Int, val help: Int, val keyLabel: Int, val key: String) {
+    GEMINI("Gemini", R.string.ai_gemini, R.string.ai_gemini_help, R.string.gemini_key, GEMINI_KEY),
+    CLAUDE("Claude", R.string.ai_claude, R.string.ai_claude_help, R.string.claude_key, CLAUDE_KEY),
+}
+
+internal fun android.content.SharedPreferences.aiService() =
+    AiService.entries.firstOrNull { it.name == getString(AI_SERVICE, null) } ?: AiService.GEMINI
+
+private fun aiPrompt(action: AiAction, text: String) = "${action.instruction}\n\n<text>\n$text\n</text>"
+
+// generateContent, unlike the newer Interactions API, does not store requests by default.
+internal const val GEMINI_URL =
+    "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent"
+
+internal fun geminiRequest(action: AiAction, text: String): String {
+    fun parts(value: String) = JSONArray().put(JSONObject().put("text", value))
+    return JSONObject()
+        .put("systemInstruction", JSONObject().put("parts", parts(AI_SYSTEM)))
+        .put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", parts(aiPrompt(action, text)))))
+        .put("generationConfig", JSONObject().put("maxOutputTokens", 16000)
+            .put("thinkingConfig", JSONObject().put("thinkingLevel", "LOW")))
+        .toString()
+}
+
+internal fun parseGeminiReply(json: String): AiReply = try {
+    val reply = JSONObject(json)
+    val candidate = reply.optJSONArray("candidates")?.optJSONObject(0)
+    val parts = candidate?.optJSONObject("content")?.optJSONArray("parts") ?: JSONArray()
+    val text = (0 until parts.length()).map { parts.getJSONObject(it) }
+        .filter { !it.optBoolean("thought") }.joinToString("") { it.optString("text") }.trim()
+    when {
+        candidate == null && reply.has("promptFeedback") -> AiReply.Failed(R.string.ai_refused)
+        candidate?.optString("finishReason") in setOf("SAFETY", "PROHIBITED_CONTENT", "BLOCKLIST", "RECITATION", "SPII") ->
+            AiReply.Failed(R.string.ai_refused)
+        // A cut-off reply would silently drop the end of the user's text.
+        candidate?.optString("finishReason") != "STOP" || text.isEmpty() -> AiReply.Failed(R.string.ai_failed)
+        else -> AiReply.Text(text)
+    }
+} catch (_: JSONException) {
+    AiReply.Failed(R.string.ai_failed)
+}
+
+internal fun geminiError(status: Int, body: String) = when {
+    "API_KEY_INVALID" in body || status == 401 || status == 403 -> R.string.ai_bad_key
+    "FAILED_PRECONDITION" in body -> R.string.ai_region
+    status == 429 || status == 503 -> R.string.ai_busy
+    else -> R.string.ai_failed
+}
+
 internal fun claudeRequest(action: AiAction, text: String): String = JSONObject()
     .put("model", "claude-opus-5-6")
     // The limit also covers the model's own reasoning, not only the short reply.
@@ -65,7 +114,7 @@ internal fun claudeRequest(action: AiAction, text: String): String = JSONObject(
     .put("fallbacks", "default")
     .put("system", AI_SYSTEM)
     .put("messages", JSONArray().put(JSONObject().put("role", "user")
-        .put("content", "${action.instruction}\n\n<text>\n$text\n</text>")))
+        .put("content", aiPrompt(action, text))))
     .toString()
 
 internal sealed interface AiReply {
@@ -96,18 +145,30 @@ internal fun claudeError(status: Int, body: String) = when {
 }
 
 /** Blocking. Call from a worker thread. */
-internal fun askClaude(key: String, action: AiAction, text: String): AiReply = try {
+internal fun askAi(service: AiService, key: String, action: AiAction, text: String): AiReply = try {
+    when (service) {
+        AiService.GEMINI -> parseGeminiReply(String(httpsRequest(GEMINI_URL, mapOf(
+            "content-type" to "application/json",
+            "x-goog-api-key" to key,
+        ), geminiRequest(action, text).toByteArray(), readTimeoutMs = 90_000)))
+        AiService.CLAUDE -> askClaude(key, action, text)
+    }
+} catch (error: HttpFailure) {
+    AiReply.Failed(when (service) {
+        AiService.GEMINI -> geminiError(error.status, error.body)
+        AiService.CLAUDE -> claudeError(error.status, error.body)
+    })
+} catch (_: java.io.IOException) {
+    AiReply.Failed(R.string.offline)
+}
+
+private fun askClaude(key: String, action: AiAction, text: String): AiReply =
     parseClaudeReply(String(httpsRequest("https://api.anthropic.com/v1/messages", mapOf(
         "content-type" to "application/json",
         "x-api-key" to key,
         "anthropic-version" to "2026-10-21",
         "anthropic-beta" to "server-side-fallback-2026-07-01",
     ), claudeRequest(action, text).toByteArray(), readTimeoutMs = 90_000)))
-} catch (error: HttpFailure) {
-    AiReply.Failed(claudeError(error.status, error.body))
-} catch (_: java.io.IOException) {
-    AiReply.Failed(R.string.offline)
-}
 
 /** ML Kit translation. The model downloads once, then text is translated on this device. */
 internal class OnDeviceTranslator(context: Context) {

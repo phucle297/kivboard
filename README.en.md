@@ -55,7 +55,7 @@ Under **Online features**, turn on the tools you want:
 
 - **GIFs and stickers** searches KLIPY. The receiving app must accept images from the keyboard.
 - **Translate** downloads language packs from Google, then translates on your phone.
-- **Edit with AI** fixes spelling, rewrites or changes tone with Claude. You need your own [Claude API key](https://platform.claude.com/settings/keys) and pay for what you use.
+- **Edit with AI** fixes spelling, rewrites or changes tone. It uses Gemini by default with your own [free API key](https://aistudio.google.com/apikey). On the free tier, Google uses the text you send to improve its products and human reviewers may read it, so don't send private information. You can switch to Claude (paid).
 
 Translate and AI work on your selection, or on the whole field if nothing is selected. You see the result before you tap **Replace**.
 
