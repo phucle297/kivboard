@@ -43,10 +43,9 @@ internal fun isEmailField(type: Int, hint: CharSequence?): Boolean {
 internal fun sentenceStart(before: CharSequence?): Boolean {
     val text = before?.trimEnd { it != '\n' && it.isWhitespace() } ?: return false
     if (text.isEmpty()) return true
-    // A dot inside an address can also occur in a normal message editor.
-    if (text.last() == '.' && text.length == before.length &&
-        '@' in text.takeLastWhile { !it.isWhitespace() }) return false
-    return text.last() in ".!?\n"
+    if (text.last() == '\n') return true
+    // Without a space, the mark may sit inside an address or a number, such as abc.com or 3.5.
+    return text.length < before.length && text.last() in ".!?"
 }
 
 internal fun editorPolicy(type: Int, options: Int): EditorPolicy {
