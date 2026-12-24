@@ -80,6 +80,8 @@ internal class TypingBar(
         setOnClickListener { pasteCopied() }
     }
     private var canPasteCopied = false
+    // Next-word guesses leave room for Paste. A word being typed does not.
+    private var predicting = true
     // The arrow swaps autofill suggestions for the tools until new suggestions arrive.
     private var toolsOverAutofill = false
     private val options = button(context.getString(if (hasHideKey) R.string.dismiss_on else R.string.dismiss_off), 14f, true).apply {
@@ -176,7 +178,7 @@ internal class TypingBar(
     }
 
     fun showWords(word: String, suggestions: List<String>) {
-        val predicting = word.isEmpty()
+        predicting = word.isEmpty()
         val replacement = suggestions.getOrNull(if (predicting) 1 else 0)
         alternative.text = suggestions.getOrNull(if (predicting) 2 else 1).orEmpty()
         alternative.visibility = if (alternative.text.isEmpty()) GONE else VISIBLE
@@ -198,7 +200,7 @@ internal class TypingBar(
         val hasWord = typed.text.isNotEmpty()
         val filling = autofill.childCount > 0 && !hasWord && !toolsOverAutofill
         autofillStrip.visibility = if (filling) VISIBLE else GONE
-        paste.visibility = if (canPasteCopied && !hasWord && !filling) VISIBLE else GONE
+        paste.visibility = if (canPasteCopied && predicting && !filling) VISIBLE else GONE
         val showTools = open && !filling
         toggle.rotation = if (showTools) 0f else 180f
         toggle.contentDescription = context.getString(if (showTools) R.string.tools_hide else R.string.tools_show)

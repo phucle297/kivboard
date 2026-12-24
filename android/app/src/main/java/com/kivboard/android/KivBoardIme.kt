@@ -736,6 +736,7 @@ class KivBoardIme : InputMethodService() {
         if (writeWord(connection, "$word ")) {
             remember(word)
             composing = ""
+            dismissPaste()
         }
     }
 
@@ -819,7 +820,10 @@ class KivBoardIme : InputMethodService() {
             else -> decoded
         }
         val text = if (composing.isEmpty()) "$word " else "$composing $word "
-        if (writeWord(connection, text)) composing = ""
+        if (writeWord(connection, text)) {
+            composing = ""
+            dismissPaste()
+        }
     }
 
     private fun dismissPaste() {
