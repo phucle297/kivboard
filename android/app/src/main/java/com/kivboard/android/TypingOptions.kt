@@ -69,14 +69,17 @@ internal fun Activity.editShortcuts(prefs: SharedPreferences) {
 
 internal fun Activity.editToolbar(prefs: SharedPreferences) {
     val order = toolbarOrder(prefs.getString(TOOLS, null)).toMutableList()
-    val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+    val panel = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(pixels(24), pixels(8), pixels(20), 0)
+    }
     fun render() {
         panel.removeAllViews()
         for ((i, tool) in order.withIndex()) {
             val row = LinearLayout(this).apply { gravity = android.view.Gravity.CENTER_VERTICAL }
             row.addView(android.widget.TextView(this).apply {
                 setText(tool.label)
-                setPadding(pixels(20), 0, 0, 0)
+                textSize = 16f
             }, LinearLayout.LayoutParams(0, -2, 1f))
             for (step in listOf(-1, 1)) {
                 row.addView(android.widget.Button(this).apply {

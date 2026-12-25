@@ -89,7 +89,7 @@ class TypingSettings : Activity() {
     private val canvasColor get() = if (dark) 0xFF10151B.toInt() else 0xFFF2F4F8.toInt()
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        if (dark) setTheme(android.R.style.Theme_Material_NoActionBar)
+        if (dark) setTheme(R.style.Settings_Dark)
         super.onCreate(savedInstanceState)
         preferences.migrateLayouts()
         preferences.removeAiSettings()
@@ -393,7 +393,7 @@ class TypingSettings : Activity() {
             addLanguage = actionButton(getString(R.string.languages_add)).apply {
                 setOnClickListener { chooseLanguage() }
             }
-            addView(addLanguage, -1, -2)
+            addView(addLanguage)
             packStatus = TextView(context).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
             addView(packStatus)
         }
@@ -437,21 +437,24 @@ class TypingSettings : Activity() {
     private fun actionButton(label: String) = Button(this, null, android.R.attr.borderlessButtonStyle).apply {
         text = label
         isAllCaps = false
-        textSize = 15f
+        textSize = 14f
         setTypeface(typeface, Typeface.BOLD)
         val enabledStates = arrayOf(intArrayOf(android.R.attr.state_enabled), intArrayOf())
         setTextColor(ColorStateList(enabledStates,
             intArrayOf(palette.ink, if (dark) 0xFF9BA8B8.toInt() else 0xFF5B6470.toInt())))
-        fun shape() = GradientDrawable().apply { cornerRadius = dp(12).toFloat() }
+        fun shape() = GradientDrawable().apply { cornerRadius = dp(8).toFloat() }
         val fill = shape().apply {
             color = ColorStateList(enabledStates,
                 intArrayOf(palette.fill, if (dark) 0xFF2B343F.toInt() else 0xFFE9ECF1.toInt()))
         }
         // The inset separates stacked buttons while the whole height stays tappable.
         background = InsetDrawable(RippleDrawable(ColorStateList.valueOf(palette.ripple), fill,
-            shape().apply { setColor(-1) }), 0, dp(4), 0, dp(4))
-        setPadding(dp(16), dp(10), dp(16), dp(10))
-        minHeight = dp(56)
+            shape().apply { setColor(-1) }), 0, dp(7), 0, dp(7))
+        setPadding(dp(16), dp(12), dp(16), dp(12))
+        minHeight = dp(48)
+        minimumHeight = dp(48)
+        // As wide as the label: a full-width button is too heavy next to the switches.
+        layoutParams = LinearLayout.LayoutParams(-2, -2)
     }
 
     private fun addableLanguages(): List<KeyboardLanguage> {

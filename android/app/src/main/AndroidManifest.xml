@@ -28,9 +28,9 @@
         </provider>
         <activity android:name=".LayoutSettings" android:exported="false"
             android:label="@string/layout_title"
-            android:theme="@android:style/Theme.Material.Light.NoActionBar" />
+            android:theme="@style/Settings" />
         <activity android:name=".TypingSettings" android:exported="true"
-            android:theme="@android:style/Theme.Material.Light.NoActionBar">
+            android:theme="@style/Settings">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

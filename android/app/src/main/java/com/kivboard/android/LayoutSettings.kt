@@ -43,7 +43,7 @@ class LayoutSettings : Activity() {
     private fun dp(value: Int) = (resources.displayMetrics.density * value).roundToInt()
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        if (palette.dark) setTheme(android.R.style.Theme_Material_NoActionBar)
+        if (palette.dark) setTheme(R.style.Settings_Dark)
         super.onCreate(savedInstanceState)
         customRows = parseLetterRows(savedInstanceState?.getString(LETTER_LAYOUT)
             ?: preferences.getString(language.rowsKey, null)) ?: language.layout
@@ -104,11 +104,11 @@ class LayoutSettings : Activity() {
         }, LinearLayout.LayoutParams(-1, 0, 1f))
         applyButton = Button(this, null, android.R.attr.borderlessButtonStyle).apply {
             isAllCaps = false
-            textSize = 16f
+            textSize = 15f
             setTextColor(palette.onAccent)
             setTypeface(typeface, Typeface.BOLD)
             background = rounded(palette.accent)
-            minHeight = dp(50)
+            minHeight = dp(48)
             setOnClickListener {
                 val edit = preferences.edit().putString(language.modeKey, selected)
                 if (selected == CUSTOM_LAYOUT) edit.putString(language.rowsKey, customRows.joinToString("\n"))
