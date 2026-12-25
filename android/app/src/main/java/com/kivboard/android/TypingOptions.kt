@@ -9,6 +9,9 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 
 internal const val VNI = "vni"
+
+/** VNI needs digits, so it shows the number row until the user sets the switch themselves. */
+internal fun android.content.SharedPreferences.showsNumberRow() = getBoolean(NUMBER_ROW, getBoolean(VNI, false))
 internal const val HAND = "hand"
 internal const val SWIPE_DELETE = "swipe_delete"
 internal const val SHORTCUTS = "shortcuts"

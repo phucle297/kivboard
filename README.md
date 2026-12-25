@@ -39,7 +39,7 @@ Mỗi lần push lên `main`, [Android release APK](https://github.com/phucle297
 
 Bật **Bàn phím → Hiện hàng phím số** để thêm `1–0` phía trên hàng chữ. Tùy chọn này mặc định tắt.
 
-Trong **Gõ phím**, bật **Gõ VNI với hàng số** để dùng phím số khi bàn phím tiếng Việt đang hoạt động. Ví dụ, `tie61ng` → `tiếng`. Gõ lặp chữ số để bỏ dấu và lấy lại số, như `a11` → `a1`. Từ không phải âm tiết tiếng Việt giữ nguyên số, như `covid19`. Mặc định dùng Telex, với `w` → `ư`, `W` → `Ư`, `ww` → `w` và `duawf` → `dừa`.
+Trong **Ngôn ngữ và bố cục**, chạm **Tiếng Việt** rồi chọn **VNI** để gõ dấu bằng phím số. Hàng phím số tự hiện khi chọn VNI, và bạn có thể tắt bằng **Hiện hàng phím số**. Ví dụ, `tie61ng` → `tiếng`. Gõ lặp chữ số để bỏ dấu và lấy lại số, như `a11` → `a1`. Từ không phải âm tiết tiếng Việt giữ nguyên số, như `covid19`. Mặc định dùng Telex, với `w` → `ư`, `W` → `Ư`, `ww` → `w` và `duawf` → `dừa`.
 
 Ở chế độ VI, bàn phím ưu tiên Telex khi bạn gõ dấu ngay sau nguyên âm, kể cả khi chuỗi phím trùng với một từ tiếng Anh. Ví dụ, `his` → `hí`, `His` → `Hí`, `thee` → `thê`, `how` → `hơ` và `howr` → `hở`. Gõ lặp phím vừa dùng để lấy lại chữ gốc, như `hiss` → `his`, `theee` → `thee` hoặc `howw` → `how`.
 

@@ -5,6 +5,8 @@ import android.app.AlertDialog
 import android.content.res.ColorStateList
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.InsetDrawable
+import android.graphics.drawable.RippleDrawable
 import android.os.Build
 import android.os.Bundle
 import android.speech.ModelDownloadListener
@@ -36,9 +38,8 @@ class TypingSettings : Activity() {
     private lateinit var editLanguages: Button
     private lateinit var addLanguage: Button
     private lateinit var dismissKeySwitch: Switch
-    private lateinit var vniSwitch: Switch
+    private lateinit var numberRowSwitch: Switch
     private val dismissKeyListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
-        if (key == VNI) renderLanguages()
         if (key == "hide_keyboard_key") dismissKeySwitch.isChecked = prefs.getBoolean(key, false)
     }
     private var editingLanguages = false
@@ -84,6 +85,7 @@ class TypingSettings : Activity() {
     private val cardColor get() = if (dark) palette.surface else -1
     private val ink get() = if (dark) 0xFFF1F4F8.toInt() else 0xFF20242C.toInt()
     private val accent get() = palette.accent
+    private val dangerInk get() = if (dark) 0xFFFFDAD6.toInt() else 0xFF8C1D18.toInt()
     private val canvasColor get() = if (dark) 0xFF10151B.toInt() else 0xFFF2F4F8.toInt()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -110,36 +112,16 @@ class TypingSettings : Activity() {
                     setAccessibilityHeadingCompat()
                 })
             })
-            section(getString(R.string.hitbox_title)) {
-                addView(TextView(context).apply {
-                    text = getString(R.string.hitbox_body)
-                    setTextColor(ink)
-                    textSize = 15f
-                    setPadding(0, dp(6), 0, dp(10))
-                })
-                addView(TextView(context).apply {
-                    setText(R.string.local_title)
-                    setTextColor(palette.accentText)
-                    setTypeface(typeface, Typeface.BOLD)
-                    textSize = 16f
-                })
-                addView(TextView(context).apply {
-                    setText(R.string.local_body)
-                    setTextColor(ink)
-                    textSize = 14f
-                    setPadding(0, dp(4), 0, 0)
-                })
-            }
             addLanguageSettings(this)
             section(getString(R.string.section_keyboard)) {
                 addView(preferenceSwitch(getString(R.string.show_toolbar), "show_typing_bar", true))
-                addView(languageAction(getString(R.string.toolbar_order)).apply {
+                addView(actionButton(getString(R.string.toolbar_order)).apply {
                     setOnClickListener { editToolbar(preferences) }
                 })
                 addView(preferenceSwitch(getString(R.string.paste_suggestion), PASTE_SUGGESTION, true))
                 addView(TextView(context).apply { setText(R.string.paste_suggestion_help) })
                 val hands = arrayOf(R.string.hand_off, R.string.hand_left, R.string.hand_right).map { getString(it) }.toTypedArray()
-                addView(languageAction(getString(R.string.one_hand)).apply {
+                addView(actionButton(getString(R.string.one_hand)).apply {
                     setOnClickListener {
                         AlertDialog.Builder(context).setTitle(R.string.one_hand)
                             .setSingleChoiceItems(hands, preferences.getInt(HAND, 0)) { dialog, index ->
@@ -148,8 +130,9 @@ class TypingSettings : Activity() {
                             }.show()
                     }
                 })
-                addView(preferenceSwitch(getString(R.string.number_row), NUMBER_ROW))
-                addView(languageAction(getString(R.string.reset_touch)).apply {
+                numberRowSwitch = preferenceSwitch(getString(R.string.number_row), NUMBER_ROW, preferences.showsNumberRow())
+                addView(numberRowSwitch)
+                addView(actionButton(getString(R.string.reset_touch)).apply {
                     setOnClickListener {
                         AlertDialog.Builder(context).setTitle(R.string.reset_touch).setMessage(R.string.reset_touch_help)
                             .setNegativeButton(android.R.string.cancel, null)
@@ -172,10 +155,8 @@ class TypingSettings : Activity() {
                 })
             }
             section(getString(R.string.section_typing)) {
-            vniSwitch = preferenceSwitch(getString(R.string.vni), VNI)
-            addView(vniSwitch)
             addView(preferenceSwitch(getString(R.string.swipe_delete), SWIPE_DELETE))
-            addView(languageAction(getString(R.string.shortcuts)).apply {
+            addView(actionButton(getString(R.string.shortcuts)).apply {
                 setOnClickListener { editShortcuts(preferences) }
             })
             addView(preferenceSwitch(getString(R.string.autocorrect), "correction"))
@@ -188,8 +169,7 @@ class TypingSettings : Activity() {
             addView(TextView(context).apply { text = getString(R.string.glide_help) })
             }
             section(getString(R.string.section_dictionary)) {
-            val clear = Button(context).apply {
-                text = getString(R.string.clear_learned)
+            val clear = actionButton(getString(R.string.clear_learned)).apply {
                 isEnabled = preferences.getBoolean("personalization", false)
                 setOnClickListener {
                     preferences.edit().clearTypingHistory().apply()
@@ -212,9 +192,8 @@ class TypingSettings : Activity() {
             addView(TextView(context).apply {
                 text = getString(R.string.voice_help)
             })
-            addView(Button(context).apply {
+            addView(actionButton(getString(if (hasDictation()) R.string.mic_access else R.string.speech_unavailable)).apply {
                 isEnabled = context.hasDictation()
-                text = getString(if (isEnabled) R.string.mic_access else R.string.speech_unavailable)
                 setOnClickListener {
                     if (!context.hasMicPermission()) {
                         requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), 16)
@@ -229,8 +208,7 @@ class TypingSettings : Activity() {
                     accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
                 }
                 for ((language, telex) in listOf(getString(R.string.language_vi) to true, getString(R.string.language_en) to false)) {
-                    addView(Button(context).apply {
-                        text = getString(R.string.download_pack, language)
+                    addView(actionButton(getString(R.string.download_pack, language)).apply {
                         setOnClickListener { downloadSpeechPack(language, telex, status) }
                     })
                 }
@@ -264,8 +242,7 @@ class TypingSettings : Activity() {
             }
             section(getString(R.string.highlight_color)) { addHighlightPicker(this) }
             section(getString(R.string.section_manage)) {
-            addView(Button(context).apply {
-                setText(R.string.dictionary_credits)
+            addView(actionButton(getString(R.string.dictionary_credits)).apply {
                 setOnClickListener {
                     val credits = assets.open("tatoeba.txt").bufferedReader().use { it.readLines() }
                     android.app.AlertDialog.Builder(context)
@@ -275,8 +252,7 @@ class TypingSettings : Activity() {
                         .show()
                 }
             })
-            addView(Button(context).apply {
-                text = getString(R.string.privacy_policy)
+            addView(actionButton(getString(R.string.privacy_policy)).apply {
                 setOnClickListener {
                     android.app.AlertDialog.Builder(context)
                         .setMessage(assets.open("privacy.txt").bufferedReader().use { it.readText() })
@@ -291,15 +267,14 @@ class TypingSettings : Activity() {
                         }.show()
                 }
             })
-            addView(Button(context).apply {
-                text = getString(R.string.app_info)
+            addView(actionButton(getString(R.string.app_info)).apply {
                 setOnClickListener {
                     startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                         android.net.Uri.parse("package:$packageName")))
                 }
             })
-            addView(Button(context).apply {
-                text = getString(R.string.reset_settings)
+            addView(actionButton(getString(R.string.reset_settings)).apply {
+                setTextColor(dangerInk)
                 setOnClickListener {
                     android.app.AlertDialog.Builder(context)
                         .setTitle(R.string.reset_title)
@@ -343,6 +318,10 @@ class TypingSettings : Activity() {
     override fun onStart() {
         super.onStart()
         dismissKeySwitch.isChecked = preferences.getBoolean("hide_keyboard_key", false)
+        // The language page can change this default. Showing it must not save it as the user's choice.
+        numberRowSwitch.setOnCheckedChangeListener(null)
+        numberRowSwitch.isChecked = preferences.showsNumberRow()
+        numberRowSwitch.setOnCheckedChangeListener { _, checked -> preferences.edit().putBoolean(NUMBER_ROW, checked).apply() }
         preferences.registerOnSharedPreferenceChangeListener(dismissKeyListener)
         delivery.registerListener(packListener)
         renderLanguages()
@@ -375,8 +354,6 @@ class TypingSettings : Activity() {
     private fun renderLanguages(message: String? = null) {
         vietnameseAvailable = vietnameseCorpus() != null
         val enabled = preferences.enabledLanguages(vietnameseAvailable)
-        val vi = KeyboardLanguage.VI in enabled
-        vniSwitch.visibility = if (vi) View.VISIBLE else View.GONE
         editLanguages.setText(if (editingLanguages) R.string.languages_done else R.string.languages_edit)
         editLanguages.isEnabled = editingLanguages || enabled.size > 1
         languageList.removeAllViews()
@@ -390,8 +367,8 @@ class TypingSettings : Activity() {
                     else -> getString(R.string.vietnamese_pack_title)
                 }
                 addView(layoutPicker(language, title), LinearLayout.LayoutParams(0, -2, 1f))
-                if (editingLanguages && enabled.size > 1) addView(languageAction(getString(R.string.languages_remove)).apply {
-                    setTextColor(if (dark) 0xFFFFB4AB.toInt() else 0xFF9C302A.toInt())
+                if (editingLanguages && enabled.size > 1) addView(actionButton(getString(R.string.languages_remove)).apply {
+                    setTextColor(dangerInk)
                     contentDescription = "${getString(R.string.languages_remove)} $title"
                     setOnClickListener { updateLanguage(language, add = false) }
                 })
@@ -404,7 +381,7 @@ class TypingSettings : Activity() {
     }
 
     private fun addLanguageSettings(panel: LinearLayout) = with(panel) {
-        editLanguages = languageAction(getString(R.string.languages_edit)).apply {
+        editLanguages = actionButton(getString(R.string.languages_edit)).apply {
             setOnClickListener {
                 editingLanguages = !editingLanguages
                 renderLanguages()
@@ -413,8 +390,7 @@ class TypingSettings : Activity() {
         section(getString(R.string.languages_title), editLanguages) {
             languageList = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
             addView(languageList)
-            addLanguage = languageAction(getString(R.string.languages_add)).apply {
-                gravity = Gravity.START or Gravity.CENTER_VERTICAL
+            addLanguage = actionButton(getString(R.string.languages_add)).apply {
                 setOnClickListener { chooseLanguage() }
             }
             addView(addLanguage, -1, -2)
@@ -436,7 +412,7 @@ class TypingSettings : Activity() {
     private fun keyButton(name: Int, key: String): Button {
         val secrets = SecretStore(preferences)
         fun title() = if (secrets.has(key)) getString(R.string.key_set, getString(name)) else getString(name)
-        return languageAction(title()).apply {
+        return actionButton(title()).apply {
             setOnClickListener {
                 val field = EditText(context).apply {
                     inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
@@ -458,12 +434,24 @@ class TypingSettings : Activity() {
         }
     }
 
-    private fun languageAction(label: String) = Button(this, null, android.R.attr.borderlessButtonStyle).apply {
+    private fun actionButton(label: String) = Button(this, null, android.R.attr.borderlessButtonStyle).apply {
         text = label
         isAllCaps = false
-        setTextColor(ColorStateList(arrayOf(intArrayOf(android.R.attr.state_enabled), intArrayOf()),
-            intArrayOf(palette.accentText, if (dark) 0xFF9BA8B8.toInt() else 0xFF667672.toInt())))
-        minHeight = dp(48)
+        textSize = 15f
+        setTypeface(typeface, Typeface.BOLD)
+        val enabledStates = arrayOf(intArrayOf(android.R.attr.state_enabled), intArrayOf())
+        setTextColor(ColorStateList(enabledStates,
+            intArrayOf(palette.ink, if (dark) 0xFF9BA8B8.toInt() else 0xFF5B6470.toInt())))
+        fun shape() = GradientDrawable().apply { cornerRadius = dp(12).toFloat() }
+        val fill = shape().apply {
+            color = ColorStateList(enabledStates,
+                intArrayOf(palette.fill, if (dark) 0xFF2B343F.toInt() else 0xFFE9ECF1.toInt()))
+        }
+        // The inset separates stacked buttons while the whole height stays tappable.
+        background = InsetDrawable(RippleDrawable(ColorStateList.valueOf(palette.ripple), fill,
+            shape().apply { setColor(-1) }), 0, dp(4), 0, dp(4))
+        setPadding(dp(16), dp(10), dp(16), dp(10))
+        minHeight = dp(56)
     }
 
     private fun addableLanguages(): List<KeyboardLanguage> {
@@ -478,7 +466,9 @@ class TypingSettings : Activity() {
         val choices = addableLanguages().sortedBy { it.localName(locale) }
         val labels = choices.associateWith {
             val local = it.localName(locale)
-            val title = if (it.title.equals(local, ignoreCase = true)) it.title else "${it.title} · $local"
+            // Telex or VNI is chosen on the language page, after adding it.
+            val name = if (it == KeyboardLanguage.VI) "Tiếng Việt" else it.title
+            val title = if (name.equals(local, ignoreCase = true)) name else "$name · $local"
             if (it == KeyboardLanguage.VI && !vietnameseAvailable) "$title · Google Play" else title
         }
         val adapter = ArrayAdapter<String>(this, android.R.layout.simple_list_item_1)
@@ -618,10 +608,7 @@ class TypingSettings : Activity() {
                     palette.custom == null && palette.highlight == color, color)
             }
         })
-        addView(Button(context, null, android.R.attr.borderlessButtonStyle).apply {
-            setText(R.string.add_color_button)
-            isAllCaps = false
-            setTextColor(palette.accentText)
+        addView(actionButton(getString(R.string.add_color_button)).apply {
             setOnClickListener { editColor(null) }
         })
         if (saved.isNotEmpty()) {
@@ -760,7 +747,7 @@ class TypingSettings : Activity() {
             setSize(dp(44), dp(24))
             cornerRadius = dp(12).toFloat()
         }
-        thumbDrawable = object : android.graphics.drawable.InsetDrawable(GradientDrawable().apply {
+        thumbDrawable = object : InsetDrawable(GradientDrawable().apply {
             setColor(-1)
             setSize(dp(18), dp(18))
             shape = GradientDrawable.OVAL

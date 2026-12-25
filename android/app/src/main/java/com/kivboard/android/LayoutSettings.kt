@@ -34,6 +34,8 @@ class LayoutSettings : Activity() {
     private val palette by lazy { keyboardTheme(preferences) }
     private val paper get() = if (palette.dark) 0xFF10151B.toInt() else 0xFFF2F4F8.toInt()
     private val cards = mutableMapOf<String, Pair<View, TextView>>()
+    private val methodCards = mutableMapOf<Boolean, Pair<View, TextView>>()
+    private var vni = false
     private lateinit var applyButton: Button
     private lateinit var customPreview: LayoutPreview
     private lateinit var selected: String
@@ -58,7 +60,8 @@ class LayoutSettings : Activity() {
                 contentDescription = getString(R.string.emoji_back)
                 setOnClickListener { finish() }
             }, dp(48), dp(48))
-            addView(label("${getString(R.string.layout_title)} · ${language.tag.uppercase()}", 20f).apply {
+            addView(label(if (language == KeyboardLanguage.VI) "Tiếng Việt" else
+                "${getString(R.string.layout_title)} · ${language.tag.uppercase()}", 20f).apply {
                 if (Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true
             })
         })
@@ -66,6 +69,7 @@ class LayoutSettings : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(10), 0, dp(10), 0)
         }
+        if (language == KeyboardLanguage.VI) addVietnameseOptions(content)
         content.addView(option(BY_LANGUAGE, R.string.layout_auto_hint), margins())
         if (!language.latin) {
             content.addView(LayoutPreview(this, palette).apply { rows = language.layout }, margins())
@@ -108,6 +112,7 @@ class LayoutSettings : Activity() {
             setOnClickListener {
                 val edit = preferences.edit().putString(language.modeKey, selected)
                 if (selected == CUSTOM_LAYOUT) edit.putString(language.rowsKey, customRows.joinToString("\n"))
+                if (language == KeyboardLanguage.VI) edit.putBoolean(VNI, vni)
                 edit.apply()
                 finish()
             }
@@ -126,11 +131,14 @@ class LayoutSettings : Activity() {
                 WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
             window.insetsController?.setSystemBarsAppearance(if (palette.dark) 0 else light, light)
         }
+        vni = savedInstanceState?.getBoolean(VNI) ?: preferences.getBoolean(VNI, false)
+        if (methodCards.isNotEmpty()) highlight(methodCards, vni)
         select(savedInstanceState?.getString(LETTER_LAYOUT_MODE) ?: preferences.layoutMode(language))
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putString(LETTER_LAYOUT_MODE, selected)
+        outState.putBoolean(VNI, vni)
         outState.putString(LETTER_LAYOUT, customRows.joinToString("\n"))
         super.onSaveInstanceState(outState)
     }
@@ -191,11 +199,27 @@ class LayoutSettings : Activity() {
 
     private fun select(mode: String) {
         selected = mode
-        applyButton.text = getString(R.string.layout_apply, layoutTitle(mode))
+        highlight(cards, mode)
+        showApply()
+    }
+
+    private fun selectMethod(useVni: Boolean) {
+        vni = useVni
+        highlight(methodCards, useVni)
+        showApply()
+    }
+
+    private fun showApply() {
+        val layout = layoutTitle(selected)
+        applyButton.text = getString(R.string.layout_apply,
+            if (language == KeyboardLanguage.VI) "${if (vni) "VNI" else "Telex"} · $layout" else layout)
+    }
+
+    private fun <T> highlight(options: Map<T, Pair<View, TextView>>, chosen: T) {
         val neutral = if (palette.dark) 0xFF8594A3.toInt() else 0xFFB4BDCA.toInt()
-        for ((name, pair) in cards) {
+        for ((name, pair) in options) {
             val (card, check) = pair
-            val active = name == mode
+            val active = name == chosen
             card.isSelected = active
             card.background = rounded(if (palette.dark) palette.letter else -1).apply {
                 if (active) setStroke(dp(2), palette.accentText)
@@ -206,6 +230,40 @@ class LayoutSettings : Activity() {
             }
             check.text = if (active) "✓" else ""
         }
+    }
+
+    private fun heading(title: Int) = label(getString(title), 16f).apply {
+        setPadding(dp(8), dp(10), dp(8), dp(2))
+        if (Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true
+    }
+
+    private fun addVietnameseOptions(panel: LinearLayout) {
+        panel.addView(heading(R.string.typing_method))
+        panel.addView(LinearLayout(this).apply {
+            for ((useVni, name, hint) in listOf(Triple(false, "Telex", R.string.telex_hint), Triple(true, "VNI", R.string.vni_hint))) {
+                val check = indicator()
+                val card = LinearLayout(context).apply {
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(dp(13), dp(12), dp(13), dp(12))
+                    isFocusable = true
+                    contentDescription = "$name. ${getString(hint)}"
+                    setOnClickListener { selectMethod(useVni) }
+                    addView(LinearLayout(context).apply {
+                        orientation = LinearLayout.VERTICAL
+                        addView(label(name, 16f))
+                        addView(TextView(context).apply {
+                            setText(hint)
+                            textSize = 13f
+                            setTextColor(if (palette.dark) 0xFFBFCCD9.toInt() else 0xFF596373.toInt())
+                        })
+                    }, LinearLayout.LayoutParams(0, -2, 1f))
+                    addView(check, dp(19), dp(19))
+                }
+                methodCards[useVni] = card to check
+                addView(card, margins(1f))
+            }
+        })
+        panel.addView(heading(R.string.layout_title))
     }
 
     private fun editCustom() {

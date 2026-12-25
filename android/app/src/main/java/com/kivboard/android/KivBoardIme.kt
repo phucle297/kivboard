@@ -46,7 +46,7 @@ class KivBoardIme : InputMethodService() {
     private var undo: SpaceUndo? = null
     private val vni get() = telex && preferences.getBoolean(VNI, false)
     private val inputMode get() = if (vni) 2 else if (telex) 1 else 0
-    private fun numberRow() = vni || preferences.getBoolean(NUMBER_ROW, false)
+    private fun numberRow() = preferences.showsNumberRow()
     private fun hand() = if (isLandscape() || numberPad != null) 0 else preferences.getInt(HAND, 0)
     private var currentHand = 0
     private var currentAction = 0

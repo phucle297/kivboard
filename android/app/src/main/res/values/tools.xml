@@ -2,7 +2,9 @@
     <string name="emoji_delete">Delete</string>
     <string name="pin_clip">Pin until deleted</string>
     <string name="unpin_clip">Unpin</string>
-    <string name="vni">Vietnamese VNI with number row</string>
+    <string name="typing_method">Typing method</string>
+    <string name="telex_hint" translatable="false">tieengs → tiếng</string>
+    <string name="vni_hint" translatable="false">tie61ng → tiếng</string>
     <string name="swipe_delete">Swipe left on Delete to remove a word</string>
     <string name="shortcuts">Text shortcuts</string>
     <string name="shortcut_example">brb=Be right back</string>

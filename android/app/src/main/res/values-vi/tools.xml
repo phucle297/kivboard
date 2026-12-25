@@ -2,7 +2,7 @@
     <string name="emoji_delete">Xóa</string>
     <string name="pin_clip">Ghim đến khi xóa</string>
     <string name="unpin_clip">Bỏ ghim</string>
-    <string name="vni">Gõ VNI với hàng số</string>
+    <string name="typing_method">Kiểu gõ</string>
     <string name="swipe_delete">Vuốt phím xóa sang trái để xóa một từ</string>
     <string name="shortcuts">Gõ tắt</string>
     <string name="shortcut_example">dc=địa chỉ</string>

@@ -39,7 +39,7 @@ To try KivBoard on an emulator, install the debug APK, enable KivBoard in Androi
 
 Turn on **Keyboard → Show number row** to add `1–0` above the letters. This setting is off by default.
 
-With Vietnamese active, enable **Vietnamese VNI with number row** to use numeric modifiers, for example `tie61ng` → `tiếng`. Repeat a digit to remove the mark and type the number, as in `a11` → `a1`. Digits stay literal in words that are not Vietnamese syllables, such as `covid19`. Telex remains the default. Type `w` for `ư`, `W` for `Ư`, `ww` for a literal `w`, and `duawf` for `dừa`.
+Under **Languages and layouts**, tap **Tiếng Việt** and choose **VNI** to use numeric modifiers. The number row appears with VNI unless you turn off **Show number row**. For example, `tie61ng` → `tiếng`. Repeat a digit to remove the mark and type the number, as in `a11` → `a1`. Digits stay literal in words that are not Vietnamese syllables, such as `covid19`. Telex remains the default. Type `w` for `ư`, `W` for `Ư`, `ww` for a literal `w`, and `duawf` for `dừa`.
 
 In VI mode, a Telex modifier immediately after a vowel takes priority even when the keys spell an English word. For example, `his` → `hí`, `His` → `Hí`, `thee` → `thê`, `how` → `hơ` and `howr` → `hở`. Repeat the modifier to type the original letters, as in `hiss` → `his`, `theee` → `thee` or `howw` → `how`.
 
