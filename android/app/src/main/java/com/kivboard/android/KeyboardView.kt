@@ -253,13 +253,11 @@ internal class KeyboardView(
         val top = if (symbolPage) NUMBER_PAD_SYMBOLS else DIGITS.take(9).chunked(3)
         // Both pages share one button. updateKeys changes its label.
         val toggle = Key("#+=", symbolsCode, description = context.getString(R.string.key_more_symbols))
-        val quick = numberPadQuickKeys(pad)
         // The space left of Hide and Enter, so neither moves between fields or pages.
         val left = when {
-            symbolPage || quick.isEmpty() -> if (quick.isEmpty() && !hasHideKey) emptyList()
-                else List(if (pad.phone) 2 else 1) { null }
-            pad.phone -> quick.mapIndexed { index, char -> key(char, if (index == 0) 2 else 1) }
-            else -> quick.map { key(it, 2 / quick.length) }
+            pad.phone -> if (symbolPage) listOf(null, null) else listOf(key('+'), key('*', 1), key('#', 1))
+            hasHideKey -> listOf(null)
+            else -> emptyList()
         }
         return top.map { row -> row.map { key(it) } } + listOf(
             listOf(toggle, key(if (symbolPage) '!' else '0'),

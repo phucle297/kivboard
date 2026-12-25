@@ -254,12 +254,7 @@ class FeaturesTest {
         }
     }
 
-    @Test fun numberPadKeepsSignsNearDigitsAndRepeatsThemInSymbols() {
-        assertEquals("", numberPadQuickKeys(NumberPad(false, false)))
-        assertEquals("-", numberPadQuickKeys(NumberPad(true, false)))
-        assertEquals(".", numberPadQuickKeys(NumberPad(false, true)))
-        assertEquals("-.", numberPadQuickKeys(NumberPad(true, true)))
-        assertEquals("+*#", numberPadQuickKeys(NumberPad(false, false, phone = true)))
+    @Test fun numberPadSymbolsCoverSignsAndDecimalsOnce() {
         val symbols = NUMBER_PAD_SYMBOLS.joinToString("")
         // Each button is found by its character, so a page can't hold it twice.
         assertEquals(symbols.length, symbols.toSet().size)
@@ -271,13 +266,13 @@ class FeaturesTest {
         val number = InputType.TYPE_CLASS_NUMBER
         val signed = InputType.TYPE_NUMBER_FLAG_SIGNED
         val decimal = InputType.TYPE_NUMBER_FLAG_DECIMAL
-        assertEquals(NumberPad(false, false), numberPadFor(number))
-        assertEquals(NumberPad(false, false), numberPadFor(number or InputType.TYPE_NUMBER_VARIATION_PASSWORD))
-        assertEquals(NumberPad(true, false), numberPadFor(number or signed))
-        assertEquals(NumberPad(false, true), numberPadFor(number or decimal))
-        assertEquals(NumberPad(true, true), numberPadFor(number or signed or decimal))
+        assertEquals(NumberPad(phone = false), numberPadFor(number))
+        assertEquals(NumberPad(phone = false), numberPadFor(number or InputType.TYPE_NUMBER_VARIATION_PASSWORD))
+        assertEquals(NumberPad(phone = false), numberPadFor(number or signed))
+        assertEquals(NumberPad(phone = false), numberPadFor(number or decimal))
+        assertEquals(NumberPad(phone = false), numberPadFor(number or signed or decimal))
         assertNull(numberPadFor(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS))
-        assertEquals(NumberPad(false, false, phone = true), numberPadFor(InputType.TYPE_CLASS_PHONE))
+        assertEquals(NumberPad(phone = true), numberPadFor(InputType.TYPE_CLASS_PHONE))
         assertFalse(editorPolicy(InputType.TYPE_CLASS_PHONE, EditorInfo.IME_ACTION_SEARCH).compose)
         assertNull(numberPadFor(InputType.TYPE_CLASS_DATETIME))
         assertNull(numberPadFor(InputType.TYPE_NULL))
