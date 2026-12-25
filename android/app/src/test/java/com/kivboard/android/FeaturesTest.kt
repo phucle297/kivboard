@@ -254,6 +254,19 @@ class FeaturesTest {
         }
     }
 
+    @Test fun numberPadKeepsSignsNearDigitsAndRepeatsThemInSymbols() {
+        assertEquals("", numberPadQuickKeys(NumberPad(false, false)))
+        assertEquals("-", numberPadQuickKeys(NumberPad(true, false)))
+        assertEquals(".", numberPadQuickKeys(NumberPad(false, true)))
+        assertEquals("-.", numberPadQuickKeys(NumberPad(true, true)))
+        assertEquals("+*#", numberPadQuickKeys(NumberPad(false, false, phone = true)))
+        val symbols = NUMBER_PAD_SYMBOLS.joinToString("")
+        // Each button is found by its character, so a page can't hold it twice.
+        assertEquals(symbols.length, symbols.toSet().size)
+        assertTrue("#+-*/.".all { it in symbols })
+        assertFalse('!' in symbols)
+    }
+
     @Test fun numberPadFollowsNumericAndPhoneClasses() {
         val number = InputType.TYPE_CLASS_NUMBER
         val signed = InputType.TYPE_NUMBER_FLAG_SIGNED

@@ -16,6 +16,14 @@ internal fun numberPadFor(type: Int): NumberPad? {
     )
 }
 
+// These stay beside the digits because the field needs them often.
+internal fun numberPadQuickKeys(pad: NumberPad) = when {
+    pad.phone -> "+*#"
+    else -> (if (pad.signed) "-" else "") + (if (pad.decimal) "." else "")
+}
+
+internal val NUMBER_PAD_SYMBOLS = listOf("+-*/", "()=%", "#,.:")
+
 internal fun canPaste(type: Int) = type and InputType.TYPE_MASK_CLASS == InputType.TYPE_CLASS_TEXT
 
 internal fun canRecordClipboard(type: Int, options: Int): Boolean {

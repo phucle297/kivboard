@@ -248,25 +248,24 @@ internal class KeyboardView(
         ENTER, weight, actionLabel ?: context.getString(R.string.key_enter),
     )
 
-    private fun numericRows(pad: NumberPad): List<List<Key?>> {
-        val digits = DIGITS.take(9).chunked(3).map { row -> row.map { Key(it.toString(), it.code) } }
-        val backspace = Key("", BACKSPACE, description = context.getString(R.string.key_backspace))
-        val zero = Key("0", '0'.code)
-        val enter = enterKey()
-        if (pad.phone) {
-            return digits + listOf(
-                listOf(Key("*", '*'.code), zero, Key("#", '#'.code)),
-                listOfNotNull(Key("+", '+'.code), backspace,
-                    Key("", HIDE_KEYBOARD, description = context.getString(R.string.key_hide)).takeIf { hasHideKey }, enter),
-            )
+    private fun numericRows(pad: NumberPad, symbolPage: Boolean): List<List<Key?>> {
+        fun key(char: Char, weight: Int = 2) = Key(char.toString(), char.code, weight)
+        val top = if (symbolPage) NUMBER_PAD_SYMBOLS else DIGITS.take(9).chunked(3)
+        // Both pages share one button. updateKeys changes its label.
+        val toggle = Key("#+=", symbolsCode, description = context.getString(R.string.key_more_symbols))
+        val quick = numberPadQuickKeys(pad)
+        // The space left of Hide and Enter, so neither moves between fields or pages.
+        val left = when {
+            symbolPage || quick.isEmpty() -> if (quick.isEmpty() && !hasHideKey) emptyList()
+                else List(if (pad.phone) 2 else 1) { null }
+            pad.phone -> quick.mapIndexed { index, char -> key(char, if (index == 0) 2 else 1) }
+            else -> quick.map { key(it, 2 / quick.length) }
         }
-        if (!pad.signed && !pad.decimal && !hasHideKey) {
-            return digits + listOf(listOf(backspace, zero, enter))
-        }
-        return digits + listOf(
-            listOf(Key("-", '-'.code).takeIf { pad.signed }, zero,
-                Key(".", '.'.code).takeIf { pad.decimal }),
-            listOfNotNull(backspace, Key("", HIDE_KEYBOARD, description = context.getString(R.string.key_hide)).takeIf { hasHideKey }, enter),
+        return top.map { row -> row.map { key(it) } } + listOf(
+            listOf(toggle, key(if (symbolPage) '!' else '0'),
+                Key("", BACKSPACE, description = context.getString(R.string.key_backspace))),
+            left + listOfNotNull(
+                Key("", HIDE_KEYBOARD, description = context.getString(R.string.key_hide)).takeIf { hasHideKey }, enterKey()),
         )
     }
 
@@ -300,9 +299,12 @@ internal class KeyboardView(
     private var period: Button? = null
     private lateinit var space: Button
     private val mobile = MobileLayout(letterRows)
-    private val rows = if (numberPad != null) numericRows(numberPad) else textRows(mobile.rows, mobile.besideSpace)
-    private val symbolRows = if (numberPad != null || mobile.rows == letterRows && inputLanguage.latin)
-        rows else textRows(symbolSlotRows(letterRows))
+    private val rows = if (numberPad != null) numericRows(numberPad, symbolPage = false) else textRows(mobile.rows, mobile.besideSpace)
+    private val symbolRows = when {
+        numberPad != null -> numericRows(numberPad, symbolPage = true)
+        mobile.rows == letterRows && inputLanguage.latin -> rows
+        else -> textRows(symbolSlotRows(letterRows))
+    }
     // Put the 26 letters in symbol-slot order. Extra punctuation is only on ABC.
     private val keys = if (symbolRows === rows) rows.flatten().filterNotNull() else
         (symbolRows + rows).flatten().filterNotNull().distinctBy { it.code }
@@ -579,7 +581,7 @@ internal class KeyboardView(
                         shiftCode, BACKSPACE -> palette.modifier
                         ENTER -> if (done) palette.doneFill else palette.fill
                         in 'a'.code..'z'.code, in '0'.code..'9'.code, '*'.code, '#'.code, '+'.code, ' '.code, EMOJI, ','.code, '.'.code, '\''.code, ';'.code -> palette.letter
-                        else -> if (letterIndex >= 0) palette.letter else palette.action
+                        else -> if (letterIndex >= 0 || numberPad != null && key.code > 0) palette.letter else palette.action
                     })
                 }
                 backgroundTintList = null
@@ -683,10 +685,14 @@ internal class KeyboardView(
     }
 
     private fun updateKeys() {
-        if (numberPad != null) return
         if (symbolRows !== rows) {
             val slots = grid.keyCells
             for (i in keys.indices) getChildAt(i).visibility = if (slots[i] < 0) GONE else VISIBLE
+        }
+        if (numberPad != null) {
+            mode.text = if (symbols) "123" else "#+="
+            mode.contentDescription = context.getString(if (symbols) R.string.key_numbers else R.string.key_more_symbols)
+            return
         }
         for (i in marks) {
             val ch = keys[i].code.toChar()
