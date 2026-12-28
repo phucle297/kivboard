@@ -99,13 +99,12 @@ internal class PortraitKeys(width: Int, model: String) {
     val sidePadding = ((width - 1269 * scale) / 2).roundToInt()
     val letterWidth = (108 * scale).roundToInt()
     val shiftWidth = (146 * scale).roundToInt()
-    val spaceWidth = (607 * scale).roundToInt()
     val cornerRadius = 23 * scale
-    // Give Space 12 more reference pixels on its right edge. Move the
-    // visible edge and touch boundary together, keeping Return in place.
-    val spaceRowWeights = listOf(91, 91, 357, 61, 126)
+    // Period is as wide as emoji, so Space sits centred between them.
+    // Its extra width comes from Space, keeping Return in place.
+    val spaceRowWeights = listOf(91, 91, 327, 91, 126)
     // Split the emoji and period cells equally between Q and Z. Their faces
-    // use letterWidth, leaving 123, Space and Enter at the QWERTY widths.
+    // use letterWidth, leaving 123 and Enter at the QWERTY widths.
     val dvorakSpaceWeights = listOf(91, 76, 357, 76, 126)
     val gapX = (19 * scale).roundToInt()
     val gapY = rowHeight(100) - (135 * scale).roundToInt()
@@ -406,6 +405,37 @@ internal class KeyboardView(
         abstract val rollsOver: Boolean
         private var typed = false
 
+        // The key a tap near the edge types instead of this one. It shows the
+        // press, while this button keeps its own pressed flag to click.
+        private var showsOn: KeyButton? = null
+        private var shownFor = 0
+        open val pressTarget: KeyButton get() = this
+
+        override fun setPressed(pressed: Boolean) {
+            val target = if (pressed) pressTarget.takeIf { it !== this } else null
+            val old = showsOn
+            if (old !== target) {
+                showsOn = target
+                if (old != null) old.shownFor--
+                if (target != null) target.shownFor++
+                old?.refreshDrawableState()
+                target?.refreshDrawableState()
+                refreshDrawableState()
+            }
+            super.setPressed(pressed)
+        }
+
+        // Also runs from the superclass constructor, before the fields are set.
+        override fun onCreateDrawableState(extraSpace: Int): IntArray {
+            val lit = shownFor > 0 || isPressed && showsOn == null
+            if (lit == isPressed) return super.onCreateDrawableState(extraSpace)
+            val pressed = android.R.attr.state_pressed
+            if (lit) return mergeDrawableStates(super.onCreateDrawableState(extraSpace + 1), intArrayOf(pressed))
+            // Zeros end the list, so close the gap and pad the end.
+            val state = super.onCreateDrawableState(extraSpace)
+            return state.filter { it != pressed }.toIntArray().copyOf(state.size)
+        }
+
         override fun dispatchTouchEvent(event: MotionEvent): Boolean {
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
@@ -470,6 +500,9 @@ internal class KeyboardView(
                     shiftCode -> !symbols && !usesExtraShift
                     else -> true
                 }
+
+                override val pressTarget get() =
+                    if (symbols || selected == letterIndex) this else getChildAt(letters[selected]) as KeyButton
 
                 override fun touched(event: MotionEvent) {
                     if (letterIndex >= 0) {
@@ -1167,7 +1200,6 @@ internal class KeyboardView(
                 val gap = when (keys[i].code) {
                     shiftCode, BACKSPACE -> w - portrait.shiftWidth
                     in 'a'.code..'z'.code -> w - portrait.letterWidth
-                    ' '.code -> w - portrait.spaceWidth
                     in '0'.code..'9'.code -> w - portrait.letterWidth
                     else -> if (!symbols && i in marks) w - portrait.letterWidth else portrait.gapX
                 }

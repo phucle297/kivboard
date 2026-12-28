@@ -13,28 +13,21 @@ class FeaturesTest {
         assertEquals(77, reference.rowHeight(100) - reference.gapY)
         assertEquals(96, reference.rowHeight(100))
         assertEquals(6, reference.sidePadding)
-        assertEquals(347, reference.spaceWidth)
         assertEquals(13f, reference.cornerRadius, 0.5f)
         val weights = reference.spaceRowWeights
         assertEquals(738 - 2 * reference.sidePadding, weights.sum())
-        assertEquals(listOf(91, 91, 357, 61, 126), weights)
-        val spaceLeft = reference.sidePadding + weights.take(2).sum() + (weights[2] - reference.spaceWidth) / 2
-        assertEquals(193, spaceLeft)
-        assertEquals(540, spaceLeft + reference.spaceWidth)
+        assertEquals(listOf(91, 91, 327, 91, 126), weights)
     }
 
-    @Test fun spaceTakesTheLeftEdgeOfPeriodWithoutMovingReturn() {
+    @Test fun periodIsAsWideAsEmojiWithoutMovingReturn() {
         val keys = PortraitKeys(1440, "PKU110")
         val weights = keys.spaceRowWeights
         val usable = 1440 - 2 * keys.sidePadding
         // Layout.fit rounds each shared boundary down once.
         fun edge(count: Int) = keys.sidePadding + usable * weights.take(count).sum() / weights.sum()
-        val space = edge(2) until edge(3)
-        val period = edge(3) until edge(4)
-        assertTrue(1037 in space) // Former start of the period key.
-        assertTrue(1059 in space)
-        assertTrue(1060 in period)
-        assertTrue(1107 in period) // Former centre of the period key.
+        assertEquals((edge(2) - edge(1)).toDouble(), (edge(4) - edge(3)).toDouble(), 1.0)
+        assertTrue(edge(4) - edge(3) > keys.letterWidth + keys.gapX)
+        assertTrue(edge(3) - edge(2) > 3 * (edge(4) - edge(3)))
         assertEquals(1178, edge(4))
     }
 
@@ -62,7 +55,6 @@ class FeaturesTest {
         assertEquals(186, native.rowHeight(100))
         assertEquals(17, native.sidePadding)
         assertEquals(162, native.shiftWidth)
-        assertEquals(673, native.spaceWidth)
         assertEquals(25.5f, native.cornerRadius, 0.01f)
         assertEquals(PortraitKeys.IconSize(78, 72, 1), native.shiftIcon)
         assertEquals(PortraitKeys.IconSize(75, 84, 1), native.deleteIcon)
@@ -73,7 +65,6 @@ class FeaturesTest {
             val keys = PortraitKeys(width, "pku110")
             val pixelsPerReferencePixel = (width / 1440.0) * 510 / 460
             assertEquals(108 * pixelsPerReferencePixel, keys.letterWidth.toDouble(), 0.5)
-            assertEquals(607 * pixelsPerReferencePixel, keys.spaceWidth.toDouble(), 0.5)
             assertEquals(135 * pixelsPerReferencePixel, (keys.rowHeight(100) - keys.gapY).toDouble(), 0.5)
             assertEquals(1269 * pixelsPerReferencePixel, (width - 2 * keys.sidePadding).toDouble(), 1.0)
             assertTrue(keys.rowHeight(80) < keys.rowHeight(100))
@@ -499,11 +490,10 @@ class FeaturesTest {
         assertEquals("\"<>:", "',.;".mapNotNull(::shiftedMark).joinToString(""))
     }
 
-    @Test fun dvorakKeepsSpaceAndReturnAtTheirQwertyWidths() {
+    @Test fun dvorakKeepsReturnAtItsQwertyWidth() {
         val p = PortraitKeys(1440, "PKU110")
         assertEquals(p.spaceRowWeights.sum(), p.dvorakSpaceWeights.sum())
         assertEquals(p.spaceRowWeights.first(), p.dvorakSpaceWeights.first())
-        assertEquals(p.spaceRowWeights[2], p.dvorakSpaceWeights[2])
         assertEquals(p.spaceRowWeights.last(), p.dvorakSpaceWeights.last())
         assertEquals(p.dvorakSpaceWeights[1], p.dvorakSpaceWeights[3])
     }
