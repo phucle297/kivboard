@@ -100,9 +100,9 @@ internal class PortraitKeys(width: Int, model: String) {
     val letterWidth = (108 * scale).roundToInt()
     val shiftWidth = (146 * scale).roundToInt()
     val cornerRadius = 23 * scale
-    // Period is as wide as emoji, so Space sits centred between them.
-    // Its extra width comes from Space, keeping Return in place.
-    val spaceRowWeights = listOf(91, 91, 327, 91, 126)
+    // Period is slightly wider than a letter. Its extra width comes from
+    // Space, keeping Return in place.
+    val spaceRowWeights = listOf(91, 91, 342, 76, 126)
     // Split the emoji and period cells equally between Q and Z. Their faces
     // use letterWidth, leaving 123 and Enter at the QWERTY widths.
     val dvorakSpaceWeights = listOf(91, 76, 357, 76, 126)

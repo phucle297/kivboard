@@ -16,16 +16,16 @@ class FeaturesTest {
         assertEquals(13f, reference.cornerRadius, 0.5f)
         val weights = reference.spaceRowWeights
         assertEquals(738 - 2 * reference.sidePadding, weights.sum())
-        assertEquals(listOf(91, 91, 327, 91, 126), weights)
+        assertEquals(listOf(91, 91, 342, 76, 126), weights)
     }
 
-    @Test fun periodIsAsWideAsEmojiWithoutMovingReturn() {
+    @Test fun periodIsWiderThanALetterWithoutMovingReturn() {
         val keys = PortraitKeys(1440, "PKU110")
         val weights = keys.spaceRowWeights
         val usable = 1440 - 2 * keys.sidePadding
         // Layout.fit rounds each shared boundary down once.
         fun edge(count: Int) = keys.sidePadding + usable * weights.take(count).sum() / weights.sum()
-        assertEquals((edge(2) - edge(1)).toDouble(), (edge(4) - edge(3)).toDouble(), 1.0)
+        assertTrue(edge(4) - edge(3) < edge(2) - edge(1))
         assertTrue(edge(4) - edge(3) > keys.letterWidth + keys.gapX)
         assertTrue(edge(3) - edge(2) > 3 * (edge(4) - edge(3)))
         assertEquals(1178, edge(4))
