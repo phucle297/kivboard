@@ -431,8 +431,25 @@ class FeaturesTest {
         val thumbsUp = people.single { it.glyph == "👍" }
         assertFalse(people.any { it.glyph == "👍🏽" })
         assertEquals(listOf("👍🏻", "👍🏼", "👍🏽", "👍🏾", "👍🏿"), emoji.variantsOf(thumbsUp).map { it.glyph })
-        assertEquals(listOf("Faces", "People", "Nature", "Food", "Travel", "Activity", "Objects", "Symbols", "Flags", "Recent"),
+        assertEquals(listOf("Recent", "Faces", "People", "Nature", "Food", "Travel", "Activity", "Objects", "Symbols", "Flags"),
             emoji.groups)
+    }
+
+    @Test fun emojiColumnsStartEachSectionAfresh() {
+        val columns = EmojiColumns(listOf(5, 8, 1), rows = 4, cell = 10, gap = 3)
+        assertEquals(listOf(0, 23, 46), (0..2).map(columns::left))
+        assertEquals(listOf(20, 43, 56), (0..2).map(columns::right))
+        assertEquals(56, columns.width)
+        assertEquals(listOf(0, 0, 1, 2), listOf(0, 22, 23, 500).map(columns::sectionAt))
+        val seen = mutableListOf<List<Int>>()
+        columns.forEachCell(-100, 100) { section, item, x, row -> seen.add(listOf(section, item, x, row)) }
+        assertEquals(14, seen.size)
+        assertTrue(listOf(0, 4, 10, 0) in seen)
+        assertTrue(listOf(1, 7, 33, 3) in seen)
+        // Only the columns in view are visited.
+        seen.clear()
+        columns.forEachCell(12, 24) { section, item, x, row -> seen.add(listOf(section, item, x, row)) }
+        assertEquals(listOf(0, 1, 1, 1, 1), seen.map { it[0] })
     }
 
     @Test fun recentsArePrivateBoundedAndUnique() {

@@ -4,7 +4,7 @@
     <string name="emoji_prompt">Nhập để tìm</string>
     <string name="emoji_back">Quay lại</string>
     <string name="emoji_browse">Duyệt</string>
-    <string name="emoji_history_off">Lịch sử đã tắt</string>
+    <string name="save_recent_emoji">Nhớ emoji vừa dùng</string>
     <string name="emoji_empty">Không có kết quả</string>
     <string name="abc">ABC</string>
     <string name="emoji_letters">Quay lại bàn phím chữ</string>

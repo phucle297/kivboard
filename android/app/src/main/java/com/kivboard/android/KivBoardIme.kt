@@ -248,7 +248,7 @@ class KivBoardIme : InputMethodService() {
         keyboard?.resetTouch(canLearn, canCompose)
         allowClipboard = canPaste(type)
         recordClipboard = canRecordClipboard(type, attribute?.imeOptions ?: 0)
-        typingBar?.expand(true)
+        typingBar?.expand(false)
         configureTools()
     }
 
@@ -356,7 +356,7 @@ class KivBoardIme : InputMethodService() {
     private fun savedLetterRows() = preferences.letterRows(activeLanguage)
 
     private fun configureTools() {
-        typingBar?.showLanguage(activeLanguage, canCompose, canLearn, vni)
+        typingBar?.allowInput(canCompose, canLearn && activeLanguage.hasDictionary)
         typingBar?.allowClipboard(allowClipboard && clips.unlocked)
         // canLearn excludes passwords, private browsing and fields that opt out of suggestions.
         typingBar?.allowOnline(
@@ -743,7 +743,7 @@ class KivBoardIme : InputMethodService() {
     private fun openSettings() {
         voice.cancel()
         closePanels()
-        typingBar?.expand(true)
+        typingBar?.expand(false)
         currentInputConnection?.let { commitComposition(it) }
         startActivity(Intent(this, TypingSettings::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }

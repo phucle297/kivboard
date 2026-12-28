@@ -49,7 +49,7 @@ In **Text shortcuts**, enter one mapping per line such as `brb=Be right back`. T
 
 ### Paste, autofill and online features
 
-After you copy text, the toolbar shows a **Paste** button for 3 minutes. On Android 11 and later it also shows suggestions from your phone's autofill service.
+After you copy text, the suggestion bar shows a **Paste** button for 3 minutes. On Android 11 and later it also shows suggestions from your phone's autofill service.
 
 Under **Online features**, turn on the tools you want:
 
@@ -66,11 +66,11 @@ On Dvorak the top row starts with `'`, `,`, `.` and Q and Z sit on either side o
 
 On the full-width portrait phone layout, hold the period key to type a comma or tap **123** and select the comma. The equals sign is on the **#+=** page.
 
-Tap the globe to switch between enabled languages or hold it to open settings. Tap **123** for numbers and symbols or **Shift** to capitalize the next letter. In ordinary text fields, tap the mic after granting permission and installing an on-device speech pack (Android 12+). Tap × to cancel. Tap the smiley to open the emoji picker. Tap **ABC** at bottom left to return to letters or the mic at bottom right to dictate. Choose a category along the bottom or tap **Search** and type `developer`. Hold a supported emoji to choose a skin tone. Enable history in settings to keep up to 16 recent emoji. The mic and emoji keys are disabled in private fields.
+Tap the globe to switch between enabled languages or hold it to open settings. Tap **123** for numbers and symbols or **Shift** to capitalize the next letter. In ordinary text fields, tap the mic after granting permission and installing an on-device speech pack (Android 12+). Tap × to cancel. Tap the smiley to open the emoji picker. Tap **ABC** at bottom left to return to letters or the mic at bottom right to dictate. Swipe sideways through every category, choose one along the bottom or tap **Search** and type `developer`. Hold a supported emoji to choose a skin tone. The clock icon opens your last 16 emoji. Turn off **Remember recent emoji** in settings to clear them and stop saving. The mic and emoji keys are disabled in private fields.
 
 Dark, Light and System apply to both the keyboard and settings. Under **Highlight color**, choose blue (default), purple, pink, orange, yellow, green or gray. Tap **Add color** to enter a hex code or use the RGB sliders. Hold a custom color to edit or delete it. The palette keeps the five most recently saved colors. The new 100% default uses 90% of the previous row height. Key size defaults to 4/5. Choose 5/5 for narrower gaps. Email address fields stay lowercase after a period. Tap Shift to capitalize manually.
 
-Tap **Clipboard** on the toolbar and turn on history to reuse copied text. When suggestions are visible, tap the arrow on the left to show the tools. Tap a clip to paste it, tap its trash icon to delete it or choose **Clear all**. Turning off history also clears the clips saved by KivBoard.
+The top bar shows only word suggestions. Tap the arrow on the left to show the tools, then tap **Clipboard** and turn on history to reuse copied text. Tap a clip to paste it, tap its trash icon to delete it or choose **Clear all**. Turning off history also clears the clips saved by KivBoard.
 
 History is off by default. When enabled, KivBoard stores up to 20 text clips of up to 4,096 characters each on this device, including while the keyboard is hidden and the service is running. Tap the pin to keep a clip at the top. The service removes unpinned clips older than one hour when running. Clearing all clips or disabling history also removes pins. KivBoard skips clips marked sensitive by the source app when recording history. In password fields you can still select a saved clip or tap **Paste current clipboard** even with history off. Some apps may leave sensitive text unmarked.
 

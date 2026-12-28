@@ -9,7 +9,6 @@ import android.view.Gravity
 import android.widget.Button
 import android.widget.ImageButton
 import android.widget.LinearLayout
-import android.widget.TextView
 import kotlin.math.roundToInt
 
 // Constructed only by the IME with required callbacks, never inflated from XML.
@@ -87,20 +86,19 @@ internal class TypingBar(
     private val options = button(context.getString(if (hasHideKey) R.string.dismiss_on else R.string.dismiss_off), 14f, true).apply {
         setOnClickListener { toggleHideKey() }
     }
-    private val language = TextView(context).apply {
-        gravity = Gravity.CENTER
-        setTextColor(palette.ink)
-        textSize = 13f
-    }
     private val typed = button("", 16f).apply { setOnClickListener { accept(text.toString()) } }
     private val correction = button("", 16f, true).apply { setOnClickListener { accept(text.toString()) } }
     private val alternative = button("", 16f).apply { setOnClickListener { accept(text.toString()) } }
-    private val emoji = context.toolIcon(palette, R.drawable.key_emoji, R.string.tool_emoji, showEmoji)
-    private val clipboard = context.toolIcon(palette, R.drawable.tool_clipboard, R.string.clip_title, showClipboard)
+    private val emoji = context.toolIcon(palette, R.drawable.key_emoji, R.string.tool_emoji, opening(showEmoji))
+    private val clipboard = context.toolIcon(palette, R.drawable.tool_clipboard, R.string.clip_title, opening(showClipboard))
     private val mic = context.toolIcon(palette, R.drawable.key_mic, R.string.tool_voice, voice)
-    private val gif = context.toolIcon(palette, R.drawable.tool_gif, R.string.tool_gif, showGifs)
-    private val translate = context.toolIcon(palette, R.drawable.tool_translate, R.string.tool_translate, showTranslate)
-    private var collapsed = false
+    private val gif = context.toolIcon(palette, R.drawable.tool_gif, R.string.tool_gif, opening(showGifs))
+    private val translate = context.toolIcon(palette, R.drawable.tool_translate, R.string.tool_translate, opening(showTranslate))
+    // Only suggestions show until the button on the left opens the tools.
+    private var collapsed = true
+
+    // Opening a panel puts the tools away for when the user comes back.
+    private fun opening(action: () -> Unit) = { expand(false); action() }
 
     init {
         setBackgroundColor(palette.surface)
@@ -111,7 +109,6 @@ internal class TypingBar(
             setOnClickListener { toggle.performClick() }
             importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
         }, LayoutParams(dp(44), slotHeight))
-        addView(language, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
         addView(words, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
         addView(paste, LayoutParams(LayoutParams.WRAP_CONTENT, slotHeight).apply { marginEnd = dp(4) })
         addView(toolStrip, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
@@ -125,8 +122,8 @@ internal class TypingBar(
         for (tool in order) tools.addSlot(when (tool) {
             Tool.EMOJI -> emoji
             Tool.CLIPBOARD -> clipboard
-            Tool.RESIZE -> context.toolIcon(palette, R.drawable.tool_resize, tool.label, resize)
-            Tool.SETTINGS -> context.toolIcon(palette, R.drawable.tool_settings, tool.label, openSettings)
+            Tool.RESIZE -> context.toolIcon(palette, R.drawable.tool_resize, tool.label, opening(resize))
+            Tool.SETTINGS -> context.toolIcon(palette, R.drawable.tool_settings, tool.label, opening(openSettings))
             Tool.MORE -> context.toolIcon(palette, R.drawable.tool_more, tool.label) {
                 toolStrip.visibility = GONE
                 options.visibility = VISIBLE
@@ -135,16 +132,13 @@ internal class TypingBar(
             Tool.GIF -> gif
             Tool.TRANSLATE -> translate
         }.apply { minimumWidth = dp(40) })
-        correction.visibility = GONE
-        expand(true)
+        for (word in listOf(typed, correction, alternative)) word.visibility = GONE
+        expand(false)
     }
 
-    fun showLanguage(inputLanguage: KeyboardLanguage, allowEmoji: Boolean, allowVoice: Boolean, vni: Boolean) {
-        val title = if (vni)
-            context.getString(R.string.vni_title) else inputLanguage.title
-        language.text = if (allowEmoji) context.getString(R.string.start_typing, title) else title
+    fun allowInput(allowEmoji: Boolean, allowVoice: Boolean) {
         emoji.visibility = if (allowEmoji) VISIBLE else GONE
-        mic.visibility = if (allowVoice && inputLanguage.hasDictionary) VISIBLE else GONE
+        mic.visibility = if (allowVoice) VISIBLE else GONE
     }
 
     fun allowClipboard(allowed: Boolean) {
@@ -158,7 +152,7 @@ internal class TypingBar(
 
     fun offerPaste(available: Boolean) {
         canPasteCopied = available
-        render(!collapsed && typed.text.isEmpty())
+        render(!collapsed)
     }
 
     fun showAutofill(suggestions: List<android.view.View>) {
@@ -169,7 +163,7 @@ internal class TypingBar(
         }
         autofillStrip.scrollTo(0, 0)
         toolsOverAutofill = false
-        render(!collapsed && typed.text.isEmpty())
+        render(!collapsed)
     }
 
     fun showListening(active: Boolean) {
@@ -183,10 +177,12 @@ internal class TypingBar(
         alternative.text = suggestions.getOrNull(if (predicting) 2 else 1).orEmpty()
         alternative.visibility = if (alternative.text.isEmpty()) GONE else VISIBLE
         typed.text = if (predicting) suggestions.firstOrNull().orEmpty() else word
+        typed.visibility = if (typed.text.isEmpty()) GONE else VISIBLE
         correction.text = replacement.orEmpty()
         correction.visibility = if (replacement == null) GONE else VISIBLE
         if (options.visibility == VISIBLE && predicting) return
-        if (typed.text.isNotEmpty()) render(false) else render(!collapsed)
+        if (!predicting) collapsed = true
+        render(!collapsed)
     }
 
     fun expand(open: Boolean) {
@@ -205,8 +201,8 @@ internal class TypingBar(
         toggle.rotation = if (showTools) 0f else 180f
         toggle.contentDescription = context.getString(if (showTools) R.string.tools_hide else R.string.tools_show)
         toolStrip.visibility = if (showTools) VISIBLE else GONE
-        words.visibility = if (!open && hasWord) VISIBLE else GONE
-        language.visibility = if (!open && !hasWord && !filling) VISIBLE else GONE
+        // Empty words still push Paste to the right.
+        words.visibility = if (!showTools && !filling) VISIBLE else GONE
     }
 
     private fun LinearLayout.addSlot(button: android.view.View) {

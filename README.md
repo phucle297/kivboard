@@ -49,7 +49,7 @@ Vào **Gõ tắt**, nhập mỗi dòng một mục như `dc=địa chỉ`, rồi
 
 ### Dán, tự điền và các tính năng dùng mạng
 
-Sau khi bạn sao chép văn bản, thanh công cụ hiện nút **Dán** trong 3 phút. Trên Android 11 trở lên, thanh này cũng hiện gợi ý từ dịch vụ tự động điền của máy.
+Sau khi bạn sao chép văn bản, thanh gợi ý hiện nút **Dán** trong 3 phút. Trên Android 11 trở lên, thanh này cũng hiện gợi ý từ dịch vụ tự động điền của máy.
 
 Trong **Tính năng dùng mạng**, bật từng công cụ bạn cần:
 
@@ -66,11 +66,11 @@ Trên Dvorak, hàng trên bắt đầu bằng `'`, `,`, `.` và hai phím Q, Z n
 
 Trên điện thoại ở chế độ dọc toàn chiều rộng, nhấn giữ phím dấu chấm để gõ dấu phẩy. Bạn cũng có thể chạm **123** rồi chọn dấu phẩy. Dấu bằng nằm ở trang **#+=**.
 
-Chạm biểu tượng quả địa cầu để chuyển giữa các ngôn ngữ đã thêm. Giữ phím để mở cài đặt. Chạm **123** để nhập số và ký hiệu, hoặc **Shift** để viết hoa chữ tiếp theo. Trong ô văn bản thông thường, nhấn biểu tượng mic sau khi cấp quyền và cài gói giọng nói trên thiết bị (Android 12+). Nhấn × để hủy. Chạm mặt cười để mở bảng emoji. Chạm **ABC** ở dưới bên trái để quay lại bàn phím chữ hoặc mic ở dưới bên phải để đọc chính tả. Chọn nhóm ở hàng dưới hoặc nhấn **Tìm kiếm** và gõ `lap trinh`. Giữ emoji có hỗ trợ màu da để chọn biến thể. Muốn lưu tối đa 16 emoji gần đây, bật tùy chọn trong cài đặt. Mic và emoji bị vô hiệu hóa trong trường riêng tư.
+Chạm biểu tượng quả địa cầu để chuyển giữa các ngôn ngữ đã thêm. Giữ phím để mở cài đặt. Chạm **123** để nhập số và ký hiệu, hoặc **Shift** để viết hoa chữ tiếp theo. Trong ô văn bản thông thường, nhấn biểu tượng mic sau khi cấp quyền và cài gói giọng nói trên thiết bị (Android 12+). Nhấn × để hủy. Chạm mặt cười để mở bảng emoji. Chạm **ABC** ở dưới bên trái để quay lại bàn phím chữ hoặc mic ở dưới bên phải để đọc chính tả. Kéo ngang để xem hết các nhóm, chọn nhóm ở hàng dưới hoặc nhấn **Tìm kiếm** và gõ `lap trinh`. Giữ emoji có hỗ trợ màu da để chọn biến thể. Biểu tượng đồng hồ mở 16 emoji vừa dùng. Tắt **Nhớ emoji vừa dùng** trong cài đặt để xóa và ngừng lưu. Mic và emoji bị vô hiệu hóa trong trường riêng tư.
 
 Dark, Light và System áp dụng cho cả bàn phím và màn hình cài đặt. Trong **Màu nhấn**, chọn xanh nước biển (mặc định), tím, hồng, cam, vàng, xanh lá hoặc xám. Chọn **Thêm màu** để nhập mã HEX hoặc kéo các thanh RGB. Giữ một màu tùy chỉnh để sửa hoặc xóa. Bảng màu giữ 5 màu được lưu gần nhất. Chiều cao mặc định mới hiển thị 100%, tương đương 90% chiều cao hàng phím trước đây. Cỡ phím mặc định là 4/5. Chọn 5/5 để các phím sát nhau hơn. Trong ô địa chỉ email, bàn phím giữ chữ thường sau dấu chấm. Bạn vẫn có thể nhấn Shift để viết hoa.
 
-Chạm biểu tượng **Bảng nhớ tạm** trên thanh công cụ rồi bật lịch sử để chọn nhanh văn bản đã sao chép. Nếu đang thấy gợi ý từ, chạm mũi tên bên trái để mở công cụ. Chạm một mục để dán, chạm thùng rác để xóa mục đó hoặc chọn **Xóa hết**. Tắt lịch sử cũng xóa các mục đã lưu trong KivBoard.
+Thanh trên cùng chỉ hiện gợi ý từ. Chạm mũi tên bên trái để mở công cụ, chọn **Bảng nhớ tạm** rồi bật lịch sử để chọn nhanh văn bản đã sao chép. Chạm một mục để dán, chạm thùng rác để xóa mục đó hoặc chọn **Xóa hết**. Tắt lịch sử cũng xóa các mục đã lưu trong KivBoard.
 
 Lịch sử mặc định tắt. Khi bật, KivBoard lưu trên thiết bị tối đa 20 đoạn văn bản, mỗi đoạn tối đa 4.096 ký tự, kể cả khi bàn phím đang ẩn và dịch vụ vẫn chạy. Chạm biểu tượng ghim để giữ mục ở đầu danh sách. Mục không ghim quá một giờ sẽ bị loại khi dịch vụ chạy. Xóa hết hoặc tắt lịch sử cũng xóa các mục đã ghim. KivBoard bỏ qua nội dung được ứng dụng đánh dấu nhạy cảm khi lưu lịch sử. Trong ô mật khẩu, bạn vẫn có thể chọn mục đã lưu hoặc nhấn **Dán nội dung vừa sao chép** ngay cả khi lịch sử đang tắt. Các ứng dụng có thể không đánh dấu dữ liệu nhạy cảm.
 

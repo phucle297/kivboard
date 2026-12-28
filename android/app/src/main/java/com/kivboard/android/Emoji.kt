@@ -6,6 +6,7 @@ import java.text.Normalizer
 internal const val EMOJI = -7
 internal const val SAVE_RECENTS = "save_recent_emoji"
 internal const val RECENTS = "recent_emoji"
+internal const val RECENT = "Recent"
 
 private val marks = Regex("\\p{M}+")
 private fun fold(text: String) = Normalizer.normalize(text.lowercase(), Normalizer.Form.NFD)
@@ -25,13 +26,13 @@ internal class EmojiCatalog(input: InputStream) {
     private val byGlyph = all.associateBy { it.glyph }
     private val base = all.filter { it.parent == "-" }.groupBy { it.group }
     private val variants = all.filter { it.parent != "-" }.groupBy { it.parent }
-    val groups = base.keys.toList() + "Recent"
+    val groups = listOf(RECENT) + base.keys
 
     fun variantsOf(emoji: Emoji) = variants[if (emoji.parent == "-") emoji.glyph else emoji.parent].orEmpty()
 
     fun search(query: String, group: String, recent: List<String>): List<Emoji> {
         val term = fold(query)
-        if (term.isEmpty()) return if (group == "Recent") recent.mapNotNull(byGlyph::get) else base[group].orEmpty()
+        if (term.isEmpty()) return if (group == RECENT) recent.mapNotNull(byGlyph::get) else base[group].orEmpty()
         val matches = all.filter { term in it.terms }
         return matches.sortedBy { if (it.parent != "-") 2 else if (fold(it.label) == term) 0 else 1 }
     }

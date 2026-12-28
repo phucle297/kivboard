@@ -120,6 +120,11 @@ class TypingSettings : Activity() {
                 })
                 addView(preferenceSwitch(getString(R.string.paste_suggestion), PASTE_SUGGESTION, true))
                 addView(TextView(context).apply { setText(R.string.paste_suggestion_help) })
+                addView(preferenceSwitch(getString(R.string.save_recent_emoji), SAVE_RECENTS, true).apply {
+                    setOnCheckedChangeListener { _, checked ->
+                        preferences.edit().putBoolean(SAVE_RECENTS, checked).apply { if (!checked) remove(RECENTS) }.apply()
+                    }
+                })
                 val hands = arrayOf(R.string.hand_off, R.string.hand_left, R.string.hand_right).map { getString(it) }.toTypedArray()
                 addView(actionButton(getString(R.string.one_hand)).apply {
                     setOnClickListener {
