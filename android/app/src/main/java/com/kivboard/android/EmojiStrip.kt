@@ -1,6 +1,7 @@
 package com.kivboard.android
 
 import android.content.Context
+import android.content.res.Configuration
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Typeface
@@ -14,7 +15,8 @@ import kotlin.math.roundToInt
 internal class EmojiSection(val key: String, val title: String, val items: List<Emoji>)
 
 // Each section fills its columns from top to bottom and starts on a new column.
-internal class EmojiColumns(private val counts: List<Int>, val rows: Int, private val cell: Int, private val gap: Int) {
+internal class EmojiColumns(private val counts: List<Int>, val rows: Int, private val cell: Int, private val gap: Int,
+    private val least: Int = 1) {
     private val starts = IntArray(counts.size + 1)
 
     init {
@@ -22,7 +24,7 @@ internal class EmojiColumns(private val counts: List<Int>, val rows: Int, privat
     }
 
     val width get() = left(counts.size) - if (counts.size > 1) gap else 0
-    fun columns(section: Int) = (counts[section] + rows - 1) / rows
+    fun columns(section: Int) = ((counts[section] + rows - 1) / rows).coerceAtLeast(least)
     fun left(section: Int) = starts[section] * cell + section * gap
     fun right(section: Int) = left(section) + columns(section) * cell
 
@@ -53,10 +55,14 @@ internal class EmojiStrip(
     private val hold: (Emoji) -> Boolean,
     private val moved: (String) -> Unit,
 ) : HorizontalScrollView(context) {
-    private val cellWidth = dp(42)
-    private val cellHeight = dp(40)
-    private val titleHeight = dp(22)
-    private val edge = dp(8)
+    private val edge = dp(6)
+    // Eight across a phone held upright.
+    private val cellWidth = resources.configuration.let {
+        if (it.smallestScreenWidthDp < 600 && it.orientation == Configuration.ORIENTATION_PORTRAIT)
+            (resources.displayMetrics.widthPixels - 2 * edge) / 8 else dp(50)
+    }
+    private val cellHeight = dp(42)
+    private val titleHeight = dp(28)
     private var sections = emptyList<EmojiSection>()
     private var columns = EmojiColumns(emptyList(), 1, cellWidth, 0)
     private var titled = false
@@ -69,9 +75,9 @@ internal class EmojiStrip(
     }.resourceId
     private val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = ink
-        alpha = 150
+        alpha = 120
         textSize = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, 12f, resources.displayMetrics)
-        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        typeface = Typeface.DEFAULT_BOLD
     }
 
     private inner class Strip : ViewGroup(context) {
@@ -90,10 +96,10 @@ internal class EmojiStrip(
                 val left = columns.left(i) + edge
                 val right = columns.right(i) + edge
                 if (right <= scroll || left >= scroll + this@EmojiStrip.width) continue
-                val x = maxOf(left, scroll + edge).toFloat() + dp(4)
+                val x = maxOf(left, scroll + edge).toFloat() + dp(8)
                 canvas.save()
                 canvas.clipRect(left, 0, right, titleHeight)
-                canvas.drawText(section.title, x, titleHeight - dp(6).toFloat(), titlePaint)
+                canvas.drawText(section.title.uppercase(), x, titleHeight - dp(8).toFloat(), titlePaint)
                 canvas.restore()
             }
         }
@@ -138,7 +144,7 @@ internal class EmojiStrip(
         private fun take(emoji: Emoji): TextView {
             val view = spare.removeLastOrNull() ?: TextView(context).apply {
                 gravity = Gravity.CENTER
-                textSize = 27f
+                textSize = 30f
                 // The default text color is translucent and would fade the emoji.
                 setTextColor(ink)
                 includeFontPadding = false
@@ -173,7 +179,9 @@ internal class EmojiStrip(
             else section
         }
         this.titled = titled
-        columns = EmojiColumns(sections.map { it.items.size }, rows, cellWidth, dp(14))
+        columns = EmojiColumns(sections.map { it.items.size }, rows, cellWidth, dp(14),
+            // Room for the title over a few recent emoji.
+            least = if (titled) 2 else 1)
         strip.clear()
         stopScroll()
         pending = scroll

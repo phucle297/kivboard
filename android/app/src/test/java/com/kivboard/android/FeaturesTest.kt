@@ -441,6 +441,7 @@ class FeaturesTest {
         assertEquals(listOf(20, 43, 56), (0..2).map(columns::right))
         assertEquals(56, columns.width)
         assertEquals(listOf(0, 0, 1, 2), listOf(0, 22, 23, 500).map(columns::sectionAt))
+        assertEquals(20, EmojiColumns(listOf(1, 5), rows = 4, cell = 10, gap = 3, least = 2).right(0))
         val seen = mutableListOf<List<Int>>()
         columns.forEachCell(-100, 100) { section, item, x, row -> seen.add(listOf(section, item, x, row)) }
         assertEquals(14, seen.size)
@@ -453,10 +454,10 @@ class FeaturesTest {
     }
 
     @Test fun recentsArePrivateBoundedAndUnique() {
-        val old = emoji.search("", "Faces", emptyList()).take(16).map { it.glyph }
+        val old = emoji.search("", "Faces", emptyList()).take(20).map { it.glyph }
         assertEquals(old, rememberEmoji(old, "🔥", false))
         val recent = rememberEmoji(rememberEmoji(old, "🔥", true), "🔥", true)
-        assertEquals(16, recent.size)
+        assertEquals(20, recent.size)
         assertEquals(1, recent.count { it == "🔥" })
         assertEquals(recent, emoji.search("", "Recent", recent).map { it.glyph })
     }

@@ -8,8 +8,7 @@
     <string name="emoji_empty">Không có kết quả</string>
     <string name="abc">ABC</string>
     <string name="emoji_letters">Quay lại bàn phím chữ</string>
-    <string name="emoji_faces">Khuôn mặt</string>
-    <string name="emoji_people">Con người</string>
+    <string name="emoji_faces">Khuôn mặt &amp; con người</string>
     <string name="emoji_nature">Thiên nhiên</string>
     <string name="emoji_food">Ẩm thực</string>
     <string name="emoji_travel">Du lịch</string>

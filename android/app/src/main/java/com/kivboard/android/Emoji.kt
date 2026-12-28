@@ -39,4 +39,4 @@ internal class EmojiCatalog(input: InputStream) {
 }
 
 internal fun rememberEmoji(previous: List<String>, glyph: String, allowed: Boolean) =
-    if (allowed) (listOf(glyph) + previous).distinct().take(16) else previous
+    if (allowed) (listOf(glyph) + previous).distinct().take(20) else previous
