@@ -23,7 +23,9 @@ On Android 11 and later, KivBoard can show suggestions from the autofill service
 
 One-time codes
 
-This feature is off until you grant KivBoard notification access in Android settings. KivBoard then checks new notifications on your device for a sign-in code, such as one in an email notification. It keeps only the latest code, in memory, and offers it for five minutes. It does not save notifications or send them anywhere. The Google Play version skips notifications from your default SMS app. Versions installed from elsewhere also check those. Turn notification access off in Android settings to stop this.
+Codes from notifications are off until you grant KivBoard notification access in Android settings. KivBoard then checks new notifications on your device for a sign-in code, such as one in an email notification. It keeps only the latest code, in memory, and offers it for five minutes. It does not save notifications or send them anywhere. It skips notifications from your default SMS app. Turn notification access off in Android settings to stop this.
+
+Codes from text messages use Google Play services. While you fill in a sign-in or code field, KivBoard asks Play services to watch for a message with a code for up to five minutes. When one arrives, a system prompt asks whether to share that message. KivBoard receives that single message only if you allow it, keeps only the code, in memory, and offers it for five minutes. KivBoard has no permission to read your messages. You can turn this off in settings.
 
 Clipboard
 

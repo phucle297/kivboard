@@ -632,6 +632,23 @@ class FeaturesTest {
         )) assertNull(message, oneTimeCode(message))
     }
 
+    @Test fun sharedMessagesNeedNoCodeWord() {
+        assertNull(oneTimeCode("Acme: 482913"))
+        assertEquals("482913", oneTimeCode("Acme: 482913", shared = true))
+        assertEquals("482913", oneTimeCode("Acme 2024: 482913 is your code", shared = true))
+        assertNull(oneTimeCode("Hello", shared = true))
+    }
+
+    @Test fun textMessagesAreWatchedOnlyWhileSigningIn() {
+        val text = InputType.TYPE_CLASS_TEXT
+        assertTrue(expectsSms(InputType.TYPE_CLASS_PHONE, 0, ""))
+        assertTrue(expectsSms(InputType.TYPE_CLASS_NUMBER, 0, ""))
+        assertTrue(expectsSms(text, 0, "Mã xác thực"))
+        assertTrue(expectsSms(text or InputType.TYPE_TEXT_VARIATION_PASSWORD, 0, ""))
+        assertFalse(expectsSms(text, 0, "Name"))
+        assertFalse(expectsSms(text or InputType.TYPE_TEXT_FLAG_MULTI_LINE, 0, "Enter code"))
+    }
+
     @Test fun usedAndExpiredCodesAreNotOfferedAgain() {
         OneTimeCodes.clear()
         OneTimeCodes.offer("123456", 1_000_000)

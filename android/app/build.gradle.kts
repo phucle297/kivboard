@@ -31,8 +31,6 @@ android {
         val klipyKey = providers.gradleProperty("klipyApiKey").orElse(providers.environmentVariable("KLIPY_API_KEY")).getOrElse("")
         require(klipyKey.all { it.isLetterOrDigit() || it in "-_" }) { "Invalid KLIPY API key" }
         buildConfigField("String", "KLIPY_API_KEY", "\"$klipyKey\"")
-        // Google Play forbids deriving SMS data through other permissions, so only sideloaded builds read SMS notifications.
-        buildConfigField("boolean", "SMS_CODES", standalone.toString())
     }
 
     buildFeatures.buildConfig = true
@@ -102,6 +100,7 @@ dependencies {
     implementation("androidx.core:core:1.13.1")
     implementation("androidx.autofill:autofill:1.3.0")
     implementation("com.google.mlkit:translate:17.0.3")
+    implementation("com.google.android.gms:play-services-auth-api-phone:18.3.1")
     constraints {
         implementation("androidx.fragment:fragment:1.9.2") {
             because("Play Feature Delivery pulls in obsolete Fragment 1.0.0 via play-services-basement")

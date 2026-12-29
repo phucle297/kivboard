@@ -99,9 +99,10 @@
     <string name="emoji_hold_tones">%1$s, hold for skin tones</string>
     <string name="code_chip">Code %1$s</string>
     <string name="code_listener">KivBoard one-time codes</string>
-    <string name="code_access">Suggest one-time codes</string>
-    <string name="code_help">Shows a code from Gmail, Outlook and other app notifications for 5 minutes. Text messages are skipped. Android 15 and later may hide codes from KivBoard.</string>
-    <string name="code_help_sms">Shows a code from SMS, Gmail, Outlook and other app notifications for 5 minutes. Android 15 and later may hide codes from KivBoard.</string>
+    <string name="code_access">Suggest codes from notifications</string>
+    <string name="sms_codes">Suggest codes from SMS</string>
+    <string name="sms_codes_help">When a text message with a code arrives, Google Play services asks whether to share that one message with KivBoard. KivBoard cannot read your other messages.</string>
+    <string name="code_help">Shows a code from Gmail, Outlook and other app notifications for 5 minutes. Android 15 and later may hide codes from KivBoard.</string>
     <string name="code_disclosure">This needs access to your notifications. KivBoard reads each new notification on this phone only to find a code. It never saves or sends any of them. You can turn access off in Android settings at any time.</string>
     <string name="code_continue">Continue</string>
     <string name="manager_open">Open %1$s</string>

@@ -58,6 +58,12 @@ internal fun isSecretField(type: Int, hint: CharSequence?): Boolean {
     }
 }
 
+private val codeHint = Regex("""\b(code|otp|2fa|mfa|pin|verif\w*|mã|xác (thực|minh|nhận))\b""", RegexOption.IGNORE_CASE)
+
+/** Fields worth watching for a text message: the code itself, or the sign-in step before it. */
+internal fun expectsSms(type: Int, options: Int, hint: CharSequence): Boolean = isSecretField(type, hint) ||
+    acceptsCode(type, options) && (type and InputType.TYPE_MASK_CLASS != InputType.TYPE_CLASS_TEXT || codeHint.containsMatchIn(hint))
+
 /** Fields that can hold a sign-in code. Message boxes and searches must not offer one. */
 internal fun acceptsCode(type: Int, options: Int): Boolean {
     val variation = type and InputType.TYPE_MASK_VARIATION

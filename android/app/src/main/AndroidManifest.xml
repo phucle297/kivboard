@@ -49,6 +49,10 @@
             </intent-filter>
             <meta-data android:name="android.view.im" android:resource="@xml/kivboard_ime" />
         </service>
+        <!-- Its own task, so closing the prompt returns to the app being typed in. -->
+        <activity android:name=".SmsConsent" android:exported="false"
+            android:excludeFromRecents="true" android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <!-- Idle until the user grants notification access. See OneTimeCodes.kt. -->
         <service
             android:name=".CodeListener"

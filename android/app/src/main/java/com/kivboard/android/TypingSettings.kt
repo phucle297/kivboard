@@ -120,8 +120,10 @@ class TypingSettings : Activity() {
                 })
                 addView(preferenceSwitch(getString(R.string.paste_suggestion), PASTE_SUGGESTION, true))
                 addView(TextView(context).apply { setText(R.string.paste_suggestion_help) })
+                addView(preferenceSwitch(getString(R.string.sms_codes), SMS_CODES, true))
+                addView(TextView(context).apply { setText(R.string.sms_codes_help) })
                 addView(actionButton(getString(R.string.code_access)).apply { setOnClickListener { explainCodeAccess() } })
-                addView(TextView(context).apply { setText(codeHelp) })
+                addView(TextView(context).apply { setText(R.string.code_help) })
                 addView(preferenceSwitch(getString(R.string.save_recent_emoji), SAVE_RECENTS, true).apply {
                     setOnCheckedChangeListener { _, checked ->
                         preferences.edit().putBoolean(SAVE_RECENTS, checked).apply { if (!checked) remove(RECENTS) }.apply()
@@ -416,12 +418,10 @@ class TypingSettings : Activity() {
         note(R.string.online_translate_help)
     }
 
-    private val codeHelp get() = if (BuildConfig.SMS_CODES) R.string.code_help_sms else R.string.code_help
-
     // Say what is read before Android asks for the permission.
     private fun explainCodeAccess() {
         AlertDialog.Builder(this).setTitle(R.string.code_access)
-            .setMessage(getString(codeHelp) + "\n\n" + getString(R.string.code_disclosure))
+            .setMessage(getString(R.string.code_help) + "\n\n" + getString(R.string.code_disclosure))
             .setNegativeButton(android.R.string.cancel, null)
             .setPositiveButton(R.string.code_continue) { _, _ ->
                 val list = android.content.Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)

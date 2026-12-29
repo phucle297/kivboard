@@ -115,6 +115,9 @@ class KivBoardIme : InputMethodService() {
     private var autofillViews = emptyList<View>()
     private var codeField = false
     private var fillCode: String? = null
+    private var smsField = false
+    private val smsCodes by lazy { SmsCodes(this) { isInputViewShown } }
+    private var smsStarted = false
     private var manager: PasswordManager? = null
     // The manager was asked and showed nothing, so the button now opens its app.
     private var openManager = false
@@ -149,6 +152,7 @@ class KivBoardIme : InputMethodService() {
         handler.removeCallbacks(refreshFill)
         handler.removeCallbacks(offerManagerApp)
         OneTimeCodes.onChange = null
+        if (smsStarted) smsCodes.stop()
         closePanels()
         clips.stop()
         destroyed = true
@@ -266,6 +270,7 @@ class KivBoardIme : InputMethodService() {
         recordClipboard = canRecordClipboard(type, attribute?.imeOptions ?: 0)
         val hints = listOfNotNull(attribute?.hintText, attribute?.label, attribute?.fieldName).joinToString(" ")
         codeField = acceptsCode(type, attribute?.imeOptions ?: 0)
+        smsField = expectsSms(type, attribute?.imeOptions ?: 0, hints)
         handler.removeCallbacks(offerManagerApp)
         openManager = false
         manager = if (Build.VERSION.SDK_INT >= 30 && isSecretField(type, hints)) passwordManager() else null
@@ -279,6 +284,7 @@ class KivBoardIme : InputMethodService() {
         previousConfirmed = null
         undo = null
         codeField = false
+        smsField = false
         manager = null
         handler.removeCallbacks(offerManagerApp)
         showAutofill(emptyList())
@@ -338,6 +344,10 @@ class KivBoardIme : InputMethodService() {
         super.onStartInputView(info, restarting)
         refreshLanguage()
         showKeyboard()
+        if (smsField && clips.unlocked && preferences.getBoolean(SMS_CODES, true)) {
+            smsStarted = true
+            smsCodes.watch()
+        }
     }
 
     private fun showKeyboard() {

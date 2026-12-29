@@ -22,11 +22,12 @@ private val introduces = Regex("""(?:\bis|\bla|:)\s*$""")
 private val introduced = Regex("""^\s+(?:is|la)\b""")
 
 /** Finds the sign-in code in a message, or null when the message does not say it carries one. */
-internal fun oneTimeCode(message: String): String? {
+internal fun oneTimeCode(message: String, shared: Boolean = false): String? {
     val text = java.text.Normalizer.normalize(message.take(2000), java.text.Normalizer.Form.NFD)
         .replace(marks, "").lowercase().replace('đ', 'd')
     val words = codeWord.findAll(text).map { it.range }.toList()
-    if (words.isEmpty()) return null
+    // The user already agreed to share this message because it holds a code.
+    if (words.isEmpty()) return if (shared) codeNumber.find(text)?.groupValues?.get(1)?.filter { it.isDigit() } else null
     return codeNumber.findAll(text).mapNotNull { match ->
         val before = text.substring(0, match.range.first)
         if (accountBefore.containsMatchIn(before.takeLast(24))) return@mapNotNull null
@@ -90,8 +91,8 @@ class CodeListener : NotificationListenerService() {
     private fun read(posted: StatusBarNotification) {
         if (posted.packageName == packageName || posted.isOngoing ||
             System.currentTimeMillis() - posted.postTime >= CODE_LIFETIME) return
-        // Google Play does not let a keyboard derive data from text messages, by any means.
-        if (!BuildConfig.SMS_CODES && posted.packageName == Telephony.Sms.getDefaultSmsPackage(this)) return
+        // Google Play forbids deriving text message data this way. SmsCodes.kt asks the user for each message instead.
+        if (posted.packageName == Telephony.Sms.getDefaultSmsPackage(this)) return
         val extras = posted.notification.extras ?: return
         val parts = listOf(Notification.EXTRA_TITLE, Notification.EXTRA_TEXT, Notification.EXTRA_BIG_TEXT)
             .mapNotNull { extras.getCharSequence(it)?.toString() }
