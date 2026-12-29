@@ -49,7 +49,9 @@ Vào **Gõ tắt**, nhập mỗi dòng một mục như `dc=địa chỉ`, rồi
 
 ### Dán, tự điền và các tính năng dùng mạng
 
-Sau khi bạn sao chép văn bản, thanh gợi ý hiện nút **Dán** trong 3 phút. Trên Android 11 trở lên, thanh này cũng hiện gợi ý từ dịch vụ tự động điền của máy.
+Sau khi bạn sao chép văn bản, thanh gợi ý hiện nút **Dán** trong 3 phút. Trên Android 11 trở lên, thanh này cũng hiện gợi ý từ dịch vụ tự động điền của máy, chẳng hạn 1Password. Nếu ô đăng nhập hoặc ô thẻ không có gợi ý, chạm tên dịch vụ để yêu cầu lại. Nếu vẫn không có, nút này sẽ mở ứng dụng đó.
+
+**Gợi ý mã OTP** trong **Bàn phím** hiện mã từ thông báo email và ứng dụng khác trong 5 phút. Tính năng cần quyền truy cập thông báo và chỉ giữ mã trong bộ nhớ. Bản Google Play bỏ qua SMS vì Play không cho bàn phím dùng dữ liệu này. Bản standalone có đọc SMS. Android 15 trở lên có thể ẩn mã với KivBoard.
 
 Trong **Tính năng dùng mạng**, bật từng công cụ bạn cần:
 

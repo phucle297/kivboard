@@ -49,7 +49,9 @@ In **Text shortcuts**, enter one mapping per line such as `brb=Be right back`. T
 
 ### Paste, autofill and online features
 
-After you copy text, the suggestion bar shows a **Paste** button for 3 minutes. On Android 11 and later it also shows suggestions from your phone's autofill service.
+After you copy text, the suggestion bar shows a **Paste** button for 3 minutes. On Android 11 and later it also shows suggestions from your phone's autofill service, such as 1Password. If the service offers nothing in a sign-in or card field, tap its name to ask again. If it still offers nothing, the button opens its app.
+
+**Suggest one-time codes** under **Keyboard** shows a code from email and other app notifications for 5 minutes. It needs notification access, and codes stay in memory only. The Google Play version skips SMS because Play does not allow keyboards to use it. Standalone builds include SMS. Android 15 and later may hide codes from KivBoard.
 
 Under **Online features**, turn on the tools you want:
 

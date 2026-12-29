@@ -614,4 +614,49 @@ class FeaturesTest {
         assertEquals(42, keyboardRowHeight(300, MAX_KEYBOARD_HEIGHT))
         assertEquals(39, keyboardRowHeight(900, 0))
     }
+
+    @Test fun findsOneTimeCodesInMessages() {
+        for ((message, code) in mapOf(
+            "Your Uber code is 1234. Never share it." to "1234",
+            "G-482913 is your Google verification code." to "482913",
+            "WhatsApp code: 123-456" to "123456",
+            "Mã OTP của quý khách là 905512. Hiệu lực 5 phút." to "905512",
+            "Ma xac thuc giao dich 2500000 VND tai TK xxx1234 la 778812" to "778812",
+            "OTP for card ending 1234 is 567890" to "567890",
+            "Microsoft account\nSecurity code: 0048213" to "0048213",
+            "Mã đăng nhập Zalo:\n445566" to "445566",
+        )) assertEquals(message, code, oneTimeCode(message))
+        for (message in listOf(
+            "Lunch at 1230?", "Use promo code 20241 today", "Call 123-456-7890 for your code",
+            "Đơn hàng 123456 đã giao", "Your order 88213 has shipped", "Sensitive notification content hidden",
+        )) assertNull(message, oneTimeCode(message))
+    }
+
+    @Test fun usedAndExpiredCodesAreNotOfferedAgain() {
+        OneTimeCodes.clear()
+        OneTimeCodes.offer("123456", 1_000_000)
+        assertEquals("123456", OneTimeCodes.current(1_000_001))
+        OneTimeCodes.markUsed(1_000_002)
+        OneTimeCodes.offer("123456", 1_000_003)
+        assertNull(OneTimeCodes.current(1_000_004))
+        OneTimeCodes.offer("654321", 1_000_005)
+        assertEquals("654321", OneTimeCodes.current(1_000_006))
+        assertNull(OneTimeCodes.current(1_000_005 + CODE_LIFETIME))
+        OneTimeCodes.clear()
+    }
+
+    @Test fun signInFieldsOfferFillingAndMessageBoxesDoNot() {
+        val text = InputType.TYPE_CLASS_TEXT
+        assertTrue(isSecretField(text or InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD, null))
+        assertTrue(isSecretField(text or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS, null))
+        assertTrue(isSecretField(text, "Tên đăng nhập"))
+        assertTrue(isSecretField(InputType.TYPE_CLASS_NUMBER, "Card number"))
+        assertFalse(isSecretField(text, "Message"))
+        assertFalse(isSecretField(InputType.TYPE_CLASS_NUMBER, "Quantity"))
+        assertTrue(acceptsCode(InputType.TYPE_CLASS_NUMBER, 0))
+        assertTrue(acceptsCode(text, EditorInfo.IME_ACTION_DONE))
+        assertFalse(acceptsCode(text or InputType.TYPE_TEXT_FLAG_MULTI_LINE, 0))
+        assertFalse(acceptsCode(text, EditorInfo.IME_ACTION_SEARCH))
+        assertFalse(acceptsCode(text or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS, 0))
+    }
 }

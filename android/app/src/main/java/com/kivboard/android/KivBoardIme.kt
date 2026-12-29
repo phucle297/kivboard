@@ -113,6 +113,18 @@ class KivBoardIme : InputMethodService() {
     private var translate: TranslatePanel? = null
     private val secrets by lazy { SecretStore(preferences) }
     private var autofillViews = emptyList<View>()
+    private var codeField = false
+    private var fillCode: String? = null
+    private var manager: PasswordManager? = null
+    // The manager was asked and showed nothing, so the button now opens its app.
+    private var openManager = false
+    private val refreshFill = Runnable { updateFill() }
+    private val offerManagerApp = Runnable {
+        if (manager?.launch != null && autofillViews.isEmpty()) {
+            openManager = true
+            updateFill()
+        }
+    }
     // The copy that was already pasted or dismissed by typing.
     private var pasteUsedAt = 0L
     private var pasteOffered = false
@@ -134,6 +146,9 @@ class KivBoardIme : InputMethodService() {
         saveTouchProfile()
         getSystemService(android.content.ClipboardManager::class.java).removePrimaryClipChangedListener(copyListener)
         handler.removeCallbacks(expirePaste)
+        handler.removeCallbacks(refreshFill)
+        handler.removeCallbacks(offerManagerApp)
+        OneTimeCodes.onChange = null
         closePanels()
         clips.stop()
         destroyed = true
@@ -160,6 +175,7 @@ class KivBoardIme : InputMethodService() {
         expansions = shortcuts(preferences.getString(SHORTCUTS, "").orEmpty()).orEmpty()
         clips = ClipboardHistory(this, { isInputViewShown && !recordClipboard }) { clipboard?.refresh() }
         getSystemService(android.content.ClipboardManager::class.java).addPrimaryClipChangedListener(copyListener)
+        OneTimeCodes.onChange = { updateFill() }
         worker = android.os.HandlerThread("KivBoard-suggestions").apply { start() }
         suggestions = android.os.Handler(worker.looper)
         preferences.migrateLayouts()
@@ -248,6 +264,12 @@ class KivBoardIme : InputMethodService() {
         keyboard?.resetTouch(canLearn, canCompose)
         allowClipboard = canPaste(type)
         recordClipboard = canRecordClipboard(type, attribute?.imeOptions ?: 0)
+        val hints = listOfNotNull(attribute?.hintText, attribute?.label, attribute?.fieldName).joinToString(" ")
+        codeField = acceptsCode(type, attribute?.imeOptions ?: 0)
+        handler.removeCallbacks(offerManagerApp)
+        openManager = false
+        manager = if (Build.VERSION.SDK_INT >= 30 && isSecretField(type, hints)) passwordManager() else null
+        updateFill()
         typingBar?.expand(false)
         configureTools()
     }
@@ -256,6 +278,9 @@ class KivBoardIme : InputMethodService() {
         saveTouchProfile()
         previousConfirmed = null
         undo = null
+        codeField = false
+        manager = null
+        handler.removeCallbacks(offerManagerApp)
         showAutofill(emptyList())
         closePanels()
         saveHistory()
@@ -390,6 +415,9 @@ class KivBoardIme : InputMethodService() {
     override fun onCreateInlineSuggestionsRequest(uiExtras: android.os.Bundle): android.view.inputmethod.InlineSuggestionsRequest {
         val palette = currentTheme()
         val style = androidx.autofill.inline.v1.InlineSuggestionUi.newStyleBuilder()
+            .setChipStyle(androidx.autofill.inline.common.ViewStyle.Builder()
+                .setBackground(android.graphics.drawable.Icon.createWithResource(this, R.drawable.autofill_chip).setTint(palette.action))
+                .setPadding(pixels(10), 0, pixels(10), 0).build())
             .setSingleIconChipStyle(androidx.autofill.inline.common.ViewStyle.Builder().setPadding(0, 0, 0, 0).build())
             .setTitleStyle(androidx.autofill.inline.common.TextViewStyle.Builder().setTextColor(palette.ink).setTextSize(14f).build())
             .setSubtitleStyle(androidx.autofill.inline.common.TextViewStyle.Builder().setTextColor(palette.ink).setTextSize(12f).build())
@@ -426,11 +454,42 @@ class KivBoardIme : InputMethodService() {
 
     private fun showAutofill(views: List<View>) {
         if (views.isEmpty()) autofillRequest++
-        if (views.isEmpty() && autofillViews.isEmpty()) return
         autofillViews = views
+        updateFill()
+    }
+
+    private fun updateFill() {
+        handler.removeCallbacks(refreshFill)
+        val now = System.currentTimeMillis()
+        fillCode = if (codeField && clips.unlocked) OneTimeCodes.current(now) else null
+        if (fillCode != null) handler.postDelayed(refreshFill, OneTimeCodes.expiresIn(now) + 1)
         val bar = typingBar ?: return
-        bar.showAutofill(views)
+        renderFill(bar)
         if (resizeBar?.visibility != View.VISIBLE && !overlayOpen && translate?.isOpen != true) bar.visibility = typingBarVisibility()
+    }
+
+    private fun renderFill(bar: TypingBar) = bar.showAutofill(autofillViews, fillCode, manager?.let {
+        if (openManager) getString(R.string.manager_open, it.name) else it.name
+    })
+
+    private fun useCode() {
+        val code = fillCode ?: return
+        if (!codeField || !isInputViewShown || !insertText(code)) return
+        OneTimeCodes.markUsed(System.currentTimeMillis())
+        updateFill()
+    }
+
+    private fun askManager() {
+        val service = manager ?: return
+        if (!isInputViewShown) return
+        if (openManager && service.launch != null) {
+            startActivity(service.launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            return
+        }
+        // Same as Autofill in the text menu: the service must answer even if it skipped this field.
+        currentInputConnection?.performContextMenuAction(android.R.id.autofill)
+        handler.removeCallbacks(offerManagerApp)
+        handler.postDelayed(offerManagerApp, 1500)
     }
 
     private fun closePanels() {
@@ -519,7 +578,7 @@ class KivBoardIme : InputMethodService() {
     }
 
     private fun typingBarVisibility() =
-        if (clipboard?.visibility != View.VISIBLE && (autofillViews.isNotEmpty() ||
+        if (clipboard?.visibility != View.VISIBLE && (autofillViews.isNotEmpty() || fillCode != null || manager != null ||
             numberPad == null && preferences.getBoolean("show_typing_bar", true))) View.VISIBLE else View.GONE
 
     private fun isLandscape() = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
@@ -554,13 +613,13 @@ class KivBoardIme : InputMethodService() {
         val palette = currentTheme()
         val hasHideKey = preferences.getBoolean("hide_keyboard_key", false)
         val top = TypingBar(this, palette, ::acceptWord, { type(EMOJI) }, ::openClipboard,
-            { type(VOICE) }, ::beginResize, ::openSettings, ::pasteCopied, ::openGifs, ::openTranslate,
+            { type(VOICE) }, ::beginResize, ::openSettings, ::pasteCopied, ::openGifs, ::openTranslate, ::useCode, ::askManager,
             toolbarOrder(preferences.getString(TOOLS, null)), hasHideKey) {
             preferences.edit().putBoolean("hide_keyboard_key", !hasHideKey).apply()
             showKeyboard()
         }
         typingBar = top
-        top.showAutofill(autofillViews)
+        renderFill(top)
         top.visibility = typingBarVisibility()
         configureTools()
         updateWords(top)

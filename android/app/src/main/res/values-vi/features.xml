@@ -97,4 +97,12 @@
     <string name="key_switch">Chuyển sang %1$s. Giữ để mở cài đặt</string>
     <string name="key_language_settings">Mở cài đặt ngôn ngữ</string>
     <string name="emoji_hold_tones">%1$s, giữ để chọn màu da</string>
+    <string name="code_chip">Mã %1$s</string>
+    <string name="code_listener">Mã OTP cho KivBoard</string>
+    <string name="code_access">Gợi ý mã OTP</string>
+    <string name="code_help">Hiện mã từ thông báo của Gmail, Outlook và ứng dụng khác trong 5 phút. Tin nhắn SMS được bỏ qua. Android 15 trở lên có thể ẩn mã với KivBoard.</string>
+    <string name="code_help_sms">Hiện mã từ thông báo của SMS, Gmail, Outlook và ứng dụng khác trong 5 phút. Android 15 trở lên có thể ẩn mã với KivBoard.</string>
+    <string name="code_disclosure">Tính năng này cần quyền truy cập thông báo. KivBoard đọc từng thông báo mới ngay trên máy, chỉ để tìm mã. KivBoard không lưu hay gửi thông báo nào. Bạn có thể tắt quyền này trong cài đặt Android bất cứ lúc nào.</string>
+    <string name="code_continue">Tiếp tục</string>
+    <string name="manager_open">Mở %1$s</string>
 </resources>

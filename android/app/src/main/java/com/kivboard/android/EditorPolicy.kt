@@ -39,6 +39,41 @@ internal fun isEmailField(type: Int, hint: CharSequence?): Boolean {
     }
 }
 
+private val secretHint = Regex(
+    """\b(user ?(name|id)|log ?in|sign ?in|pass(word|code)?|card|cvv|cvc|tài khoản|tên đăng nhập|mật khẩu|số thẻ)\b""",
+    RegexOption.IGNORE_CASE,
+)
+
+/** Fields a password manager usually fills: user names, passwords and cards. */
+internal fun isSecretField(type: Int, hint: CharSequence?): Boolean {
+    val variation = type and InputType.TYPE_MASK_VARIATION
+    return when (type and InputType.TYPE_MASK_CLASS) {
+        InputType.TYPE_CLASS_TEXT -> type and InputType.TYPE_TEXT_FLAG_MULTI_LINE == 0 && (
+            variation == InputType.TYPE_TEXT_VARIATION_PASSWORD || variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD ||
+                variation == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD || isEmailField(type, hint) ||
+                hint != null && secretHint.containsMatchIn(hint))
+        InputType.TYPE_CLASS_NUMBER -> variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD ||
+            hint != null && secretHint.containsMatchIn(hint)
+        else -> false
+    }
+}
+
+/** Fields that can hold a sign-in code. Message boxes and searches must not offer one. */
+internal fun acceptsCode(type: Int, options: Int): Boolean {
+    val variation = type and InputType.TYPE_MASK_VARIATION
+    return when (type and InputType.TYPE_MASK_CLASS) {
+        InputType.TYPE_CLASS_NUMBER, InputType.TYPE_CLASS_PHONE -> true
+        InputType.TYPE_CLASS_TEXT -> type and InputType.TYPE_TEXT_FLAG_MULTI_LINE == 0 &&
+            (options and EditorInfo.IME_MASK_ACTION).let { it != EditorInfo.IME_ACTION_SEARCH && it != EditorInfo.IME_ACTION_SEND } &&
+            variation in setOf(
+                InputType.TYPE_TEXT_VARIATION_NORMAL, InputType.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT,
+                InputType.TYPE_TEXT_VARIATION_PASSWORD, InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD,
+                InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,
+            )
+        else -> false
+    }
+}
+
 internal fun sentenceStart(before: CharSequence?): Boolean {
     val text = before?.trimEnd { it != '\n' && it.isWhitespace() } ?: return false
     if (text.isEmpty()) return true

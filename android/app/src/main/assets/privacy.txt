@@ -1,5 +1,5 @@
 KivBoard Privacy Policy
-Effective December 24, 2026
+Effective December 29, 2026
 
 KivBoard (com.kivboard.android) is an Android keyboard. It works without an account. We do not receive your keystrokes, clipboard contents, voice recordings or personalization data. KivBoard has no advertising and does not sell personal data. It works offline by default. Two optional tools use the network and stay off until you turn them on: GIFs and stickers, and Translate.
 
@@ -19,7 +19,11 @@ A KLIPY API key you enter is encrypted with a key held in Android Keystore. It s
 
 Autofill
 
-On Android 11 and later, KivBoard can show suggestions from the autofill service you chose in Android. Android draws them, and KivBoard cannot read what they contain.
+On Android 11 and later, KivBoard can show suggestions from the autofill service you chose in Android. Android draws them, and KivBoard cannot read what they contain. In sign-in and card fields, KivBoard can also show a button that asks that service to fill the field or opens its app.
+
+One-time codes
+
+This feature is off until you grant KivBoard notification access in Android settings. KivBoard then checks new notifications on your device for a sign-in code, such as one in an email notification. It keeps only the latest code, in memory, and offers it for five minutes. It does not save notifications or send them anywhere. The Google Play version skips notifications from your default SMS app. Versions installed from elsewhere also check those. Turn notification access off in Android settings to stop this.
 
 Clipboard
 

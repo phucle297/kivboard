@@ -25,6 +25,8 @@ internal class TypingBar(
     pasteCopied: () -> Unit,
     showGifs: () -> Unit,
     showTranslate: () -> Unit,
+    private val fillCode: () -> Unit,
+    private val askManager: () -> Unit,
     val order: List<Tool>,
     hasHideKey: Boolean,
     toggleHideKey: () -> Unit,
@@ -83,6 +85,7 @@ internal class TypingBar(
     private var predicting = true
     // The arrow swaps autofill suggestions for the tools until new suggestions arrive.
     private var toolsOverAutofill = false
+    private var serviceSuggests = false
     private val options = button(context.getString(if (hasHideKey) R.string.dismiss_on else R.string.dismiss_off), 14f, true).apply {
         setOnClickListener { toggleHideKey() }
     }
@@ -155,15 +158,27 @@ internal class TypingBar(
         render(!collapsed)
     }
 
-    fun showAutofill(suggestions: List<android.view.View>) {
+    fun showAutofill(suggestions: List<android.view.View>, code: String?, manager: String?) {
         autofill.removeAllViews()
+        serviceSuggests = suggestions.isNotEmpty()
+        if (code != null) addChip(context.getString(R.string.code_chip, code), fillCode)
         for (view in suggestions) {
             (view.parent as? android.view.ViewGroup)?.removeView(view)
-            autofill.addView(view, LayoutParams(-2, -2).apply { marginEnd = dp(4) })
+            // Android stores the drawn size here. These views cannot measure themselves: wrapping gives zero width.
+            val size = view.layoutParams
+            autofill.addView(view, LayoutParams(size?.width ?: -2, size?.height ?: -2).apply { marginEnd = dp(4) })
         }
+        if (manager != null && !serviceSuggests) addChip(manager, askManager)
         autofillStrip.scrollTo(0, 0)
         toolsOverAutofill = false
         render(!collapsed)
+    }
+
+    private fun addChip(label: String, action: () -> Unit) {
+        autofill.addView(button(label, 14f, true).apply {
+            setPadding(dp(12), 0, dp(12), 0)
+            setOnClickListener { action() }
+        }, LayoutParams(-2, slotHeight).apply { marginEnd = dp(4) })
     }
 
     fun showListening(active: Boolean) {
@@ -196,7 +211,7 @@ internal class TypingBar(
         val hasWord = typed.text.isNotEmpty()
         val filling = autofill.childCount > 0 && !hasWord && !toolsOverAutofill
         autofillStrip.visibility = if (filling) VISIBLE else GONE
-        paste.visibility = if (canPasteCopied && predicting && !filling) VISIBLE else GONE
+        paste.visibility = if (canPasteCopied && predicting && !(filling && serviceSuggests)) VISIBLE else GONE
         val showTools = open && !filling
         toggle.rotation = if (showTools) 0f else 180f
         toggle.contentDescription = context.getString(if (showTools) R.string.tools_hide else R.string.tools_show)

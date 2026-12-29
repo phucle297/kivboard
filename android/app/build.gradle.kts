@@ -31,6 +31,8 @@ android {
         val klipyKey = providers.gradleProperty("klipyApiKey").orElse(providers.environmentVariable("KLIPY_API_KEY")).getOrElse("")
         require(klipyKey.all { it.isLetterOrDigit() || it in "-_" }) { "Invalid KLIPY API key" }
         buildConfigField("String", "KLIPY_API_KEY", "\"$klipyKey\"")
+        // Google Play forbids deriving SMS data through other permissions, so only sideloaded builds read SMS notifications.
+        buildConfigField("boolean", "SMS_CODES", standalone.toString())
     }
 
     buildFeatures.buildConfig = true
